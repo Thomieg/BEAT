@@ -30,7 +30,7 @@ Esc pause. On a touchscreen, on-screen buttons appear.
 | `scripts/sfx.gd` | All sound, synthesized at start (no audio files), including the heart murmur loops |
 | `scripts/ink.gd` | Drawing helpers for the manuscript ink style |
 
-All art is drawn in code. Fonts are UnifrakturMaguntia and IM Fell English (SIL Open Font License, see `fonts/`).
+The knight is drawn from Tyler's painted sprite sheet (`art/knight/`, cut with `tools/cut_sheet.py`; set `use_sprites = false` in `knight.gd` for the old ink rig). Everything else is drawn in code. Fonts are UnifrakturMaguntia and IM Fell English (SIL Open Font License, see `fonts/`).
 
 To add a monster, add a page to `Data.PAGES` and a boss script modelled on `serpent.gd`.
 

@@ -121,6 +121,7 @@ func _ready() -> void:
 	serpent.set_script(SERPENT_SCRIPT)
 	serpent.game = self
 	world.add_child(serpent)
+	Knight.load_sprites()
 	knight = Node2D.new()
 	knight.set_script(KNIGHT_SCRIPT)
 	world.add_child(knight)

@@ -48,6 +48,23 @@ var tabard_col := Color("3f7a4e")
 var shield_id := "plain"
 var controllable := true
 var walk_to := -1.0  # trail: walk automatically toward this x
+## Draw the knight from the painted sprite sheet in art/knight/ instead of the ink rig.
+var use_sprites := true
+const SPR_SCALE := 0.84
+static var SPR := {}
+
+static func load_sprites() -> void:
+	if not SPR.is_empty():
+		return
+	var f := FileAccess.open("res://art/knight/frames.json", FileAccess.READ)
+	if f == null:
+		return
+	var meta: Dictionary = JSON.parse_string(f.get_as_text())
+	for anim in meta:
+		var list := []
+		for fr in meta[anim]:
+			list.append({"tex": load("res://art/knight/" + fr["file"]), "off": Vector2(fr["off"][0], fr["off"][1])})
+		SPR[anim] = list
 
 func busy() -> bool:
 	return roll_t > 0.0 or hurt_t > 0.0 or drink_t > 0.0 or parry_t > 0.0
@@ -190,6 +207,9 @@ func _draw() -> void:
 	if hurt_t > 0.0:
 		_base = _base * Transform2D(-0.18, Vector2.ZERO)
 	_tf(Transform2D())
+	if use_sprites and not SPR.is_empty():
+		_sprite()
+		return
 	var running := absf(vel.x) > 40.0 and on_ground and roll_t <= 0.0 and att == null
 	var sw := sin(run_ph) if running else 0.0
 	var bob := absf(cos(run_ph)) * 4.0 if running else sin(t * 2.6) * 1.2
@@ -254,11 +274,41 @@ func _draw() -> void:
 	_tf(Transform2D(wp["ang"], hd))
 	paint_weapon(self, weapon["id"], Color(form["col"]), form.get("mark", ""), att != null, att_p())
 	_tf(Transform2D())
+	_fx()
+	draw_set_transform_matrix(Transform2D())
+
+## Picks the sprite frame for the knight's state and draws it, feet at the origin.
+func _sprite() -> void:
+	var anim := "idle"
+	var i := int(t * 6.0) % 5
+	if roll_t > 0.0:
+		anim = "roll"
+		i = mini(4, int((1.0 - roll_t / 0.36) * 5.0))
+	elif att != null:
+		# Frames 0-3 are the swing; frame 4 of the sheet is a recovery pose that reads as facing away.
+		anim = "slash"
+		i = clampi(int(att_p() * 4.0), 0, 3)
+	elif not on_ground:
+		anim = "run"
+		i = 2 if vel.y < 0.0 else 5
+	elif absf(vel.x) > 40.0:
+		anim = "run"
+		i = int(fposmod(run_ph, TAU) / TAU * 6.0) % 6
+	var fr: Dictionary = SPR[anim][i]
+	var tilt := -0.12 if hurt_t > 0.0 else 0.0
+	draw_set_transform(Vector2.ZERO, tilt * face, Vector2(face * SPR_SCALE / sqrt(sq), SPR_SCALE * sq))
+	var col := Color(1.6, 0.7, 0.7) if hurt_t > 0.0 else Color.WHITE
+	draw_texture(fr["tex"], fr["off"], col)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(face, 1.0))
+	_fx()
+	draw_set_transform_matrix(Transform2D())
+
+func _fx() -> void:
 	if drink_t > 0.0:
-		_tf(Transform2D(-0.6, Vector2(14, -104)))
+		_tfx(Transform2D(-0.6, Vector2(14, -104)))
 		Ink.poly(self, PackedVector2Array([Vector2(-5, -14), Vector2(5, -14), Vector2(5, 4), Vector2(-5, 4)]), Color("7fd07a"), 2.0)
 		draw_rect(Rect2(-3, -18, 6, 5), Color("8a5a2e"))
-		_tf(Transform2D())
+		_tfx(Transform2D())
 	if parry_t > 0.0:
 		var al := minf(1.0, parry_t / 0.3)
 		draw_arc(Vector2(26, -66), 40, -1.3, 1.3, 20, Color(1.0, 0.92, 0.67, al), 6.0, true)
@@ -271,7 +321,9 @@ func _draw() -> void:
 		for i in 7:
 			var an := -1.05 + i * 0.35
 			draw_circle(Vector2(30, -62) + Vector2(cos(an), sin(an)) * 70, 3.0, Color(1.0, 0.88, 0.55, a2))
-	draw_set_transform_matrix(Transform2D())
+
+func _tfx(local: Transform2D) -> void:
+	draw_set_transform_matrix(Transform2D(0.0, Vector2(face, 1.0), 0.0, Vector2.ZERO) * local)
 
 func _fan(c: Vector2, r: float, a0: float, a1: float) -> PackedVector2Array:
 	var p := PackedVector2Array([c])
