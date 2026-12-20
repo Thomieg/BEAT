@@ -86,3 +86,13 @@ describe('Murmur Hero', () => {
     }
   });
 });
+
+describe('Sinus Surfer rhythm cards', () => {
+  it('has a card for every rhythm a patient can show', async () => {
+    const { RHYTHM_CARDS, RHYTHM_ALIAS } = await import('../src/data/sinus-surfer/rhythms');
+    for (const p of PATIENTS) {
+      const key = (RHYTHM_ALIAS as Record<string, string>)[p.rhythm] ?? p.rhythm;
+      expect(RHYTHM_CARDS, `${p.id} → ${p.rhythm}`).toHaveProperty(key);
+    }
+  });
+});

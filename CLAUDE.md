@@ -47,7 +47,8 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 
 - Every fact should be one Tyler could meet on a Step 1 or Step 2 CK question.
 - Anything uncertain gets flagged instead of guessed: `flag` on a Spark Runner card, `UWORLD_FLAGS` in Murmur Hero. Flags show in the game.
-- Content open for a UWorld check: Sinus Surfer treatments; Spark Runner conduction speeds, ventricular escape 20–40 vs 30–40, new LBBB/Sgarbossa, procainamide vs ibutilide for pre-excited AF; Murmur Hero MS with amyl nitrite and squatting, PDA with handgrip, ASD and innocent murmur with leg raise, VSD with squatting.
+- Sinus Surfer rhythm cards live in `src/data/sinus-surfer/rhythms.ts`; the strip picture in each card is drawn by the game engine, and a rhythm can set `lead` (Brugada shows V1).
+- Content open for a UWorld check: Sinus Surfer treatments (reviewed 2026-12-20, calcium in digoxin toxicity flagged); Spark Runner conduction speeds, ventricular escape 20–40 vs 30–40, new LBBB/Sgarbossa, procainamide vs ibutilide for pre-excited AF; Murmur Hero MS with amyl nitrite and squatting, PDA with handgrip, ASD and innocent murmur with leg raise, VSD with squatting.
 
 ## Working loop
 

@@ -132,7 +132,7 @@ button{touch-action:manipulation}
 #log li.empty{color:var(--dim);background:none;border:0}
 #log i{font-style:normal;font-weight:600}
 @keyframes slide{from{opacity:0;transform:translateY(-6px)}}
-.dn{display:inline;background:none;border:0;padding:0;font-weight:700;color:var(--ink);text-decoration:underline;text-decoration-color:var(--g2);text-underline-offset:3px;cursor:pointer}
+.dn,.rn{display:inline;background:none;border:0;padding:0;font-weight:700;color:var(--ink);text-decoration:underline;text-decoration-color:var(--g2);text-underline-offset:3px;cursor:pointer}
 .miss .dn:first-child{color:var(--red)}
 #sheet{position:fixed;inset:0;z-index:50}
 #sheet[hidden]{display:none}
@@ -145,7 +145,10 @@ button{touch-action:manipulation}
 .sc h4{margin:14px 0 4px;font:600 15px Barlow,sans-serif;color:var(--red)}
 .sc ul{margin:0;padding-left:18px}.sc li{margin:3px 0}
 .sc p{margin:0}
-.dcard b .dn{text-decoration:none;font:inherit}
+.dcard b .dn,.dcard b .rn{text-decoration:none;font:inherit}
+.rn{text-decoration-style:dotted}
+.rstrip{display:block;width:100%;height:140px;margin:10px 0 2px;border:1px solid var(--g2);border-radius:8px}
+.flagp{margin-top:12px!important;color:#9a5b00;font-size:14px}
 @media(max-width:640px){main{padding:6px 6px 16px}header{margin:0 2px 6px}h1{font-size:24px}header p{display:none}
  .v{padding:2px 7px;border-radius:9px}.v small{font-size:10px!important}.v span{font-size:18px!important}.vit{gap:5px!important}
  .screen{height:max(150px,24vh)!important}.ctx{font-size:13.5px!important;min-height:34px!important}.barw small{font-size:11px!important}.bar{height:9px}

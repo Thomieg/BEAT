@@ -4,6 +4,7 @@ import '../../shared';
 import './style.css';
 import { DRUG_GROUPS, DRUGS as DRUG_DATA } from '../../data/sinus-surfer/drugs';
 import { PATIENTS } from '../../data/sinus-surfer/patients';
+import { RHYTHM_CARDS, RHYTHM_ALIAS } from '../../data/sinus-surfer/rhythms';
 {
 /* ---------- Drug deck: every antiarrhythmic + rescue drug for Step 1 / Step 2 CK ---------- */
 /* Drug deck lives in src/data/sinus-surfer/drugs.ts. These adapters keep the game's original shapes. */
@@ -30,7 +31,7 @@ const R={
  af:{hr:'~150 irr',base:fib,g:[()=>({rr:rnd(.3,.68),m:{rA:1,tA:.2}})]},
  afc:{hr:'~85 irr',base:fib,g:[()=>({rr:rnd(.55,.95),m:{rA:1,tA:.25}})]},
  flutter:{hr:'150',base:saw,g:[()=>({rr:.4,m:{rA:1,tA:0}})]},
- wpw:{hr:'~240 irr',base:fib,g:[()=>({rr:rnd(.2,.5),m:{rA:rnd(.8,1.4),w:rnd(.02,.045),delta:1,sA:-.3,tA:-.3,tD:.22}})]},
+ wpw:{hr:'~240 irr',base:fib,g:[()=>({rr:rnd(.2,.5),m:{rA:rnd(.75,1.15),w:rnd(.022,.042),delta:1,sA:-.3,tA:-.3,tD:.22}})]},
  vt:{hr:'170',g:[()=>({rr:.353,m:VT})]},
  bivt:{hr:'145',g:[i=>({rr:.41,m:{rA:i%2?-1.1:1.1,w:.028,sA:-.2,tA:i%2?.3:-.3,tD:.22}})]},
  torsades:{hr:'~230',cont:t=>(.25+.85*Math.abs(Math.sin(Math.PI*t/2.3)))*Math.sin(TAU*3.8*t)*(1+.2*Math.sin(TAU*7.6*t))},
@@ -41,7 +42,7 @@ const R={
  tca:{hr:'125',g:[()=>({rr:.48,m:{p:1,rA:.9,w:.028,sA:-.45,tA:.25,tD:.28}})]},
  bb:{hr:'34',g:[()=>({rr:1.75,m:{p:1,pr:.29,rA:1,tA:.3}})]},
  lqt:{hr:'63',g:[()=>({rr:.95,m:{p:1,rA:1,tA:.3,tD:.47,tW:.07}})]},
- brugada:{hr:'70',g:[()=>({rr:.86,m:{p:1,rA:.6,st:.42,tA:-.25,tD:.3}})]},
+ brugada:{hr:'70',lead:'V1',g:[()=>({rr:.86,m:{p:1,pA:.08,rA:.55,sA:0,st:.5,stD:.045,stW:.05,tA:-.32,tD:.25,tW:.06}})]},
  stach:{hr:'84',g:[()=>({rr:.71,m:N})]},
  mat:{hr:'~125 irr',g:[()=>({rr:rnd(.38,.62),m:{p:1,pA:rnd(-.1,.24),pr:rnd(.1,.22),rA:1,tA:.25}})]},
  lvh:{hr:'72',g:[()=>({rr:.83,m:{p:1,rA:1.6,sA:-.5,tA:-.28}})]}
@@ -65,9 +66,10 @@ function beatY(b,t){
  const d=t-b.t;if(d<-.35||d>.75)return 0;const m=b.m;let y=0;
  if(m.p)y+=(m.pA??.14)*g(d+(m.pr??.16),.022);
  if(m.rA){const w=m.w??.011;
-  y+=-.1*m.rA*g(d+w*2.2,w*.8)+m.rA*g(d,w)+(m.sA??-.22)*g(d-w*2.6,w*1.1);
-  if(m.delta)y+=.28*Math.abs(m.rA)*g(d+w*2+.03,.022);
-  if(m.st)y+=m.st*g(d-.09,.045);}
+  // Pre-excitation: no Q wave; a slow "delta" ramp blends into the R upstroke (slurred, not a separate bump).
+  if(m.delta)y+=m.rA*(g(d,w)+.42*g(d+w*1.9,w*1.3))+(m.sA??-.22)*g(d-w*2.6,w*1.1);
+  else y+=-.1*m.rA*g(d+w*2.2,w*.8)+m.rA*g(d,w)+(m.sA??-.22)*g(d-w*2.6,w*1.1);
+  if(m.st)y+=m.st*g(d-(m.stD??.09),m.stW??.045);}
  if(m.tA)y+=m.tA*g(d-(m.tD??.26),m.tW??.05);
  return y;
 }
@@ -136,7 +138,7 @@ function draw(){
  ctx.restore();
  // calibration pulse (1 mV, 0.2 s)
  ctx.beginPath();ctx.moveTo(cx-6,mid);ctx.lineTo(cx+bx,mid);ctx.lineTo(cx+bx,mid-sc);ctx.lineTo(cx+bx*6,mid-sc);ctx.lineTo(cx+bx*6,mid);ctx.lineTo(cx+bx*8,mid);ctx.strokeStyle='#1d1a18';ctx.lineWidth=1.8;ctx.stroke();
- ctx.fillStyle='#c41e2c';ctx.font='600 13px Barlow, sans-serif';ctx.fillText('II',cx+bx*2,mid+18);
+ ctx.fillStyle='#c41e2c';ctx.font='600 13px Barlow, sans-serif';ctx.fillText(rhythm.lead||'II',cx+bx*2,mid+18);
  if(n){const y=mid-buf[n-1][0]*sc;ctx.fillStyle='rgba(196,30,44,.18)';ctx.beginPath();ctx.arc(W-3,y,8,0,TAU);ctx.fill();ctx.fillStyle='#c41e2c';ctx.beginPath();ctx.arc(W-3,y,3.2,0,TAU);ctx.fill();}
  for(const q of parts){q.life-=fxDt;q.x+=q.vx*fxDt;q.y+=q.vy*fxDt;q.vy+=380*fxDt;ctx.globalAlpha=Math.max(0,Math.min(1,q.life*1.5));ctx.fillStyle=q.c;ctx.fillRect(q.x-q.s/2,q.y-q.s/6,q.s,q.s/3);ctx.fillRect(q.x-q.s/6,q.y-q.s/2,q.s/3,q.s);}
  ctx.globalAlpha=1;parts=parts.filter(q=>q.life>0);
@@ -292,6 +294,8 @@ function startCase(){
 }
 function toGap(fast){if(state==='play')mood('ok');phase='gap';cur=null;opts=[];gapLeft=fast?.75:rnd(1.3,1.9);segFlag=0;setRhythm('nsr');$('ctx').textContent=fast?'Converted! Next patient incoming…':'The team stabilized them. Next patient incoming…';$('ctx').classList.remove('unst');$('tag').textContent='';renderDrugs();hud();}
 const dn=id=>`<button class="dn" data-drug="${id}">${DRUGS[id][0]}</button>`;
+// Tappable rhythm name: opens the rhythm card for that patient's strip.
+const rn=(s,txt)=>`<button class="rn" data-rh="${s.rh}">${txt??s.name}</button>`;
 function addLog(cls,html){const l=$('log');l.querySelector('.empty')?.remove();const li=document.createElement('li');li.className=cls;li.innerHTML=html;l.prepend(li);while(l.children.length>60)l.lastChild.remove();l.scrollTop=0;}
 function answer(i){
  if(state!=='play'||phase!=='case'||locked)return;
@@ -301,7 +305,7 @@ function answer(i){
   btns[i].classList.add('right');score++;combo++;seen.add(id);store.set('seen',[...seen]);
   zapNow=DRUGS[id][1]==='ZAP';if(zapNow)defib();else push();
   phase='saved';convertIn=zapNow?.62:.2;afterLeft=(zapNow?1.25:.85)+(combo%3===0?1.3:0);
-  addLog('save',`✓ ${dn(id)} fixed <i>${cur.name}</i>.${combo>=3?` ${combo} in a row!`:''}`);
+  addLog('save',`✓ ${dn(id)} fixed ${rn(cur)}.${combo>=3?` ${combo} in a row!`:''}`);
  }else{
   btns[i].classList.add('wrong');btns[opts.indexOf(cur.ans)].classList.add('right');fail(id);
  }
@@ -313,7 +317,7 @@ function fail(chosen){
  lives--;combo=0;flatline();mood('crit');flash('r');$('mon').classList.remove('shake');void $('mon').offsetWidth;$('mon').classList.add('shake');
  misses.push({s:cur,chosen});
  const why=chosen?(cur.traps[chosen]||'Not the right tool here.'):'';
- addLog('miss',chosen?`✗ ${dn(chosen)} doesn't work for <i>${cur.name}</i>. ${why} Use ${dn(cur.ans)}.`:`✗ Too slow on <i>${cur.name}</i>. It needed ${dn(cur.ans)}.`);
+ addLog('miss',chosen?`✗ ${dn(chosen)} doesn't work for ${rn(cur)}. ${why} Use ${dn(cur.ans)}.`:`✗ Too slow on ${rn(cur)}. It needed ${dn(cur.ans)}.`);
  $('tag').textContent=cur.name;phase='after';afterLeft=lives>0?1.3:1.6;
 }
 function gameOver(){
@@ -321,7 +325,7 @@ function gameOver(){
  const uniq=[...new Map(misses.map(m=>[m.s.id,m])).values()];
  $('ovOver').innerHTML=`<h2>Shift over: ${score} save${score===1?'':'s'}${nb?' · new best':''}</h2>
   <p>Best: ${best}.${style?` Style points from big air: ${style}.`:''} Review what got away, then go again.</p>
-  ${uniq.map(m=>{const c=DRUGS[m.s.ans],cg=GROUPS[c[1]];return `<div class="card" style="--c:${cg[1]}"><b>${m.s.name}</b><em>→ ${c[0]}</em><p>${m.s.why}</p>${m.chosen&&m.s.traps[m.chosen]?`<p class="miss">You picked ${DRUGS[m.chosen][0]}: ${m.s.traps[m.chosen]}</p>`:m.chosen?'':'<p class="miss">Ran out of time.</p>'}</div>`}).join('')}
+  ${uniq.map(m=>{const c=DRUGS[m.s.ans],cg=GROUPS[c[1]];return `<div class="card" style="--c:${cg[1]}"><b>${rn(m.s)}</b><em>→ ${c[0]}</em><p>${m.s.why}</p>${m.chosen&&m.s.traps[m.chosen]?`<p class="miss">You picked ${DRUGS[m.chosen][0]}: ${m.s.traps[m.chosen]}</p>`:m.chosen?'':'<p class="miss">Ran out of time.</p>'}</div>`}).join('')}
   <div class="row"><button class="btn go" id="bAgain">New shift, same drugs (Space)</button><button class="btn" id="bPick2">Change drugs</button><button class="btn" id="bDeck3">Drug deck</button></div>`;
  $('ovOver').classList.add('on');hud();
 }
@@ -363,13 +367,46 @@ function openDrug(id){
  if(state==='play'){state='paused';sheetPaused=true;}
  $('sheet').hidden=false;$('shClose').focus({preventScroll:true});
 }
+/* ---------- Rhythm cards (content in src/data/sinus-surfer/rhythms.ts) ---------- */
+function drawRhythmStrip(c,key){
+ const r=R[key];if(!r)return;
+ const W=c.clientWidth||600,H=c.clientHeight||140,dpr=Math.min(2,devicePixelRatio||1);
+ c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+ const DUR=Math.max(3,Math.min(6,W/115)),pxs=W/DUR,bx=pxs/25,mid=H*.6,sc=H*.3;
+ x.fillStyle='#fbf6ec';x.fillRect(0,0,W,H);
+ const grid=(st,col)=>{x.strokeStyle=col;x.lineWidth=1;x.beginPath();for(let i=0;i<W;i+=st){x.moveTo(Math.round(i)+.5,0);x.lineTo(Math.round(i)+.5,H);}for(let i=mid%st;i<H;i+=st){x.moveTo(0,Math.round(i)+.5);x.lineTo(W,Math.round(i)+.5);}x.stroke();};
+ grid(bx,'#f2d2cb');grid(bx*5,'#e29a92');
+ const bs=[];(r.g||[]).forEach((f,j)=>{let t=.3+(j?.15:0),i=0;while(t<DUR+.8){const o=f(i++);bs.push({t,m:o.m});t+=o.rr;}});
+ x.strokeStyle='#1d1a18';x.lineWidth=1.8;x.lineJoin='round';x.beginPath();
+ for(let px=0;px<=W;px+=1){const t=px/pxs;let y=0;for(const b of bs)y+=beatY(b,t);if(r.base)y+=r.base(t);if(r.cont)y+=r.cont(t);
+  const Y=Math.max(2,Math.min(H-2,mid-y*sc));px?x.lineTo(px,Y):x.moveTo(px,Y);}
+ x.stroke();
+ x.fillStyle='#c41e2c';x.font='600 13px Barlow, sans-serif';x.fillText(r.lead||'II',8,18);
+}
+function openRhythm(key){
+ const ck=RHYTHM_ALIAS[key]||key,c=RHYTHM_CARDS[ck];if(!c)return;
+ const list=(h,a)=>a?.length?`<h4>${h}</h4><ul>${a.map(t=>`<li>${t}</li>`).join('')}</ul>`:'';
+ const pts=[...new Map(SC.filter(s=>(RHYTHM_ALIAS[s.rh]||s.rh)===ck).map(s=>[s.id,s])).values()];
+ $('shBody').innerHTML=`<h2 id="shT">${c.title}</h2><div class="cls">${c.tagline}</div>
+  <canvas class="rstrip" role="img" aria-label="${c.title} strip"></canvas>
+  ${list('On the strip',c.ecg)}${list('Causes and links',c.causes)}${list('Step 1',c.step1)}${list('Step 2 CK',c.step2)}
+  ${pts.length?`<h4>In the game</h4><ul>${pts.map(s=>`<li>${s.name}: ${dn(s.ans)}</li>`).join('')}</ul>`:''}
+  ${c.flag?`<p class="flagp">Check: ${c.flag}</p>`:''}`;
+ $('sheet').querySelector('.sc').style.setProperty('--c','#1d1a18');
+ if(state==='play'){state='paused';sheetPaused=true;}
+ $('sheet').hidden=false;$('sheet').querySelector('.sc').scrollTop=0;
+ drawRhythmStrip($('shBody').querySelector('.rstrip'),key);
+ $('shClose').focus({preventScroll:true});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.rn');if(b){e.preventDefault();e.stopPropagation();ui();openRhythm(b.dataset.rh);}},true);
 function closeDrug(){$('sheet').hidden=true;if(sheetPaused&&state==='paused'&&!$('ovPause').classList.contains('on'))state='play';sheetPaused=false;}
 document.addEventListener('click',e=>{const b=e.target.closest('.dn');if(b){e.preventDefault();openDrug(b.dataset.drug);}});
 $('sheetBg').addEventListener('click',closeDrug);$('shClose').addEventListener('click',closeDrug);
 function showDeck(){
  const by={};for(const[id,d]of Object.entries(DRUGS))(by[d[1]]=by[d[1]]||[]).push([id,d]);
  $('ovDeck').innerHTML=`<h2>Drug deck · ${Object.keys(DRUGS).length} cards</h2><p>Every antiarrhythmic and rescue drug in the game, by Vaughan Williams class. Tap a name for the full card. A check means you have used it correctly.</p>
- <div class="deck">${Object.keys(GROUPS).map(k=>`<h3>${GROUPS[k][0]}</h3>`+(by[k]||[]).map(([id,d])=>`<div class="card dcard" style="--c:${GROUPS[k][1]}"><b>${dn(id)}</b>${cart.has(id)?'':'<span class="seen" style="color:var(--dim)">not on cart</span>'}${seen.has(id)?'<span class="seen">✓ used</span>':''}<p>${d[2]}</p><p style="color:var(--dim)">${d[3]}</p></div>`).join('')).join('')}</div>
+ <div class="deck">${Object.keys(GROUPS).map(k=>`<h3>${GROUPS[k][0]}</h3>`+(by[k]||[]).map(([id,d])=>`<div class="card dcard" style="--c:${GROUPS[k][1]}"><b>${dn(id)}</b>${cart.has(id)?'':'<span class="seen" style="color:var(--dim)">not on cart</span>'}${seen.has(id)?'<span class="seen">✓ used</span>':''}<p>${d[2]}</p><p style="color:var(--dim)">${d[3]}</p></div>`).join('')).join('')}
+ <h3>ECG rhythms · ${Object.keys(RHYTHM_CARDS).length} cards</h3>${Object.entries(RHYTHM_CARDS).map(([k,c])=>`<div class="card dcard" style="--c:#1d1a18"><b>${rn({rh:k},c.title)}</b><p>${c.tagline}</p></div>`).join('')}</div>
  <div class="row"><button class="btn go" id="bDeckClose">Back (Esc)</button></div>`;
  $('ovDeck').dataset.prev=state;if(state==='play')state='paused';
  $('ovDeck').classList.add('on');$('bDeckClose').focus();

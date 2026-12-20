@@ -194,7 +194,7 @@ export const PATIENTS: Patient[] = [
     unstable: false,
     answer: "procainamide",
     distractors: ["adenosine", "verapamil", "digoxin"],
-    why: "AF with WPW → procainamide (or cardioversion if unstable). It slows conduction in the accessory pathway itself.",
+    why: "AF with WPW → procainamide (or ibutilide), or synchronized cardioversion if unstable. It slows conduction down the accessory pathway itself. Avoid AV nodal blockers (adenosine, β-blockers, CCBs, digoxin) and IV amiodarone.",
     traps: {
       adenosine: "AV nodal blocker: pushes every impulse down the accessory pathway → VF.",
       verapamil: "AV nodal blocker: shunts conduction down the accessory pathway → VF.",
@@ -232,7 +232,7 @@ export const PATIENTS: Patient[] = [
     traps: {
       digoxin: "Digoxin blocks the Na⁺/K⁺-ATPase and raises K⁺ further.",
       lidocaine: "Lidocaine does not protect against hyperkalemic arrhythmias.",
-      sotalol: "Sotalol's β-blockade shifts K⁺ out of cells."
+      sotalol: "β-blockade blunts the β2-driven Na⁺/K⁺-ATPase that pulls K⁺ into cells, so serum K⁺ rises."
     }
   },
   {
