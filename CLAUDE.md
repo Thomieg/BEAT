@@ -9,6 +9,7 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 - `src/data/<id>/` holds all medical content. **Never put medical facts in game code.** Tyler edits these files and checks them against UWorld.
 - `src/shared/` has the fonts, the "‹ BEAT" home link styles and offline (PWA) support. Every page imports `src/shared`.
 - The `game.ts` files were ported from single-file prototypes and start with `// @ts-nocheck`. When you change one a lot, add types as you go. Data files are fully typed: a typo in a drug id or card link fails `npm run typecheck`.
+- `knight/` is the Knight's Bestiary, a separate Godot 4 project. The web app's tooling (Vite, tsconfig, tests) must never include it, and web changes don't touch it.
 - `base: './'` in `vite.config.ts` keeps all links relative, so the same build runs on GitHub Pages, itch.io or an app wrapper.
 
 ## Commands

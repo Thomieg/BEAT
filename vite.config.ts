@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { type Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // One page per game plus the menu. base './' keeps every link relative, so the same build
@@ -19,6 +20,9 @@ const fixManifestPath = (): Plugin => ({
 
 export default defineConfig({
   base: './',
+  // knight/ holds the Godot knight game, a separate project in this repo. Keep it out of the web build.
+  server: { watch: { ignored: ['**/knight/**'] } },
+  test: { include: ['tests/**/*.test.ts'] },
   build: {
     target: 'es2020',
     rollupOptions: {
