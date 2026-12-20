@@ -414,7 +414,7 @@ function showDeck(){
 function closeDeck(){$('ovDeck').classList.remove('on');if($('ovDeck').dataset.prev==='play')state='play';}
 function pause(){if(!$('sheet').hidden)return;if(state==='play'){state='paused';$('ovPause').classList.add('on');}else if(state==='paused'&&$('ovPause').classList.contains('on')){state='play';$('ovPause').classList.remove('on');}}
 document.querySelector('.screen').addEventListener('pointerdown',e=>{holding=true;if(rider.on&&state==='play'){e.preventDefault();window.__rt=Date.now();riderTap();}});
-document.querySelector('.screen').addEventListener('click',e=>{if(e.target.id==='bQuit'||rider.on||Date.now()-(window.__rt||0)<350)return;if(state==='play'||state==='paused')pause();});
+document.querySelector('.screen').addEventListener('click',e=>{if(rider.on||Date.now()-(window.__rt||0)<350)return;if(state==='play'||state==='paused')pause();});
 
 /* ---------- Loop ---------- */
 let last=performance.now();
@@ -455,7 +455,6 @@ $('bMute').textContent='Sound: '+(mute?'off':'on');
 $('bMute').addEventListener('click',toggleMute);
 $('bStart').addEventListener('click',showPick);
 $('bPause').addEventListener('click',pause);
-$('bQuit').addEventListener('click',e=>{e.stopPropagation();$('ovPause').classList.remove('on');gameOver();});
 $('bDeck').addEventListener('click',showDeck);
 $('bDeck2').addEventListener('click',showDeck);
 $('mon').addEventListener('click',e=>{const id=e.target.id;
