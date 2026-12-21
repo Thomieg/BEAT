@@ -31,6 +31,7 @@ export default defineConfig({
         'sinus-surfer': resolve(import.meta.dirname, 'sinus-surfer/index.html'),
         'spark-runner': resolve(import.meta.dirname, 'spark-runner/index.html'),
         'murmur-hero': resolve(import.meta.dirname, 'murmur-hero/index.html'),
+        'vasc-taxi': resolve(import.meta.dirname, 'vasc-taxi/index.html'),
       },
     },
   },

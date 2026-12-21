@@ -5,7 +5,7 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 ## Stack and layout
 
 - Vite + TypeScript, plain Canvas 2D and DOM. No game engine yet: the current games are canvas-and-HTML quizzes with hand-tuned feel, and a port to Phaser would mean rewriting them. Reach for Phaser for a new game that needs sprites, physics, tilemaps or a camera (the knight game, for example).
-- One page per game: `sinus-surfer/`, `spark-runner/`, `murmur-hero/`, and the menu at `index.html`. Each page loads `src/games/<id>/game.ts` and `style.css`.
+- One page per game: `sinus-surfer/`, `spark-runner/`, `murmur-hero/`, `vasc-taxi/`, and the menu at `index.html`. Each page loads `src/games/<id>/game.ts` and `style.css`.
 - `src/data/<id>/` holds all medical content. **Never put medical facts in game code.** Tyler edits these files and checks them against UWorld.
 - `src/shared/` has the fonts, the "‹ BEAT" home link styles and offline (PWA) support. Every page imports `src/shared`.
 - The `game.ts` files were ported from single-file prototypes and start with `// @ts-nocheck`. When you change one a lot, add types as you go. Data files are fully typed: a typo in a drug id or card link fails `npm run typecheck`.
@@ -41,7 +41,14 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 - **3 in a row** = the big rainbow (3 strands, glowing border, "N in a row!" banner, about 2.8 s, whee sound). In Sinus Surfer a stick-figure snowboarder rides one smoothed solid-blue line with spring-follow and launches off QRS ramps: tap = jump, tap in the air = spin and BIG AIR ×N, hold = HANG TIME float. Style points show on game over.
 - **Flowy and smooth.** No hit-stop, no freeze frames, no ride extensions: Tyler rejected all three.
 - Every game must work on an iPhone and on desktop. Test both (for example iPhone 13 and 1280×860 in Playwright).
-- Settings and best scores live in localStorage under each game's own prefix: `rr-` (Sinus Surfer, kept from its old name Rhythm Rescue), `sr-` (Spark Runner), `mh-` (Murmur Hero). Don't rename them or players lose their scores.
+- Settings and best scores live in localStorage under each game's own prefix: `rr-` (Sinus Surfer, kept from its old name Rhythm Rescue), `sr-` (Spark Runner), `mh-` (Murmur Hero), `vt-` (Vasc Taxi). Don't rename them or players lose their scores.
+
+## Vasc Taxi (3D)
+
+- The one 3D game: three.js (`npm i three`), not Canvas 2D. Tyler asked for it to be 3D, third person, whole-body vasculature (an exception to the heart-only focus).
+- Road map: `src/data/vasc-taxi/arteries.ts` (each artery's junctions as `[left, middle, right]` lanes), `veins.ts` (`into` + two `decoys` for each MERGE sign), `organs.ts` (drop-offs, tier, first draining vein). `tests/vasc-taxi.test.ts` checks every organ is reachable from the aortic valve and drains back to the right atrium.
+- Route logic (no rendering) is in `src/games/vasc-taxi/route.ts`; `game.ts` builds the tunnels one junction ahead.
+- The lane you are in when you reach a fork is the answer; the three sign buttons under the view double as lane controls (keys 1/2/3, arrows, swipe).
 
 ## Medical content rules
 
