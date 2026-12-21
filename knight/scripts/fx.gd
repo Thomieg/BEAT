@@ -153,6 +153,8 @@ func text(pos: Vector2, s: String, col: Color, size := 28, font: Font = null, li
 
 ## A short burst of real light.
 func flash(pos: Vector2, col: Color, energy := 1.4, scale_ := 2.0, life := 0.18) -> void:
+	if game.w3d != null:
+		game.w3d.flash(pos, col, energy, life)
 	var L := PointLight2D.new()
 	L.texture = game.light_tex
 	L.position = pos

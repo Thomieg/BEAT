@@ -207,6 +207,8 @@ func _body(dt: float) -> void:
 			game.death_boom(head())
 
 func _draw() -> void:
+	if game.w3d != null and game.w3d.active:
+		return  # the 3D view draws the serpent
 	for s in segs:
 		var d: float = ground_y - s["y"]
 		draw_colored_polygon(Ink.ell_pts(Vector2(s["x"], ground_y + 4), s["r"] * clampf(1.2 - d / 400.0, 0.4, 1.2), 5), Color(0.04, 0.01, 0.04, 0.45))

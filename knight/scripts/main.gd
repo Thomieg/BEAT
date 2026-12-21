@@ -25,6 +25,7 @@ const DECALS_SCRIPT := preload("res://scripts/decals.gd")
 const PROJ_SCRIPT := preload("res://scripts/proj.gd")
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const LENS_SCRIPT := preload("res://scripts/lens.gd")
+const W3D_SCRIPT := preload("res://scripts/world3d.gd")
 
 var f_black: Font
 var f_roman: Font
@@ -33,6 +34,7 @@ var light_tex: Texture2D
 var sfx
 var cam: Camera2D
 var cmod: CanvasModulate
+var w3d  # world3d.gd: the cave in real 3D
 var pars := []
 var layers := []
 var world: Node2D
@@ -93,9 +95,14 @@ func _ready() -> void:
 	touch_mode = DisplayServer.is_touchscreen_available()
 	autotest = "--autotest" in OS.get_cmdline_user_args()
 	_setup_input()
+	_setup_pad()
 	sfx = SFX_SCRIPT.new()
 	sfx.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(sfx)
+	w3d = Node3D.new()
+	w3d.set_script(W3D_SCRIPT)
+	w3d.game = self
+	add_child(w3d)
 	cmod = CanvasModulate.new()
 	add_child(cmod)
 	for i in 3:
@@ -191,6 +198,39 @@ func _key(action: String, keys: Array, mouse := -1) -> void:
 		var m := InputEventMouseButton.new()
 		m.button_index = mouse
 		InputMap.action_add_event(action, m)
+
+func _pad(action: String, buttons: Array, axis := -1, dir := 0.0) -> void:
+	for b in buttons:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		InputMap.action_add_event(action, e)
+	if axis >= 0:
+		var m := InputEventJoypadMotion.new()
+		m.axis = axis
+		m.axis_value = dir
+		InputMap.action_add_event(action, m)
+
+## Controller: left stick or d-pad move, A jump, X strike, B roll, RB parry, Y flask,
+## LB opsonize, LT membrane attack, RT ward, d-pad up next drug, d-pad down change form, Start pause.
+func _setup_pad() -> void:
+	_pad("left", [JOY_BUTTON_DPAD_LEFT], JOY_AXIS_LEFT_X, -1.0)
+	_pad("right", [JOY_BUTTON_DPAD_RIGHT], JOY_AXIS_LEFT_X, 1.0)
+	_pad("jump", [JOY_BUTTON_A])
+	_pad("confirm", [JOY_BUTTON_A])
+	_pad("strike", [JOY_BUTTON_X])
+	_pad("roll", [JOY_BUTTON_B])
+	_pad("parry", [JOY_BUTTON_RIGHT_SHOULDER])
+	_pad("flask", [JOY_BUTTON_Y])
+	_pad("hands", [JOY_BUTTON_LEFT_SHOULDER])
+	_pad("mac", [], JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_pad("ward", [], JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_pad("next_form", [JOY_BUTTON_DPAD_DOWN])
+	if not InputMap.has_action("next_weapon"):
+		InputMap.add_action("next_weapon")
+	_pad("next_weapon", [JOY_BUTTON_DPAD_UP])
+	_pad("pause", [JOY_BUTTON_START])
+	for a in ["left", "right", "mac", "ward"]:
+		InputMap.action_set_deadzone(a, 0.4)
 
 func _setup_input() -> void:
 	_key("left", [KEY_A, KEY_LEFT])
@@ -479,6 +519,16 @@ func set_scene(kind: String, width: float) -> void:
 	serpent.world_w = width
 	cam.position = Vector2(VW / 2.0, VH / 2.0)
 	sfx.drone(not outdoor)
+	# Caves are drawn in real 3D; outdoor scenes stay in ink.
+	var three := kind == "cavern"
+	w3d.set_active(three)
+	if three:
+		w3d.build_cave(width)
+		cmod.color = Color.WHITE
+	for p in pars:
+		p.visible = not three
+	decals.visible = not three
+	knight.draw_body = not three
 
 func _reset_world() -> void:
 	for p in projl.get_children():
@@ -496,6 +546,7 @@ func _reset_world() -> void:
 	hud.banner = {}
 
 func show_title() -> void:
+	sfx.music(false)
 	state = "title"
 	close_panel()
 	_reset_world()
@@ -550,6 +601,8 @@ func start_trail(i: int) -> void:
 		knight.face = 1
 		knight.controllable = false
 		state = "tunnels"
+		w3d._build_tunnels(520.0)
+		clue.visible = not w3d.active
 		counter_lbl.text = "Clue %d of %d" % [i + 1, page["clues"].size()]
 		_open_tunnels()
 		return
@@ -607,7 +660,8 @@ func _next_clue() -> void:
 
 func _open_tunnels() -> void:
 	var c: Dictionary = page["clues"][clue_i]
-	cmod.color = Color(0.62, 0.5, 0.64)
+	if not w3d.active:
+		cmod.color = Color(0.62, 0.5, 0.64)
 	var vb := open_panel(760, "top", false)
 	add_label(vb, c["name"], 16, f_roman, RED)
 	add_rich(vb, "[i]“" + c["say"] + "”[/i]", 700)
@@ -631,6 +685,7 @@ func _pick_tunnel(i: int) -> void:
 		return
 	sfx.loop("")
 	clue.found_tunnel = i
+	w3d.show_found_tunnel(i)
 	knight.walk_to = 520.0 + (i - 1) * 230.0
 	var vb := open_panel(820, "center")
 	add_label(vb, "The right tunnel", 16, f_roman, RED)
@@ -760,6 +815,7 @@ func start_fight() -> void:
 	var right: bool = choice["id"] == page["answer"]
 	serpent.begin(right)
 	sfx.play("roar")
+	sfx.music(true)
 	add_trauma(0.5)
 	if right:
 		serpent.stun(1.8)
@@ -771,6 +827,11 @@ func start_fight() -> void:
 
 func add_trauma(a: float) -> void:
 	trauma = minf(1.0, trauma + a)
+
+## Controller rumble; does nothing without a controller.
+func rumble(weak: float, strong: float, sec: float) -> void:
+	for id in Input.get_connected_joypads():
+		Input.start_joy_vibration(id, weak, strong, sec)
 
 func hitstop(sec: float) -> void:
 	hs_until = maxi(hs_until, Time.get_ticks_msec() + int(sec * 1000.0))
@@ -824,6 +885,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			k.ward_t = 1.3
 			k.ward_cd = 5.0
 			sfx.play("ward")
+	elif e.is_action_pressed("next_weapon"):
+		_select_weapon((Data.WEAPONS.find(k.weapon) + 1) % Data.WEAPONS.size(), false)
 	elif e.is_action_pressed("next_form"):
 		_select_weapon(Data.WEAPONS.find(k.weapon), true)
 	else:
@@ -988,6 +1051,8 @@ func hurt(d: float, src: String) -> void:
 	var k = knight
 	if state != "fight":
 		return
+	if not ((src == "toxin" or src == "lysin") and k.ward_t > 0.0) and k.inv <= 0.0:
+		rumble(0.8, 0.9, 0.25)
 	if (src == "toxin" or src == "lysin") and k.ward_t > 0.0:
 		fx.text(k.position + Vector2(k.face * 50, -110), "NEUTRALIZED", GOLD, 24)
 		fx.sparks(k.position + Vector2(k.face * 55, -60), GOLD, 14, 0.0 if k.face > 0 else PI, 90.0)
@@ -1070,6 +1135,7 @@ func strike(form_id: String, pos: Vector2, si: int, heavy: bool, base_dmg: float
 	best_combo = maxi(best_combo, combo)
 	score += roundi(dmg * 10.0 * (1.0 + combo * 0.05))
 	var big: bool = shown == "strong" or S.ops_t > 0.0 or rip
+	rumble(0.5 if big else 0.25, 0.7 if big else 0.2, 0.18 if big else 0.08)
 	hitstop((0.12 if heavy else 0.085) if big else (0.05 if shown == "fair" else 0.025))
 	add_trauma((0.32 if big else 0.15) * (1.4 if heavy else 1.0))
 	zoom_punch = maxf(zoom_punch, 0.045 if big else 0.02)
@@ -1104,6 +1170,8 @@ func strike(form_id: String, pos: Vector2, si: int, heavy: bool, base_dmg: float
 		hud.show_banner("The serpent thrashes", "Its eyes burn red. Attacks come faster now.", 3.5)
 
 func _kill() -> void:
+	sfx.music(false)
+	rumble(1.0, 1.0, 0.5)
 	var S = serpent
 	S.hp = 0.0
 	S.state = "dead"
@@ -1286,6 +1354,7 @@ func _process(_dt: float) -> void:
 	cam.rotation = sh * 0.012 * sin(tt * 20.0)
 	var z := 1.0 + zoom_punch + (0.1 if state == "dying" else 0.0)
 	cam.zoom = cam.zoom.lerp(Vector2(z, z), 1.0 - exp(-8.0 * rdt))
+	w3d.sync(rdt)
 	if serpent.visible:
 		eye_light.position = serpent.head() + Vector2(serpent.face * 16, -14)
 		eye_light.color = Color(1.0, 0.3, 0.2) if serpent.enraged else (Color(1.0, 0.85, 0.4) if serpent.guard > 0.0 else Color(0.75, 0.45, 1.0))
@@ -1342,6 +1411,7 @@ func show_win() -> void:
 		get_tree().create_timer(0.5).timeout.connect(func(): get_tree().quit(0))
 
 func show_lose() -> void:
+	sfx.music(false)
 	touch_layer.visible = false
 	var vb := open_panel(520)
 	add_label(vb, "You fell", 46, f_black, RED)

@@ -15,12 +15,16 @@ Controls: A/D move, W jump, Space roll, J or click strike, K or right-click parr
 1-6 drugs (press again to change form), Q opsonize, E membrane attack complex, R antibody ward,
 Esc pause. On a touchscreen, on-screen buttons appear.
 
+Controller: left stick or d-pad move, A jump, X strike, B roll, RB parry, Y flask, LB opsonize,
+LT membrane attack, RT ward, d-pad up next drug, d-pad down change form, Start pause. Hits rumble.
+
 ## What is here
 
 | File | What it does |
 | --- | --- |
 | `scripts/main.gd` | Game flow (title, quest, trail, tunnels, camp, duel, bestiary page), combat rules, camera, hit-stop |
 | `scripts/data.gd` | Medical content: weapons and drug forms, shields (vaccines), tabards (adjuncts), pages with clues and drug effectiveness |
+| `scripts/world3d.gd` | The cave in real 3D (torchlight, shadows, fog, glow), the serpent's 3D beads and the knight's sprite in that light. The game still runs on a 2D plane; this mirrors it |
 | `scripts/knight.gd` | The knight: movement, attacks, parry, roll, flask, and the ink drawing |
 | `scripts/serpent.gd` | The Chain Serpent (group A strep) boss AI |
 | `scripts/clue.gd`, `lens.gd` | Trail clues and the gold lens close-up |

@@ -52,6 +52,9 @@ var walk_to := -1.0  # trail: walk automatically toward this x
 var use_sprites := true
 const SPR_SCALE := 0.84
 static var SPR := {}
+## The frame _sprite() picked this frame, for the 3D view. draw_body false: the 3D view shows the knight, so only effects draw here.
+var cur_frame = null
+var draw_body := true
 
 static func load_sprites() -> void:
 	if not SPR.is_empty():
@@ -295,6 +298,12 @@ func _sprite() -> void:
 		anim = "run"
 		i = int(fposmod(run_ph, TAU) / TAU * 6.0) % 6
 	var fr: Dictionary = SPR[anim][i]
+	cur_frame = fr
+	if not draw_body:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(face, 1.0))
+		_fx()
+		draw_set_transform_matrix(Transform2D())
+		return
 	var tilt := -0.12 if hurt_t > 0.0 else 0.0
 	draw_set_transform(Vector2.ZERO, tilt * face, Vector2(face * SPR_SCALE / sqrt(sq), SPR_SCALE * sq))
 	var col := Color(1.6, 0.7, 0.7) if hurt_t > 0.0 else Color.WHITE

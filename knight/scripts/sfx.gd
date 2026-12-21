@@ -6,6 +6,7 @@ var _players: Array[AudioStreamPlayer] = []
 var _streams := {}
 var _loop: AudioStreamPlayer
 var _drone: AudioStreamPlayer
+var _music: AudioStreamPlayer
 var _seed := 1
 
 func _ready() -> void:
@@ -18,6 +19,9 @@ func _ready() -> void:
 	_drone = AudioStreamPlayer.new()
 	_drone.volume_db = -14.0
 	add_child(_drone)
+	_music = AudioStreamPlayer.new()
+	_music.volume_db = -9.0
+	add_child(_music)
 	_streams["strong"] = _wav(_mix([_tone(150, 0.2, 0.55, "sine", 48), _noise(0.12, 0.35, 0.25), _tone(1320, 0.55, 0.1, "tri"), _tone(1980, 0.45, 0.05)]))
 	_streams["fair"] = _wav(_mix([_tone(125, 0.15, 0.45, "sine", 55), _noise(0.1, 0.28, 0.2)]))
 	_streams["weak"] = _wav(_mix([_noise(0.08, 0.22, 0.12), _tone(210, 0.08, 0.05, "sq", 150)]))
@@ -69,6 +73,76 @@ func drone(on: bool) -> void:
 		_drone.play()
 	elif not on:
 		_drone.stop()
+
+## Fight music: war drums, a driving minor bass line and a plucked tune, built at first use.
+func music(on: bool) -> void:
+	if on and not _music.playing:
+		if not _streams.has("battle"):
+			_streams["battle"] = _battle_loop()
+		_music.stream = _streams["battle"]
+		_music.volume_db = -30.0
+		_music.play()
+		create_tween().tween_property(_music, "volume_db", -9.0, 1.2)
+	elif not on and _music.playing:
+		var tw := create_tween()
+		tw.tween_property(_music, "volume_db", -40.0, 0.8)
+		tw.tween_callback(_music.stop)
+
+func _battle_loop() -> AudioStreamWAV:
+	var bpm := 116.0
+	var beat := 60.0 / bpm
+	var beats := 32
+	var n := int(beats * beat * RATE)
+	var a := PackedFloat32Array()
+	a.resize(n)
+	var e := beat / 2.0
+	# war drums: big hits on 1 and 3, rolling eighths into every 4th bar
+	for b in beats:
+		var bar_pos := b % 16
+		if b % 4 == 0 or b % 4 == 2:
+			_thump(b * beat, a, 0.55, 52.0, 0.22)
+		if b % 2 == 1:
+			_thump(b * beat, a, 0.22, 90.0, 0.08)
+		if bar_pos >= 12:
+			_thump(b * beat + e, a, 0.25, 70.0, 0.1)
+	# bass ostinato (D minor), eighth notes
+	var bass := [73.42, 73.42, 87.31, 73.42, 65.41, 73.42, 110.0, 98.0]
+	var bass2 := [58.27, 58.27, 69.3, 58.27, 65.41, 58.27, 87.31, 77.78]
+	for k in beats * 2:
+		var bar := int(k / 8) % 4
+		var f: float = (bass2 if bar == 2 else bass)[k % 8]
+		var st := int(k * e * RATE)
+		var len := int(e * 0.92 * RATE)
+		var y := 0.0
+		for i in len:
+			if st + i >= n:
+				break
+			var tt := float(i) / RATE
+			var saw := fmod(tt * f, 1.0) * 2.0 - 1.0
+			y += (saw - y) * 0.09
+			a[st + i] += y * 0.22 * exp(-tt * 5.0)
+	# plucked tune over the top
+	var tune := [293.66, 349.23, 440.0, 349.23, 523.25, 440.0, 392.0, 349.23, 293.66, 0.0, 349.23, 392.0, 440.0, 0.0, 587.33, 523.25]
+	for k in beats:
+		var f2: float = tune[k % 16]
+		if f2 <= 0.0 or (k / 16 == 0 and k % 2 == 1):
+			continue
+		var st2 := int(k * beat * RATE)
+		var len2 := int(beat * 1.4 * RATE)
+		for i in len2:
+			if st2 + i >= n:
+				break
+			var tt2 := float(i) / RATE
+			var tri := absf(fmod(tt2 * f2, 1.0) * 4.0 - 2.0) - 1.0
+			a[st2 + i] += tri * 0.09 * exp(-tt2 * 4.5)
+	# low drone underneath
+	for i in n:
+		var t3 := float(i) / RATE
+		a[i] += sin(TAU * 36.71 * t3) * 0.06 + sin(TAU * 73.42 * t3) * 0.03
+	var w := _wav(a)
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = n
+	return w
 
 # --- synthesis -------------------------------------------------------------
 
