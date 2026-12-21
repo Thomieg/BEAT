@@ -10,6 +10,7 @@ import { PATIENTS, type Patient } from '../../data/sinus-surfer/patients';
 import { DRUGS, DRUG_GROUPS, type DrugId } from '../../data/sinus-surfer/drugs';
 import { RHYTHM_CARDS, RHYTHM_ALIAS, type CardRhythm } from '../../data/sinus-surfer/rhythms';
 import { DX } from '../../data/strip-shredder/diagnoses';
+import { CONSEQUENCES } from '../../data/strip-shredder/consequences';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
@@ -112,15 +113,15 @@ function rippleAt(absQ: number): number {
 }
 
 /* ---------- Rider ---------- */
-interface Rider { y: number; vy: number; air: boolean; hang: number; airT: number; landT: number; spin: number; spinT: number; ang: number; ramp: number; prevSy: number | null; press: number; pose: Pose; trail: [number, number][] }
-const newRider = (): Rider => ({ y: MID, vy: 0, air: false, hang: 0, airT: 0, landT: 0, spin: 0, spinT: 0, ang: 0, ramp: 0, prevSy: null, press: 0, pose: clonePose('ride'), trail: [] });
+interface Rider { dx: number; y: number; vy: number; air: boolean; hang: number; airT: number; landT: number; spin: number; spinT: number; ang: number; ramp: number; prevSy: number | null; press: number; pose: Pose; trail: [number, number][] }
+const newRider = (): Rider => ({ dx: 0, y: MID, vy: 0, air: false, hang: 0, airT: 0, landT: 0, spin: 0, spinT: 0, ang: 0, ramp: 0, prevSy: null, press: 0, pose: clonePose('ride'), trail: [] });
 let rider: Rider = newRider();
 let holding = false;
 function tap() {
   if (state !== 'play') return;
   const r = rider;
   if (r.air) { r.vy = Math.min(r.vy * .3, 0) - FLAP; r.spinT -= TAU; boing(2); }
-  else { r.air = true; r.vy = -JUMP; r.hang = 0; r.airT = 0; r.ramp = 0; boing(1); ripple(RX, -16); }
+  else { r.air = true; r.vy = -JUMP; r.hang = 0; r.airT = 0; r.ramp = 0; boing(1); ripple(PX(), -16); }
 }
 /** Height of the line under screen x: a lightly smoothed trace (so a QRS is a ramp, not a wall) plus ripples */
 function rideLine(): (x: number) => number {
@@ -132,8 +133,63 @@ function rideLine(): (x: number) => number {
     return MID - (ps[hi] - ps[lo]) / (hi - lo) * SC * .8 + rippleAt(total - n + q);
   };
 }
+/** The rider's screen x: fixed at RX, except during and just after a loop */
+const PX = () => RX + rider.dx;
+
+/* ---------- Loop-de-loop: 3 in a row curls the strip into a rainbow loop and he rides it ---------- */
+const LOOP_T = 1.05;
+let lp: { cx: number; cy: number; R: number; phase: 'wait' | 'ride' | 'done'; th: number; age: number; out: number } | null = null;
+function spawnLoop() {
+  const R = Math.max(60, Math.min(110, (MID - TOP) * .38));
+  lp = { cx: PX() + 230, cy: MID - R - 4, R, phase: 'wait', th: 0, age: 0, out: 0 };
+}
+function stepLoop(dt: number) {
+  if (!lp) return;
+  // The loop scrolls in with the paper, holds still while he rides it, then drifts off and fades.
+  if (lp.phase !== 'ride') lp.cx -= PXS * ZOOM * dt;
+  lp.age += dt;
+  if (lp.phase === 'wait' && lp.cx <= PX()) { lp.phase = 'ride'; lp.th = 0; lp.cx = Math.max(PX(), lp.R + 18); rider.air = false; whee(); }
+  if (lp.phase === 'done') { lp.out += dt; if (lp.out > .7) lp = null; }
+}
+function rideLoop(dt: number): boolean {
+  const r = rider, L = lp;
+  if (!L || L.phase !== 'ride') return false;
+  L.th += dt * TAU / LOOP_T;
+  if (L.th >= TAU) {
+    L.phase = 'done'; r.air = true; r.vy = -260; r.hang = 0; r.airT = 0; r.spin = r.spinT = 0; r.prevSy = null;
+    burst(true); thud(); return false;
+  }
+  r.dx = L.cx + L.R * Math.sin(L.th) - RX;
+  r.y = L.cy + L.R * Math.cos(L.th);
+  r.ang = -L.th; r.vy = 0;
+  blendPose(r.pose, 'crouch', Math.min(1, dt * 16));
+  r.trail.push([PX(), r.y - 12 * Math.cos(L.th)]); if (r.trail.length > 28) r.trail.shift();
+  return true;
+}
+function drawLoop(now: number, surf: (x: number) => number) {
+  const L = lp; if (!L) return;
+  if (L.phase === 'wait') L.cy += (surf(L.cx) - 3 - L.R - L.cy) * .2;   // sit on the line as it comes in
+  const a = Math.min(1, L.age / .3) * (L.phase === 'done' ? Math.max(0, 1 - L.out / .7) : 1);
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.globalAlpha = a * .25; ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 26;
+  ctx.beginPath(); ctx.arc(L.cx, L.cy, L.R, 0, TAU); ctx.stroke();
+  const segs = 36;
+  for (const [off, lw, al] of [[-8, 3, .7], [0, 4.6, 1], [8, 3, .7]] as const) {
+    ctx.lineWidth = lw; ctx.globalAlpha = a * al;
+    for (let i = 0; i < segs; i++) {
+      const a0 = i / segs * TAU, a1 = (i + 1.15) / segs * TAU;
+      ctx.strokeStyle = `hsl(${(i * 10 + now * .4 + off * 8) % 360},90%,${off ? 55 : 48}%)`;
+      ctx.beginPath(); ctx.arc(L.cx, L.cy, L.R + off, a0, a1); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function updateRider(dt: number, surf: (x: number) => number) {
-  const r = rider, sy = surf(RX) - 3;
+  const r = rider;
+  if (rideLoop(dt)) return;
+  if (r.dx) { r.dx *= Math.pow(.02, dt); if (Math.abs(r.dx) < .5) r.dx = 0; }
+  const sy = surf(PX()) - 3;
   if (r.prevSy == null) r.prevSy = sy;
   let target: PoseName = 'ride', angT = 0;
   if (r.air) {
@@ -149,33 +205,49 @@ function updateRider(dt: number, surf: (x: number) => number) {
     if (r.y >= sy && r.vy > 0) {
       const hard = Math.min(1, r.vy / 1100);
       r.air = false; r.y = sy; r.landT = .2; r.spin = r.spinT = 0;
-      ripple(RX, 10 + 34 * hard); if (state === 'play') thud();
+      ripple(PX(), 10 + 34 * hard); if (state === 'play') thud();
     }
   } else {
     // Surf the line. A steep climb (a QRS upstroke) followed by the drop flings you into the air.
     const vs = (sy - r.prevSy) / Math.max(dt, 1e-3);
     r.y += (sy - r.y) * Math.min(1, dt * 30);
     if (vs < -260) r.ramp = Math.min(r.ramp, Math.max(-760, vs));
-    else if (vs > 60 && r.ramp < -260) { r.air = true; r.vy = r.ramp * .75; r.hang = 0; r.airT = 0; r.ramp = 0; ripple(RX, -10); }
+    else if (vs > 60 && r.ramp < -260) { r.air = true; r.vy = r.ramp * .75; r.hang = 0; r.airT = 0; r.ramp = 0; ripple(PX(), -10); }
     else r.ramp *= .9;
     r.landT -= dt; target = r.landT > 0 || r.ramp < -260 ? 'crouch' : 'ride';
-    angT = Math.max(-.6, Math.min(.6, Math.atan2(surf(RX + 9) - surf(RX - 9), 18)));
+    angT = Math.max(-.6, Math.min(.6, Math.atan2(surf(PX() + 9) - surf(PX() - 9), 18)));
   }
   r.prevSy = sy;
   r.ang += (angT - r.ang) * Math.min(1, dt * 12);
   blendPose(r.pose, target, Math.min(1, dt * 16));
-  if (r.air) { r.trail.push([RX, r.y - 12]); if (r.trail.length > 16) r.trail.shift(); } else if (r.trail.length) r.trail.shift();
+  if (r.air) { r.trail.push([PX(), r.y - 12]); if (r.trail.length > 16) r.trail.shift(); } else if (r.trail.length) r.trail.shift();
 }
 
 /* ---------- Game flow ---------- */
 const tier = () => (score >= UNLOCK[2] ? 3 : score >= UNLOCK[1] ? 2 : 1);
 const readTime = () => Math.max(.6, 1.6 - score * .03);
+/* Missed patients come back a few patients later until you get them right (spaced repetition).
+   The list is saved, so misses from your last game come back early in the next one. */
+let review: { id: string; due: number }[] = [], seenCount = 0, isReview = false;
+const saveReview = () => store.set('review', review.map((r) => r.id));
+function queueReview(id: string) {
+  review = review.filter((r) => r.id !== id);
+  review.push({ id, due: seenCount + 2 + Math.floor(Math.random() * 2) });
+  saveReview();
+}
 function nextPatient() {
-  const pool = PATIENTS.filter((p) => p.tier <= tier() && p.id !== lastId && (!cur || cardOf(p.rhythm) !== cardOf(cur.rhythm)));
-  cur = pool[Math.floor(Math.random() * pool.length)]; lastId = cur.id;
+  seenCount++;
+  const due = review.find((r) => r.due <= seenCount && r.id !== lastId && (!cur || cardOf(PATIENTS.find((p) => p.id === r.id)!.rhythm) !== cardOf(cur.rhythm)));
+  const back = due && PATIENTS.find((p) => p.id === due.id);
+  if (back) { cur = back; isReview = true; }
+  else {
+    const pool = PATIENTS.filter((p) => p.tier <= tier() && p.id !== lastId && (!cur || cardOf(p.rhythm) !== cardOf(cur.rhythm)));
+    cur = pool[Math.floor(Math.random() * pool.length)]; isReview = false;
+  }
+  lastId = cur.id; ovr = null;
   setRhythm(cur.rhythm);
   phase = 'read'; phaseT = readTime(); gate = null;
-  prompt(`<span class="q">What's the rhythm?</span>`);
+  prompt(isReview ? `<span class="q back">Back again: you missed this one</span>` : `<span class="q">What's the rhythm?</span>`);
 }
 function spawnGate(kind: 'dx' | 'rx') {
   if (!cur) return;
@@ -209,12 +281,13 @@ function storyHtml(p: Patient) { return `<span class="dx">✓ ${DX[cardOf(p.rhyt
 const rn = (key: string, txt: string) => `<button class="rn" data-rh="${key}">${txt}</button>`;
 const dn = (id: string) => `<button class="dn" data-drug="${id}">${DRUGS[id as DrugId].name}</button>`;
 let toastT = 0;
+const toastHtml = (html: string) => toast(html.replace(/<button[^>]*>/g, '<b>').replace(/<\/button>/g, '</b>'));
 function toast(html: string, good = false) { const t = $('toast'); t.innerHTML = html; t.className = 'on' + (good ? ' good' : ''); toastT = good ? 1.6 : 4.2; }
 
 function hitTag(t: Tag) {
   if (!gate || gate.done || !cur) return;
   gate.done = true; t.hit = t.right ? 1 : -1;
-  ripple(RX, t.right ? -26 : 18);
+  ripple(PX(), t.right ? -26 : 18);
   if (t.right) good(gate.kind); else bad(gate.kind, t);
 }
 function good(kind: 'dx' | 'rx') {
@@ -222,11 +295,12 @@ function good(kind: 'dx' | 'rx') {
   score++; streak++; chime(streak);
   mega = streak % 3 === 0; celeb = celebMax = mega ? 2.8 : 1.5;
   burst(mega);
-  if (mega) { whee(); screen.classList.remove('mega'); void screen.offsetWidth; screen.classList.add('mega'); const c = $('combo'); c.textContent = streak + ' in a row!'; c.classList.add('on'); }
+  if (mega) { spawnLoop(); screen.classList.remove('mega'); void screen.offsetWidth; screen.classList.add('mega'); const c = $('combo'); c.textContent = streak + ' in a row!'; c.classList.add('on'); }
   if (kind === 'dx') {
-    phase = 'story'; phaseT = 1.1; prompt(storyHtml(cur));
+    phase = 'story'; phaseT = mega ? 2.3 : 1.1; prompt(storyHtml(cur));
   } else {
-    notes.push({ good: true, html: `${rn(cardOf(cur.rhythm), DX[cardOf(cur.rhythm)].short)} → ${dn(cur.answer)}` });
+    notes.push({ good: true, html: `${rn(cardOf(cur.rhythm), DX[cardOf(cur.rhythm)].short)} → ${dn(cur.answer)}${isReview ? ' <small>(got it this time)</small>' : ''}` });
+    if (review.some((r) => r.id === cur!.id)) { review = review.filter((r) => r.id !== cur!.id); saveReview(); }
     toast(`Converted with <b>${DRUGS[cur.answer].name}</b>.`, true);
     setRhythm('nsr'); phase = 'gap'; phaseT = 1.6; prompt(`<span class="q">Converted! Next patient…</span>`);
   }
@@ -243,11 +317,18 @@ function bad(kind: 'dx' | 'rx', t: Tag | null) {
       : `Missed it. This strip is ${rn(ck, right)}: ${clue}.`;
   } else {
     const why = t ? cur.traps[t.key as DrugId] : '';
-    html = t ? `${dn(t.key)} is wrong here.${why ? ' ' + why : ''} Use ${dn(cur.answer)}.`
+    const c = t ? CONSEQUENCES[cur.id]?.[t.key as DrugId] : undefined;
+    if (c) {
+      // Show what that drug would really do: the strip worsens and the pressure falls.
+      if (c.rhythm) showOnMini(c.rhythm);
+      prompt(`<span class="story unst"><b>${DRUGS[t!.key as DrugId].name}:</b> ${c.bp ? `<b class="bpd">BP ${c.bp}</b> ` : ''}${c.note}</span>`);
+    }
+    html = t ? `${dn(t.key)} is wrong here.${c ? ' ' + c.note : why ? ' ' + why : ''} Use ${dn(cur.answer)}.${c?.flag ? ` <small>Check: ${c.flag}</small>` : ''}`
       : `Missed it. ${right} in this patient needs ${dn(cur.answer)}.`;
+    if (c) { notes.push({ good: false, html }); queueReview(cur.id); toastHtml(`${dn(t!.key)} is wrong here. Use ${dn(cur.answer)}.`); phase = 'gap'; phaseT = 2.2; hud(); return; }
   }
-  notes.push({ good: false, html });
-  toast(html.replace(/<button[^>]*>/g, '<b>').replace(/<\/button>/g, '</b>'));
+  notes.push({ good: false, html }); queueReview(cur.id);
+  toastHtml(html);
   phase = 'gap'; phaseT = 2.2;
   prompt(lives > 0 ? `<span class="q">The team takes over. Next patient…</span>` : '');
   hud();
@@ -260,8 +341,9 @@ function hud() {
 
 function start() {
   ensureAudio();
-  score = 0; lives = 3; streak = 0; notes = []; cur = null; lastId = ''; gate = null; celeb = 0;
-  rider = newRider(); ripples = [];
+  score = 0; lives = 3; streak = 0; notes = []; cur = null; lastId = ''; gate = null; celeb = 0; seenCount = 0; isReview = false;
+  review = store.get<string[]>('review', []).filter((id) => PATIENTS.some((p) => p.id === id)).map((id, i) => ({ id, due: 2 + i * 2 }));
+  rider = newRider(); ripples = []; lp = null;
   ['ovMenu', 'ovOver', 'ovPause'].forEach((o) => $(o).classList.remove('on'));
   $('toast').className = ''; screen.classList.remove('mega');
   state = 'play'; hud();
@@ -277,6 +359,7 @@ function gameOver() {
     <div class="big">${score}</div><p>${isBest ? 'New best!' : 'Best: ' + best} · ${saves.length} patient${saves.length === 1 ? '' : 's'} converted</p>
     ${misses.length ? `<h3>Review your misses</h3><ul class="notes">${misses.map((n) => `<li>${n.html}</li>`).join('')}</ul>` : ''}
     ${saves.length ? `<h3>Saves</h3><ul class="notes">${saves.map((n) => `<li class="good">${n.html}</li>`).join('')}</ul>` : ''}
+    ${review.length ? `<p style="margin-top:10px"><b>${review.length}</b> missed patient${review.length === 1 ? '' : 's'} will come back early next game.</p>` : ''}
     <p style="color:var(--dim);font-size:14px;margin-top:10px">Tap a bold rhythm or drug for its card.</p>
     <div class="row"><button class="btn go" id="bAgain">Play again (Space)</button></div></div>`;
   $('ovOver').classList.add('on'); $('ovOver').scrollTop = 0;
@@ -293,7 +376,7 @@ function burst(big: boolean) {
   const y = rider.y - 14;
   for (let k = 0; k < (big ? 90 : 30); k++) {
     const a = Math.random() * TAU, v = rnd(60, big ? 380 : 240);
-    parts.push({ x: RX + 10, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(.5, 1), c: big ? `hsl(${Math.random() * 360 | 0},90%,50%)` : Math.random() < .6 ? '#1f7a4a' : '#1d1a18', s: rnd(3, big ? 8 : 6) });
+    parts.push({ x: PX() + 10, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(.5, 1), c: big ? `hsl(${Math.random() * 360 | 0},90%,50%)` : Math.random() < .6 ? '#1f7a4a' : '#1d1a18', s: rnd(3, big ? 8 : 6) });
   }
 }
 function roundRect(x: number, y: number, w: number, h: number, r: number) {
@@ -316,6 +399,18 @@ function drawGate(g: Gate, now: number) {
   ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 }
 /** The small true-scale monitor: last few seconds at 25 mm/s, for reading the rhythm */
+/* A wrong drug's effect plays on the small monitor only, so the surf strip stays smooth to ride. */
+let ovr: { r: Rhythm; t0: number; beats: Beat[] } | null = null;
+function showOnMini(key: StripRhythm) {
+  const r = RHYTHMS[key] as Rhythm, t0 = simT, bs: Beat[] = [];
+  (r.g || []).forEach((f, j) => { let t = t0 + .15 + (j ? .15 : 0), i = 0; while (t < t0 + 9) { const o = f(i++); bs.push({ t, m: o.m }); t += o.rr; } });
+  ovr = { r, t0, beats: bs };
+}
+function ovrSample(t: number) {
+  const o = ovr!; let y = 0; for (const b of o.beats) y += beatY(b, t);
+  if (o.r.base) y += o.r.base(t); if (o.r.cont) y += o.r.cont(t);
+  return y;
+}
 function drawMini() {
   const { x, y, w, h } = mini, bx = PXS * .75 / 25, mid = y + h * .62, sc = h * .34;
   ctx.save();
@@ -330,7 +425,8 @@ function drawMini() {
   ctx.stroke();
   const n = buf.length, st = PXS * .75 / FS, k0 = Math.max(0, n - Math.floor(w / st));
   ctx.beginPath();
-  for (let k = k0; k < n; k++) { const px = x + w - (n - k) * st, py = Math.max(y + 2, Math.min(y + h - 2, mid - buf[k] * sc)); k === k0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
+  if (ovr && simT - ovr.t0 > 8) ovr = null;
+  for (let k = k0; k < n; k++) { const tk = simT - (n - 1 - k) / FS, v = ovr && tk >= ovr.t0 ? ovrSample(tk) : buf[k], px = x + w - (n - k) * st, py = Math.max(y + 2, Math.min(y + h - 2, mid - v * sc)); k === k0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
   ctx.strokeStyle = '#1d1a18'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.fillStyle = '#c41e2c'; ctx.font = '600 11px Barlow, sans-serif'; ctx.fillText((rhythm.lead || 'II') + ' · 25 mm/s', x + 6, y + 13);
   ctx.restore();
@@ -379,7 +475,8 @@ function draw(dt: number, now: number) {
     const r = rider;
     r.trail.forEach(([tx, ty], i) => { ctx.globalAlpha = i / r.trail.length * .7; ctx.fillStyle = `hsl(${(i * 22 + now * .5) % 360},90%,55%)`; ctx.beginPath(); ctx.arc(tx - (r.trail.length - i) * 5, ty, 2 + i / 4, 0, TAU); ctx.fill(); });
     ctx.globalAlpha = 1;
-    drawRider(ctx, RX, r.y, r.ang + r.spin, r.pose, r.air && holding && r.vy >= 0 && r.hang < HANG_MAX);
+    drawLoop(now, surf);
+    drawRider(ctx, PX(), r.y, r.ang + r.spin, r.pose, r.air && holding && r.vy >= 0 && r.hang < HANG_MAX);
   }
   for (const q of parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 380 * dt; ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 1.5)); ctx.fillStyle = q.c; ctx.fillRect(q.x - q.s / 2, q.y - q.s / 6, q.s, q.s / 3); ctx.fillRect(q.x - q.s / 6, q.y - q.s / 2, q.s / 3, q.s); }
   ctx.globalAlpha = 1; parts = parts.filter((q) => q.life > 0);
@@ -389,11 +486,11 @@ function draw(dt: number, now: number) {
 /* ---------- Loop ---------- */
 let last = performance.now();
 function collide() {
-  if (!gate || gate.done) return;
-  const by = rider.y - BODY_R;
+  if (!gate || gate.done || lp?.phase === 'ride') return;
+  const by = rider.y - BODY_R, rx = PX();
   for (const t of gate.tags) {
     const cy = MID - t.h;
-    const dx = Math.max(Math.abs(RX - t.x) - t.w / 2, 0), dy = Math.max(Math.abs(by - cy) - TAG_H / 2, 0);
+    const dx = Math.max(Math.abs(rx - t.x) - t.w / 2, 0), dy = Math.max(Math.abs(by - cy) - TAG_H / 2, 0);
     if (dx * dx + dy * dy < BODY_R * BODY_R) { hitTag(t); return; }
   }
   const right = gate.tags.find((t) => t.right)!;
@@ -404,6 +501,7 @@ function loop(now: number) {
   const run = state !== 'paused';
   if (run) advance(dt);
   if (state === 'play') {
+    stepLoop(dt);
     if (gate) { for (const t of gate.tags) t.x -= PXS * ZOOM * dt; collide(); if (gate.tags.every((t) => t.x < -t.w)) gate = null; }
     phaseT -= dt;
     if (phaseT <= 0) {
@@ -514,4 +612,4 @@ resize(); setRhythm('nsr'); hud();
 requestAnimationFrame((t) => { last = t; loop(t); });
 
 // Read-only peek for automated play tests (tests drive the game with real key presses).
-(window as unknown as { __ss: unknown }).__ss = { get gate() { return gate; }, get rider() { return rider; }, get state() { return state; }, get score() { return score; }, get lives() { return lives; }, get phase() { return phase; }, get MID() { return MID; }, get RX() { return RX; } };
+(window as unknown as { __ss: unknown }).__ss = { get gate() { return gate; }, get rider() { return rider; }, get state() { return state; }, get score() { return score; }, get lives() { return lives; }, get phase() { return phase; }, get MID() { return MID; }, get RX() { return RX; }, get lp() { return lp; } };
