@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8f2e7">
+<title>BEAT · heart games for Step 1 and Step 2 CK</title>
+<meta name="description" content="BEAT: fast arcade games for USMLE Step 1 and Step 2 CK cardiology. Antiarrhythmics, conduction and murmurs.">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+</head>
+<body>
+<main>
+  <header class="hero">
+    <svg class="trace" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 50 H140 l8 -6 8 6 H180 l6 8 10 -52 10 64 6 -20 H260 q14 -14 28 0 H360 l8 -6 8 6 H400 l6 8 10 -52 10 64 6 -20 H480 q14 -14 28 0 H600"/>
+    </svg>
+    <h1>BE<b>A</b>T</h1>
+    <p class="sub">mini games</p>
+  </header>
+
+  <section class="games" aria-label="Games">
+    <a class="game" href="./sinus-surfer/index.html" style="--c:#c41e2c">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M2 30h10l3-4 3 4h4l3 6 5-28 5 34 3-12h8" /></svg></span>
+      <span class="txt">
+        <strong>Sinus <b>Surfer</b></strong>
+        <em>Antiarrhythmics</em>
+        <span>The strip scrolls, the rhythm breaks. Pick the right drug or shock before the patient crashes.</span>
+      </span>
+      <span class="best" data-key="rr-best"></span>
+    </a>
+    <a class="game" href="./strip-shredder/index.html" style="--c:#1e5bd8">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M2 34h12l3-5 4 5 4-22 4 26 3-6h14" /><path d="M14 18h12" class="dot"/><path d="M30 10h12" /></svg></span>
+      <span class="txt">
+        <strong>Strip <b>Shredder</b></strong>
+        <em>Read the strip, then treat it</em>
+        <span>Surf the ECG. Hit the tag with the right diagnosis, then the right drug. Dodge the wrong ones.</span>
+      </span>
+      <span class="best" data-key="ss-best"></span>
+    </a>
+    <a class="game" href="./vasc-taxi/index.html" style="--c:#a3121f">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M2 17h7M1 24h7M2 31h7" stroke="#1d1a18" stroke-width="2.4"/><circle cx="28" cy="24" r="17.5" stroke="#1d1a18" stroke-width="4.5"/><circle cx="28" cy="24" r="17.5" stroke="#f8f2e7" stroke-width="1.2" stroke-dasharray="2.2 3.3"/><circle cx="28" cy="24" r="12.6" stroke-width="2"/><g stroke-width="2.2"><g transform="rotate(0 28 24)"><path d="M28 19.5V15M28 15l-2.6-2.4M28 15l2.6-2.4"/></g><g transform="rotate(72 28 24)"><path d="M28 19.5V15M28 15l-2.6-2.4M28 15l2.6-2.4"/></g><g transform="rotate(144 28 24)"><path d="M28 19.5V15M28 15l-2.6-2.4M28 15l2.6-2.4"/></g><g transform="rotate(216 28 24)"><path d="M28 19.5V15M28 15l-2.6-2.4M28 15l2.6-2.4"/></g><g transform="rotate(288 28 24)"><path d="M28 19.5V15M28 15l-2.6-2.4M28 15l2.6-2.4"/></g></g><circle cx="28" cy="24" r="5" class="dot"/><circle cx="28" cy="24" r="2" fill="#f4a9a8" stroke="none"/></svg></span>
+      <span class="txt">
+        <strong>Vasci-<b>Taxi</b></strong>
+        <em>Blood supply and drainage</em>
+        <span>Drive a red blood cell cab around a 3D map of the arteries to drop O₂ at every organ. Drift into branches (the other cells will yell).</span>
+      </span>
+      <span class="best" data-key="vt-best"></span>
+    </a>
+  </section>
+
+  <details class="dev">
+    <summary>In development</summary>
+    <section class="games" aria-label="Games in development">
+      <a class="game" href="./spark-runner/index.html" style="--c:#d98a14">
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M10 8c6 0 9 4 12 10s4 10 4 14 4 8 12 8" /><circle cx="10" cy="8" r="4" class="dot"/><path d="M26 32c-6 0-10 3-12 8" /></svg></span>
+        <span class="txt">
+          <strong>Spark <b>Runner</b></strong>
+          <em>Conduction and heart block</em>
+          <span>Ride the impulse from the SA node down. Call the block, the pacemaker or the next step.</span>
+        </span>
+        <span class="best" data-key="sr-best"></span>
+      </a>
+      <a class="game" href="./murmur-hero/index.html" style="--c:#2a5db0">
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M4 24h6M14 14v20M20 18v12M26 10v28M32 16v16M38 20v8M44 24h0" /></svg></span>
+        <span class="txt">
+          <strong>Murmur <b>Hero</b></strong>
+          <em>Murmurs and maneuvers</em>
+          <span>Listen in. Squat, Valsalva, handgrip: louder or softer? Name it, find where it's loudest.</span>
+        </span>
+        <span class="best" data-key="mh-best"></span>
+      </a>
+    </section>
+  </details>
+
+</main>
+<script type="module" src="./src/hub/main.ts"></script>
+</body>
+</html>

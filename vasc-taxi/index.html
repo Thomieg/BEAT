@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8f2e7">
+<title>Vasci-Taxi · BEAT</title>
+<meta name="description" content="Drive a red blood cell taxi around a 3D map of the major arteries to drop O2 at every organ.">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+</head>
+<body>
+<main>
+<header><a class="home" href="../index.html" aria-label="Back to BEAT">‹ BEAT</a><h1>Vasci-<b>Taxi</b></h1></header>
+<div class="mon" id="mon">
+  <div class="stage" id="stage">
+    <canvas id="view"></canvas>
+    <div class="top">
+      <small id="destK">Drop O₂ at</small>
+      <div id="dest">Press Drive</div>
+      <div id="where">Ascending aorta</div>
+    </div>
+    <div id="signs"></div>
+    <div id="turn">↺ Fare is behind you · hold ↓ to U-turn</div>
+    <div id="front" title="Patient's front"><i>▲</i><small>front</small></div>
+    <div class="corner"><span id="time">90</span><span id="cash">$0</span><button id="bDrift" aria-label="Hold to drift">DRIFT</button><button id="bTurn" aria-label="U-turn">↺</button><button id="bPause2" aria-label="Pause">❚❚</button></div>
+    <div id="dmeter"><i></i><b>DRIFT</b></div>
+    <div id="stick"><i></i></div>
+    <div id="banner"></div>
+    <div id="flash"></div>
+    <div id="ovPause"><b>Paused</b><div class="row"><button class="btn go" id="bResume">Resume</button><button class="btn" id="bQuit">End shift</button></div></div>
+  </div>
+  <div class="foot">
+    <button id="bPause">Pause</button>
+    <button id="bMute">Sound: on</button>
+    <span class="sp"></span><small id="best">Best: $0</small>
+  </div>
+  <section class="logw" aria-label="Trip log"><div class="logh"><b>Trip log</b><small>Tap a bold name for its card</small></div><ol id="log"><li class="empty">Drop-offs and wrong stops land here.</li></ol></section>
+
+  <div class="ov on" id="ovMenu">
+    <div class="menu">
+      <div>
+        <h2>You are the cab. The arteries are the city.</h2>
+        <p>Start at the aortic valve with a load of O₂ and drive the real map of the major arteries. Every branch leaves through the wall where it really does: the celiac, SMA and IMA out the roof of the abdominal aorta, the renals out the sides, the arch branches up top. <b>Steer around the tube onto a mouth to take it</b>, and its name floats over it as you close in. Reach the fare's organ to drop the O₂, then the taxi turns around for the next fare. A wrong organ just costs time. Beat the clock: every drop-off adds seconds.</p>
+        <p class="keys">Phone: put a thumb anywhere and drag (left/right steers around the tube, up gas, down brake; hold <b>DRIFT</b> with your other thumb to slide, let go for a boost; hold down or tap ↺ to U-turn). Desktop: <kbd>←</kbd><kbd>→</kbd> steer, <kbd>↑</kbd> gas, <kbd>↓</kbd> brake (hold to U-turn), <kbd>Space</kbd> drift (hold it through a turn, let go for a boost), <kbd>P</kbd> pause, <kbd>M</kbd> sound.</p>
+      </div>
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 240 170"><path d="M10 150 C70 150 90 120 120 70 S180 20 230 22" fill="none" stroke="#e39c94" stroke-width="26" stroke-linecap="round"/><path d="M120 70 C140 100 170 130 230 140" fill="none" stroke="#e39c94" stroke-width="18" stroke-linecap="round"/><path d="M10 150 C70 150 90 120 120 70 S180 20 230 22" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/><g transform="translate(92 104) rotate(-28)"><ellipse rx="30" ry="12" fill="#c41e2c" stroke="#1d1a18" stroke-width="3"/><ellipse rx="13" ry="5" fill="#a3121f"/><rect x="-10" y="-22" width="20" height="9" rx="2" fill="#ffd23f" stroke="#1d1a18" stroke-width="2"/><circle cx="-18" cy="10" r="5" fill="#1d1a18"/><circle cx="18" cy="10" r="5" fill="#1d1a18"/></g><g transform="translate(176 52)"><rect x="-30" y="-18" width="60" height="30" rx="5" fill="#0f6b3a" stroke="#1d1a18" stroke-width="2"/><text x="0" y="2" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="13" fill="#fff" text-anchor="middle">SMA ↑</text></g></svg></div>
+    </div>
+    <fieldset class="gps"><legend>GPS (glowing mouth)</legend>
+      <label><input type="radio" name="gps" value="always"> Always</label>
+      <label><input type="radio" name="gps" value="miss"> After a wrong organ or 30 s lost</label>
+      <label><input type="radio" name="gps" value="off"> Off</label>
+    </fieldset>
+    <div class="row"><button class="btn go" id="bStart">Drive (Space)</button></div>
+    <div class="how">
+      <div><b>Tier 1</b>Kidneys, spleen, liver, small bowel, MCA/ACA cortex, LAD and PDA walls, gonads, bladder, thigh</div>
+      <div><b>Tier 2 · after 5 drop-offs</b>Coronary nodes and RV, colon and rectum, gallbladder, stomach, adrenals, retina, thyroid, PCA/PICA, dura, uterus</div>
+      <div><b>Tier 3 · after 12</b>Pancreas, brainstem extras, arm and leg branches, perineum and anal canal</div>
+    </div>
+  </div>
+  <div class="ov" id="ovOver"></div>
+</div>
+</main>
+<div id="sheet" hidden><div class="sb" id="sheetBg"></div><div class="sc" role="dialog" aria-modal="true" aria-labelledby="shT"><button class="x" id="shClose" aria-label="Close">×</button><div id="shBody"></div></div></div>
+
+<script type="module" src="../src/games/vasc-taxi/game.ts"></script>
+</body>
+</html>

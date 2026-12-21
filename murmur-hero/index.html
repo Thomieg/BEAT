@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8f2e7">
+<title>Murmur Hero · BEAT</title>
+<meta name="description" content="Hear a murmur and call what a bedside maneuver does to it, name it, or find where it is loudest.">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+</head>
+<body>
+<main>
+<header><a class="home" href="../index.html" aria-label="Back to BEAT">‹ BEAT</a><h1>Murmur <b>Hero</b></h1></header>
+<div class="mon" id="mon">
+  <div class="vit">
+    <div class="v"><small>HR</small><span id="hrbox"><svg id="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg><b id="hr">62</b></span></div>
+    <div class="v"><small>Score</small><span id="score">0</span></div>
+    <div class="v"><small>Streak</small><span id="streak">0</span></div>
+    <div class="v"><small>Lives</small><span id="lives">♥♥♥</span></div>
+  </div>
+  <div class="screen" id="screen"><canvas id="cv"></canvas><div id="tag"></div><div id="combo"></div><div id="stamp"></div><div id="beatpop">ON THE BEAT +50</div><div id="banner"></div><div id="flash"></div>
+    <div id="ovPause"><b>Paused</b><span>Tap the strip to resume</span><button class="btn" id="bQuit">End round</button></div></div>
+  <div class="bed">
+    <svg id="chest" viewBox="0 0 100 100" aria-hidden="true"></svg>
+    <div class="ctx" id="ctx"><small>Normal S1, S2.</small><b>Waiting for the next patient…</b></div>
+  </div>
+  <div class="barw"><small id="beatsLbl">Beats</small><div class="bar"><i id="timer"></i></div></div>
+  <div class="opts" id="opts"></div>
+  <div class="foot">
+    <button id="bDeck">Murmur deck</button>
+    <button id="bPause">Pause</button>
+    <button id="bMute">Sound: on</button>
+    <span class="sp"></span><small id="best">Best: 0</small>
+  </div>
+  <section class="logw" aria-label="Round log"><div class="logh"><b>Round log</b><small>Tap a bold murmur or maneuver for its card</small></div><ol id="log"><li class="empty">Saves and misses land here. Tap the strip anytime to pause.</li></ol></section>
+
+  <div class="ov on" id="ovMenu">
+    <div class="menu"><div>
+      <h2>Put on your stethoscope.</h2>
+      <p>A murmur plays and scrolls across the phonocardiogram. Press <b>1</b>, <b>2</b> or <b>3</b> (or tap) to answer before the beats run out: does the maneuver make it <b>louder or softer</b>, which maneuver brings it out, what is it, or where is it loudest. After each answer you hear and see the maneuver change the murmur. The heart rate climbs as you save patients. Answer right on a heartbeat (the thump) for bonus points. Three lives, endless patients.</p>
+      <p>Sound on, ideally headphones. Tap the strip or press <b>P</b> to pause.</p>
+    </div>
+    <div class="art"><svg viewBox="0 0 240 200" aria-hidden="true"><defs><radialGradient id="hg" cx="40%" cy="35%"><stop offset="0" stop-color="#ff8a95"/><stop offset="1" stop-color="#c3233a"/></radialGradient></defs><path d="M120 180s-80-46-80-104a44 44 0 0 1 80-26 44 44 0 0 1 80 26c0 58-80 104-80 104z" fill="url(#hg)"/><g stroke="#1d1a18" stroke-width="4" stroke-linecap="round"><path d="M20 112h40M180 112h40"/><path d="M60 92v40M64 98v28M68 86v52M72 80v64M76 86v52M80 94v36M84 102v20M88 108v8"/><path d="M150 112v0M156 100v24M160 96v32M166 104v16"/></g><path d="M40 40c0 30 20 40 30 40s30-10 30-40" fill="none" stroke="#1d1a18" stroke-width="6" stroke-linecap="round"/><circle cx="70" cy="84" r="0"/><path d="M70 80v26" stroke="#1d1a18" stroke-width="6"/><circle cx="70" cy="118" r="13" fill="#fffdf8" stroke="#1d1a18" stroke-width="6"/></svg></div></div>
+    <div class="how">
+      <div><b>Level 1 · the big six</b>AS, HCM, MR, MVP, AR, MS with Valsalva, standing, squatting, leg raise and handgrip</div>
+      <div><b>Level 2 · after 6 saves</b>VSD, TR, PDA, ASD, pulmonic stenosis, innocent murmur. Adds amyl nitrite, breathing, positions, location and "which maneuver"</div>
+      <div><b>Level 3 · after 15 saves</b>Step 2 vignettes: next step, cause, classic association</div>
+    </div>
+    <label class="chk"><input type="checkbox" id="optNames" checked> Name the murmur for me (turn off to practice identifying by ear and shape)</label>
+    <div class="row"><button class="btn go" id="bStart">Play (Space)</button><button class="btn" id="bDeck2">Study the murmur deck</button></div>
+  </div>
+  <div class="ov" id="ovOver"></div>
+  <div class="ov" id="ovDeck"></div>
+</div>
+</main>
+<div id="sheet" hidden><div class="sb" id="sheetBg"></div><div class="sc" id="sheetC" role="dialog" aria-modal="true"></div></div>
+
+<script type="module" src="../src/games/murmur-hero/game.ts"></script>
+</body>
+</html>
