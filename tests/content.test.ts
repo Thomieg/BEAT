@@ -115,3 +115,15 @@ describe('Strip Shredder', () => {
     expect(unique(Object.values(DX).map((d) => d.short))).toBe(true);
   });
 });
+
+describe('Strip Shredder consequences', () => {
+  it('only describes real patients and drugs that patient can be offered', async () => {
+    const { CONSEQUENCES } = await import('../src/data/strip-shredder/consequences');
+    const byId = new Map(PATIENTS.map((p) => [p.id, p]));
+    for (const [id, drugs] of Object.entries(CONSEQUENCES)) {
+      const p = byId.get(id);
+      expect(p, `unknown patient ${id}`).toBeDefined();
+      for (const d of Object.keys(drugs)) expect(p!.distractors, `${id}: ${d} is never offered`).toContain(d);
+    }
+  });
+});

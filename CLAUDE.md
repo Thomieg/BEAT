@@ -49,7 +49,7 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 
 - Every fact should be one Tyler could meet on a Step 1 or Step 2 CK question.
 - Anything uncertain gets flagged instead of guessed: `flag` on a Spark Runner card, `UWORLD_FLAGS` in Murmur Hero. Flags show in the game.
-- Sinus Surfer rhythm cards live in `src/data/sinus-surfer/rhythms.ts`; the strip picture in each card is drawn by the game engine, and a rhythm can set `lead` (Brugada shows V1). Strip Shredder reuses these cards plus the Sinus Surfer patients; its own tag text and wrong-tag lists are in `src/data/strip-shredder/diagnoses.ts`.
+- Sinus Surfer rhythm cards live in `src/data/sinus-surfer/rhythms.ts`; the strip picture in each card is drawn by the game engine, and a rhythm can set `lead` (Brugada shows V1). Strip Shredder reuses these cards plus the Sinus Surfer patients; its own tag text and wrong-tag lists are in `src/data/strip-shredder/diagnoses.ts`. What a wrong drug does on the monitor (new rhythm, BP, one-line note, optional `flag`) is in `src/data/strip-shredder/consequences.ts`. Missed patients come back 2 to 3 patients later until saved, and the list carries over to the next game (`ss-review`).
 - Content open for a UWorld check: Sinus Surfer treatments (reviewed 2026-12-20, calcium in digoxin toxicity flagged); Spark Runner conduction speeds, ventricular escape 20–40 vs 30–40, new LBBB/Sgarbossa, procainamide vs ibutilide for pre-excited AF; Murmur Hero MS with amyl nitrite and squatting, PDA with handgrip, ASD and innocent murmur with leg raise, VSD with squatting.
 
 ## Working loop

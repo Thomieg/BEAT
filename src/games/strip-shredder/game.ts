@@ -10,6 +10,7 @@ import { PATIENTS, type Patient } from '../../data/sinus-surfer/patients';
 import { DRUGS, DRUG_GROUPS, type DrugId } from '../../data/sinus-surfer/drugs';
 import { RHYTHM_CARDS, RHYTHM_ALIAS, type CardRhythm } from '../../data/sinus-surfer/rhythms';
 import { DX } from '../../data/strip-shredder/diagnoses';
+import { CONSEQUENCES } from '../../data/strip-shredder/consequences';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
@@ -170,12 +171,28 @@ function updateRider(dt: number, surf: (x: number) => number) {
 /* ---------- Game flow ---------- */
 const tier = () => (score >= UNLOCK[2] ? 3 : score >= UNLOCK[1] ? 2 : 1);
 const readTime = () => Math.max(.6, 1.6 - score * .03);
+/* Missed patients come back a few patients later until you get them right (spaced repetition).
+   The list is saved, so misses from your last game come back early in the next one. */
+let review: { id: string; due: number }[] = [], seenCount = 0, isReview = false;
+const saveReview = () => store.set('review', review.map((r) => r.id));
+function queueReview(id: string) {
+  review = review.filter((r) => r.id !== id);
+  review.push({ id, due: seenCount + 2 + Math.floor(Math.random() * 2) });
+  saveReview();
+}
 function nextPatient() {
-  const pool = PATIENTS.filter((p) => p.tier <= tier() && p.id !== lastId && (!cur || cardOf(p.rhythm) !== cardOf(cur.rhythm)));
-  cur = pool[Math.floor(Math.random() * pool.length)]; lastId = cur.id;
+  seenCount++;
+  const due = review.find((r) => r.due <= seenCount && r.id !== lastId && (!cur || cardOf(PATIENTS.find((p) => p.id === r.id)!.rhythm) !== cardOf(cur.rhythm)));
+  const back = due && PATIENTS.find((p) => p.id === due.id);
+  if (back) { cur = back; isReview = true; }
+  else {
+    const pool = PATIENTS.filter((p) => p.tier <= tier() && p.id !== lastId && (!cur || cardOf(p.rhythm) !== cardOf(cur.rhythm)));
+    cur = pool[Math.floor(Math.random() * pool.length)]; isReview = false;
+  }
+  lastId = cur.id;
   setRhythm(cur.rhythm);
   phase = 'read'; phaseT = readTime(); gate = null;
-  prompt(`<span class="q">What's the rhythm?</span>`);
+  prompt(isReview ? `<span class="q back">Back again: you missed this one</span>` : `<span class="q">What's the rhythm?</span>`);
 }
 function spawnGate(kind: 'dx' | 'rx') {
   if (!cur) return;
@@ -209,6 +226,7 @@ function storyHtml(p: Patient) { return `<span class="dx">✓ ${DX[cardOf(p.rhyt
 const rn = (key: string, txt: string) => `<button class="rn" data-rh="${key}">${txt}</button>`;
 const dn = (id: string) => `<button class="dn" data-drug="${id}">${DRUGS[id as DrugId].name}</button>`;
 let toastT = 0;
+const toastHtml = (html: string) => toast(html.replace(/<button[^>]*>/g, '<b>').replace(/<\/button>/g, '</b>'));
 function toast(html: string, good = false) { const t = $('toast'); t.innerHTML = html; t.className = 'on' + (good ? ' good' : ''); toastT = good ? 1.6 : 4.2; }
 
 function hitTag(t: Tag) {
@@ -226,7 +244,8 @@ function good(kind: 'dx' | 'rx') {
   if (kind === 'dx') {
     phase = 'story'; phaseT = 1.1; prompt(storyHtml(cur));
   } else {
-    notes.push({ good: true, html: `${rn(cardOf(cur.rhythm), DX[cardOf(cur.rhythm)].short)} → ${dn(cur.answer)}` });
+    notes.push({ good: true, html: `${rn(cardOf(cur.rhythm), DX[cardOf(cur.rhythm)].short)} → ${dn(cur.answer)}${isReview ? ' <small>(got it this time)</small>' : ''}` });
+    if (review.some((r) => r.id === cur!.id)) { review = review.filter((r) => r.id !== cur!.id); saveReview(); }
     toast(`Converted with <b>${DRUGS[cur.answer].name}</b>.`, true);
     setRhythm('nsr'); phase = 'gap'; phaseT = 1.6; prompt(`<span class="q">Converted! Next patient…</span>`);
   }
@@ -243,11 +262,19 @@ function bad(kind: 'dx' | 'rx', t: Tag | null) {
       : `Missed it. This strip is ${rn(ck, right)}: ${clue}.`;
   } else {
     const why = t ? cur.traps[t.key as DrugId] : '';
-    html = t ? `${dn(t.key)} is wrong here.${why ? ' ' + why : ''} Use ${dn(cur.answer)}.`
+    const c = t ? CONSEQUENCES[cur.id]?.[t.key as DrugId] : undefined;
+    if (c) {
+      // Show what that drug would really do: the strip worsens and the pressure falls.
+      if (c.rhythm) setRhythm(c.rhythm);
+      prompt(`<span class="story unst"><b>${DRUGS[t!.key as DrugId].name}:</b> ${c.bp ? `<b class="bpd">BP ${c.bp}</b> ` : ''}${c.note}</span>`);
+      alarm();
+    }
+    html = t ? `${dn(t.key)} is wrong here.${c ? ' ' + c.note : why ? ' ' + why : ''} Use ${dn(cur.answer)}.${c?.flag ? ` <small>Check: ${c.flag}</small>` : ''}`
       : `Missed it. ${right} in this patient needs ${dn(cur.answer)}.`;
+    if (c) { notes.push({ good: false, html }); queueReview(cur.id); toastHtml(`${dn(t!.key)} is wrong here. Use ${dn(cur.answer)}.`); phase = 'gap'; phaseT = lives > 0 ? 3.2 : 2.2; hud(); return; }
   }
-  notes.push({ good: false, html });
-  toast(html.replace(/<button[^>]*>/g, '<b>').replace(/<\/button>/g, '</b>'));
+  notes.push({ good: false, html }); queueReview(cur.id);
+  toastHtml(html);
   phase = 'gap'; phaseT = 2.2;
   prompt(lives > 0 ? `<span class="q">The team takes over. Next patient…</span>` : '');
   hud();
@@ -260,7 +287,8 @@ function hud() {
 
 function start() {
   ensureAudio();
-  score = 0; lives = 3; streak = 0; notes = []; cur = null; lastId = ''; gate = null; celeb = 0;
+  score = 0; lives = 3; streak = 0; notes = []; cur = null; lastId = ''; gate = null; celeb = 0; seenCount = 0; isReview = false;
+  review = store.get<string[]>('review', []).filter((id) => PATIENTS.some((p) => p.id === id)).map((id, i) => ({ id, due: 2 + i * 2 }));
   rider = newRider(); ripples = [];
   ['ovMenu', 'ovOver', 'ovPause'].forEach((o) => $(o).classList.remove('on'));
   $('toast').className = ''; screen.classList.remove('mega');
@@ -277,6 +305,7 @@ function gameOver() {
     <div class="big">${score}</div><p>${isBest ? 'New best!' : 'Best: ' + best} · ${saves.length} patient${saves.length === 1 ? '' : 's'} converted</p>
     ${misses.length ? `<h3>Review your misses</h3><ul class="notes">${misses.map((n) => `<li>${n.html}</li>`).join('')}</ul>` : ''}
     ${saves.length ? `<h3>Saves</h3><ul class="notes">${saves.map((n) => `<li class="good">${n.html}</li>`).join('')}</ul>` : ''}
+    ${review.length ? `<p style="margin-top:10px"><b>${review.length}</b> missed patient${review.length === 1 ? '' : 's'} will come back early next game.</p>` : ''}
     <p style="color:var(--dim);font-size:14px;margin-top:10px">Tap a bold rhythm or drug for its card.</p>
     <div class="row"><button class="btn go" id="bAgain">Play again (Space)</button></div></div>`;
   $('ovOver').classList.add('on'); $('ovOver').scrollTop = 0;
@@ -475,6 +504,7 @@ const thud = () => tone(80, 0, .12, { to: 45, vol: .12 });
 const chime = (s: number) => [1047, 1319, 1568].concat(s % 3 === 0 ? [2093] : []).forEach((f, i) => tone(f, i * .07, .28, { vol: .06 }));
 const buzz = () => { tone(150, 0, .32, { type: 'sawtooth', vol: .05, to: 90 }); tone(156, 0, .32, { type: 'square', vol: .02, to: 92 }); };
 const whee = () => tone(330, .1, .6, { to: 1320, vol: .04 });
+const alarm = () => { for (const t of [0, .2, .4]) tone(660, t, .1, { type: 'triangle', vol: .05 }); };
 const flatline = () => tone(988, 0, 1.2, { vol: .06 });
 const startJingle = () => { tone(660, 0, .12, { type: 'triangle', vol: .06 }); tone(990, .13, .2, { type: 'triangle', vol: .06 }); };
 function toggleMute() { mute = !mute; store.set('mute', mute); $('bMute').classList.toggle('off', mute); }
