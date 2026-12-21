@@ -50,7 +50,8 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 - The one 3D game: three.js (`npm i three`), not Canvas 2D. Tyler asked for it to be 3D, third person, whole-body vasculature (an exception to the heart-only focus).
 - Road map: `src/data/vasc-taxi/arteries.ts` (each artery's junctions as `[left, middle, right]` lanes), `veins.ts` (`into` + two `decoys` for each MERGE sign), `organs.ts` (drop-offs, tier, first draining vein). `tests/vasc-taxi.test.ts` checks every organ is reachable from the aortic valve and drains back to the right atrium.
 - Route logic (no rendering) is in `src/games/vasc-taxi/route.ts`; `game.ts` builds the tunnels one junction ahead.
-- The lane you are in when you reach a fork is the answer; the three sign buttons under the view double as lane controls (keys 1/2/3, arrows, swipe).
+- Tyler asked for Crazy Taxi-style driving (2026-12-20): free steering, not picking options. Phone: floating joystick anywhere on the road (x steers, up gas, down brake). Desktop: arrows/WASD, Space or Shift drifts. Walls bounce you with a speed loss. The tunnel mouth you drive into at a fork is the answer (nearest open lane). This game is the exception to "3 options at the bottom".
+- HUD Tyler asked for: destination at the very top in big green, current vessel under it in white, a compact row of 3 highway signs for the next fork. Keep the UI simple.
 
 ## Medical content rules
 

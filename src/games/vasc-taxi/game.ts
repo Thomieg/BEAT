@@ -51,8 +51,25 @@ const sfx = {
   cash: () => { tone(1568, 0.08, 'square', 0.05); tone(2093, 0.18, 'square', 0.05, undefined, 0.08); noise(0.12, 0.05, 3000); },
   whoosh: () => noise(0.4, 0.06, 900),
   whee: () => { tone(500, 0.5, 'sine', 0.1, 1400); tone(700, 0.5, 'triangle', 0.05, 1800, 0.05); },
+  skid: () => noise(0.35, 0.05, 2500),
+  bump: () => { tone(90, 0.16, 'square', 0.08, 50); noise(0.1, 0.06, 200); },
   refuel: () => { for (let i = 0; i < 5; i++) tone(600 + i * 120, 0.08, 'sine', 0.05, undefined, i * 0.05); },
 };
+
+// Engine hum: pitch follows speed, a little louder on the gas.
+let eng: { o: OscillatorNode; o2: OscillatorNode; g: GainNode } | null = null;
+function engine(rev: number, gas: number) {
+  if (muted || !running || paused) { if (eng) eng.g.gain.value = 0; return; }
+  const c = ac; if (!c) return;
+  if (!eng) {
+    const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
+    o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0;
+    o.connect(f); o2.connect(f); f.connect(g).connect(c.destination); o.start(); o2.start();
+    eng = { o, o2, g };
+  }
+  eng.o.frequency.value = 45 + rev * 70; eng.o2.frequency.value = 22 + rev * 36;
+  eng.g.gain.value = 0.018 + gas * 0.014;
+}
 
 // ---------- three.js setup ----------
 const stage = $('stage');
@@ -359,7 +376,9 @@ specks.frustumCulled = false; scene.add(specks);
 
 // ---------- game state ----------
 let cur!: Seg;
-const car = { z: 0, x: 0, lane: 1, vis: 0, roll: 0, bob: 0 };
+// Arcade handling: heading (yaw) can swing past the direction you're actually moving (vel) when you drift.
+const car = { z: 0, x: 0, lane: 1, roll: 0, yaw: 0, vel: 0, v: 0, camYaw: 0, steer: 0, hitT: 0, skidT: 0, drifting: false };
+const input = { steer: 0, gas: 0, brake: 0, drift: false, keys: new Set<string>() };
 let running = false, paused = false, over = false;
 let lives = 3, cash = 0, deliveries = 0, trips = 0, streak = 0, turnsRight = 0, turnsTotal = 0;
 let boost = 0, boostT = 0, shake = 0, flashT = 0;
@@ -383,9 +402,9 @@ function pickTarget() {
 
 // ---------- HUD ----------
 const ui = {
-  fare: $('fare'), road: $('road'), lives: $('lives'), cash: $('cash'), trips: $('trips'),
-  head: $('signHead'), lanes: [...document.querySelectorAll<HTMLButtonElement>('.lane')],
-  banner: $('banner'), log: $('log'), flash: $('flash'),
+  dest: $('dest'), destK: $('destK'), where: $('where'), lives: $('lives'), cash: $('cash'),
+  signs: $('signs'), sg: [...document.querySelectorAll<HTMLElement>('#signs .sg')],
+  banner: $('banner'), log: $('log'), flash: $('flash'), stick: $('stick'),
 };
 function md(s: string) { // [[a:id|text]] → tappable bold term
   return s.replace(/\[\[([avo]:[^|\]]+)\|([^\]]+)\]\]/g, (_, r, t) => `<button class="t" data-r="${r}">${t}</button>`);
@@ -410,58 +429,39 @@ function flash(cls: 'g' | 'r') { ui.flash.className = ''; void ui.flash.offsetWi
 function hud() {
   ui.lives.innerHTML = [0, 1, 2].map((i) => `<i class="${i < lives ? 'on' : ''}"></i>`).join('');
   ui.cash.textContent = '$' + cash;
-  ui.trips.textContent = String(deliveries);
 }
-function fareText() {
-  const s = cur.state, o = O.get(s.target)!;
-  const leg = s.phase === 'art' || s.phase === 'organ' ? `<b>O₂ → ${o.name}</b>`
-    : s.phase === 'loop' ? (s.k <= 1 ? '<b>To the lungs</b> to drop CO₂' : `<b>Next fare:</b> O₂ → ${o.name}`)
-    : `<b>CO₂ from ${o.name} → heart</b>`;
-  ui.fare.innerHTML = leg;
-}
+/** Top of the screen: where you're going (big, green), where you are (white). */
 function showSign() {
-  const n = cur.node;
-  ui.road.textContent = roadOf(cur.state);
-  ui.road.className = cur.blood;
-  fareText();
+  const s = cur.state, n = cur.node, o = O.get(s.target)!;
+  const [k, dest] = s.phase === 'art' || s.phase === 'organ' ? ['Drop O₂ at', o.name]
+    : s.phase === 'loop' ? (s.k <= 1 ? ['Drop CO₂ at', 'Lungs'] : ['Next fare', o.name])
+    : ['Take CO₂ home to', 'Right atrium'];
+  ui.destK.textContent = k; ui.dest.textContent = dest;
+  ui.where.textContent = roadOf(s);
+  ui.where.className = cur.blood;
   if (n.kind === 'junction') {
-    ui.head.innerHTML = cur.state.phase === 'vein' ? `<b>Merge</b> ${n.header}` : `<b>${n.header}</b> next junction`;
+    ui.signs.className = 'on ' + cur.blood;
     n.lanes.forEach((l, i) => {
-      const b = ui.lanes[i];
-      b.disabled = false;
-      b.classList.toggle('closed', !l);
-      b.classList.toggle('vein', cur.blood === 'deoxy');
-      b.querySelector('.ar')!.textContent = !l ? '✕' : l.kind === 'merge' ? '⤴' : ARROWS[i];
-      b.querySelector('.nm')!.textContent = l ? l.label : 'Lane closed';
-      b.querySelector('.sub')!.textContent = !l ? '' : l.kind === 'continue' ? 'keep going' : l.kind === 'organ' ? 'exit to organ' : l.kind === 'merge' ? '' : 'exit';
+      const g = ui.sg[i];
+      g.classList.toggle('closed', !l);
+      g.querySelector('.ar')!.textContent = !l ? '✕' : l.kind === 'merge' ? '⤴' : ARROWS[i];
+      g.querySelector('.nm')!.textContent = l ? l.label : 'Closed';
     });
-  } else {
-    ui.head.innerHTML = n.kind === 'gate' ? `<b>${n.gate === 'organ' ? 'Drop-off ahead' : n.gate === 'lungs' ? 'Lungs ahead' : 'Right atrium ahead'}</b> ${n.label}` : `<b>Straight on</b> ${n.label}`;
-    ui.lanes.forEach((b, i) => {
-      b.classList.remove('closed'); b.classList.toggle('vein', cur.blood === 'deoxy');
-      b.querySelector('.ar')!.textContent = ['←', '•', '→'][i];
-      b.querySelector('.nm')!.textContent = ['Left lane', 'Center lane', 'Right lane'][i];
-      b.querySelector('.sub')!.textContent = '';
-    });
-  }
-  laneHud();
+  } else ui.signs.className = '';
+  hintHud();
 }
 const hintOn = () => gps === 'always' || firstTrip || (gps === 'miss' && missedThisFare);
-function laneHud() {
-  const n = cur.node;
-  ui.lanes.forEach((b, i) => {
-    b.classList.toggle('sel', i === car.lane);
-    b.classList.toggle('hint', n.kind === 'junction' && hintOn() && !!n.lanes[i]?.valid);
-  });
-  cur.chevrons.forEach((cs) => cs.forEach((c) => (c.visible = hintOn() && cur.node.kind === 'junction')));
+function hintHud() {
+  const n = cur.node, on = hintOn() && n.kind === 'junction';
+  ui.sg.forEach((g, i) => g.classList.toggle('hint', on && n.kind === 'junction' && !!n.lanes[i]?.valid));
+  cur.chevrons.forEach((cs) => cs.forEach((c) => (c.visible = on)));
 }
-
-// ---------- steering ----------
-function setLane(i: number) {
-  if (!running || paused || over) return;
-  i = clamp(i, 0, 2);
-  if (i === car.lane) return;
-  car.lane = i; sfx.lane(); laneHud();
+/** Which mouth the car is lined up with: the nearest open lane. */
+function laneAt(n: Extract<RNode, { kind: 'junction' }>) {
+  const dx = car.x - cur.x1;
+  let best = -1, bd = Infinity;
+  n.lanes.forEach((l, i) => { if (l && Math.abs(dx - LANE[i]) < bd) { bd = Math.abs(dx - LANE[i]); best = i; } });
+  return best;
 }
 
 // ---------- passing a node ----------
@@ -470,6 +470,7 @@ function resolve() {
   buildKids(s);
   let next: Seg;
   if (n.kind === 'junction') {
+    car.lane = laneAt(n);
     const took = n.lanes[car.lane];
     turnsTotal++;
     if (took?.valid) {
@@ -490,7 +491,7 @@ function resolve() {
       banner('Wrong exit · rerouting', 'bad', 1300);
       tripLog.push(right.ref);
       missNote(s.state, n, took, right);
-      car.x = next.x0; // teleport into the right mouth (masked by the flash)
+      car.x = next.x0; car.yaw = car.vel = 0; // GPS reroute: jump into the right mouth (masked by the flash)
     }
   } else {
     next = s.kids![0]!;
@@ -498,7 +499,6 @@ function resolve() {
     else if (n.ref) banner(n.label.replace('Now entering', 'Now on'), 'pass', 1100);
     else banner(n.label, 'pass', 1100);
   }
-  car.lane = 1;
   cur = next;
   buildKids(cur);
   // The road just driven and the branches not taken stay until they are well out of sight.
@@ -569,21 +569,56 @@ function frame(now: number) {
   if (dt > 0) step(dt);
   draw(now / 1000, dt);
 }
+// Arcade driving: gas/brake change speed, steering swings the heading, drifting lets the heading
+// run ahead of the direction of travel, walls bounce you back with a speed penalty.
+function drive(dt: number) {
+  // keyboard → analog input (smoothed so taps feel light and holds feel strong)
+  const kL = input.keys.has('l'), kR = input.keys.has('r');
+  if (kL || kR || !stickOn) input.steer += (((kR ? 1 : 0) - (kL ? 1 : 0)) - input.steer) * Math.min(1, dt * (kL || kR ? 7 : 10));
+  if (!stickOn) { input.gas = input.keys.has('u') ? 1 : 0; input.brake = input.keys.has('d') ? 1 : 0; }
+  const drift = input.drift || (input.brake > 0.5 && Math.abs(input.steer) > 0.5);
+  if (drift && !car.drifting && car.v > 20) { sfx.skid(); car.skidT = 0.5; }
+  car.drifting = drift;
+  // speed
+  const cruise = speedNow() * boost;
+  const want = cruise * (1 + 0.45 * input.gas - 0.5 * input.brake) * (drift ? 0.92 : 1);
+  car.v += (want - car.v) * Math.min(1, dt * (want > car.v ? 1.6 : 3));
+  // steering
+  const here = segAt(cur, car.z), ahead = segAt(cur, car.z - 2);
+  const roadYaw = Math.atan2(ahead.x - here.x, 2);
+  car.steer += (input.steer - car.steer) * Math.min(1, dt * 12);
+  const rate = (drift ? 2.6 : 1.7) * (0.6 + 0.4 * Math.min(1, car.v / 30));
+  car.yaw += car.steer * rate * dt;
+  if (Math.abs(car.steer) < 0.08) car.yaw += (roadYaw - car.yaw) * Math.min(1, dt * 1.6); // gentle self-centering
+  car.yaw = clamp(car.yaw, roadYaw - 0.75, roadYaw + 0.75);
+  const grip = drift ? 2.2 : 9;
+  car.vel += (car.yaw - car.vel) * Math.min(1, dt * grip);
+  const prevX = car.x;
+  car.x += Math.sin(car.vel) * car.v * dt;
+  car.z -= Math.max(0.35, Math.cos(car.vel)) * car.v * dt;
+  let guard = 0;
+  while (car.z <= cur.z1 && guard++ < 4 && !over) resolve();
+  // walls
+  const c = segAt(cur, car.z), lim = Math.max(0.15, c.a * 0.9 - 1.35);
+  const off = car.x - c.x;
+  if (Math.abs(off) > lim) {
+    car.x = c.x + Math.sign(off) * lim;
+    const hard = Math.abs(car.vel - roadYaw);
+    car.vel = car.yaw = roadYaw - Math.sign(off) * 0.12;
+    if (hard > 0.12 && car.hitT <= 0) { car.v *= 0.82; shake = Math.max(shake, 0.25); sfx.bump(); car.hitT = 0.35; }
+  }
+  car.hitT -= dt; car.skidT -= dt;
+  const latV = (car.x - prevX) / Math.max(dt, 1e-3);
+  car.roll += (clamp(-car.steer * 0.22 - latV * 0.004, -0.35, 0.35) - car.roll) * Math.min(1, dt * 8);
+  engine(car.v / 40, input.gas);
+}
 function step(dt: number) {
   boostT = Math.max(0, boostT - dt);
   if (boostT === 0) stage.classList.remove('mega');
   const loopBoost = cur.state.phase === 'loop' ? 1.35 : 1;
   const targetBoost = (boostT > 0 ? 1.3 : 1) * loopBoost;
   boost += (targetBoost - boost) * Math.min(1, dt * 3);
-  const v = speedNow() * boost;
-  car.z -= v * dt;
-  let guard = 0;
-  while (car.z <= cur.z1 && guard++ < 4 && !over) resolve();
-  const c = segAt(cur, car.z);
-  const tx = c.x + LANE[car.lane] * (c.a / RA);
-  const prev = car.x;
-  car.x += (tx - car.x) * Math.min(1, dt * 11);
-  car.roll += (clamp(((car.x - prev) / Math.max(dt, 1e-3)) * -0.012, -0.32, 0.32) - car.roll) * Math.min(1, dt * 8);
+  drive(dt);
   // flying passengers
   for (let i = flyers.length - 1; i >= 0; i--) {
     const f = flyers[i]; f.life -= dt; f.v.y -= 9 * dt; f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(Math.max(0.01, f.life));
@@ -600,14 +635,21 @@ function draw(t: number, dt: number) {
   const c = segAt(cur, car.z);
   const dx = car.x - c.x, y = c.y + floorY(dx, c.a, c.b);
   taxi.position.set(car.x, y + Math.sin(t * 7) * 0.04, car.z);
-  taxi.rotation.set(0, 0, car.roll + Math.atan2(-(floorY(dx + 0.5, c.a, c.b) - floorY(dx - 0.5, c.a, c.b)), 1) * 0.8);
-  for (const w of taxi.children) if (w.name === 'wheel') w.rotation.x -= dt * speedNow() * 2;
+  taxi.rotation.set(0, -car.yaw - (car.drifting ? (car.yaw - car.vel) * 0.8 : 0), clamp(car.roll + Math.atan2(-(floorY(dx + 0.5, c.a, c.b) - floorY(dx - 0.5, c.a, c.b)), 1) * 0.6, -0.5, 0.5), 'YXZ');
+  for (const w of taxi.children) if (w.name === 'wheel') w.rotation.x -= dt * car.v * 2;
   passengers.children.forEach((p) => { p.position.y = 1.12 + Math.sin(t * 5 + p.userData.phase) * 0.06; p.rotation.y += dt * 1.5; });
   // camera
   const sh = shake > 0 ? shake * 0.6 : 0;
   const ahead = segAt(cur, car.z - 14);
-  camera.position.set(car.x * 0.85 + c.x * 0.15 + (Math.random() - 0.5) * sh, y + 3.4 + (Math.random() - 0.5) * sh, car.z + 8 / (camera.aspect < 0.9 ? 1.05 : 1));
-  camera.lookAt(tmpV.set((car.x + ahead.x) / 2, y + 1.1, car.z - 10));
+  const roadYaw = Math.atan2(segAt(cur, car.z - 3).x - c.x, 3);
+  car.camYaw += ((car.vel * 0.55 + roadYaw * 0.45) - car.camYaw) * Math.min(1, dt * 4 || 1);
+  const back = 8, fx = Math.sin(car.camYaw), fz = -Math.cos(car.camYaw);
+  const camX = car.x - fx * back, camZ = car.z - fz * back;
+  const cc = segAt(cur, camZ), climX = Math.max(0.5, cc.a * 0.8 - 1);
+  camera.position.set(clamp(camX, cc.x - climX, cc.x + climX) + (Math.random() - 0.5) * sh, y + 3.4 + (Math.random() - 0.5) * sh, camZ);
+  camera.lookAt(tmpV.set(car.x * 0.7 + ahead.x * 0.3 + fx * 6, y + 1.1, car.z + fz * 10));
+  const fovT = (camera.aspect < 0.9 ? 74 : 62) + clamp((car.v / Math.max(1, speedNow()) - 1) * 22, -4, 12);
+  if (Math.abs(camera.fov - fovT) > 0.2) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3 || 1); camera.updateProjectionMatrix(); }
   headlight.position.set(car.x, y + 2.5, car.z - 3);
   sun.position.set(car.x + 4, 14, car.z + 8); sun.target.position.set(car.x, 0, car.z - 10);
   // trail
@@ -627,7 +669,7 @@ function draw(t: number, dt: number) {
       d.z = car.z - 30 - Math.random() * 90; d.ph = Math.random() * Math.PI * 2; d.speed = 0.35 + Math.random() * 0.3;
       d.spin = Math.random() * Math.PI; d.s = 0.55 + Math.random() * 0.5;
     }
-    d.z -= speedNow() * d.speed * dt;
+    d.z -= car.v * d.speed * dt;
     const g = segAt(cur, Math.max(d.z, cur.z1));
     const ang = Math.PI * 0.55 + Math.sin(d.ph) * Math.PI * 0.42; // upper part of the vessel
     d.x = g.x + Math.sin(ang + Math.PI) * g.a * 0.78 * Math.sign(Math.cos(d.ph) || 1);
@@ -700,7 +742,7 @@ function reset() {
   behind.length = 0;
   lives = 3; cash = 0; deliveries = 0; trips = 0; streak = 0; turnsRight = 0; turnsTotal = 0;
   boost = 1; boostT = 0; missedThisFare = false; firstTrip = store.get('played', 0) === 0; recent = []; misses.length = 0; tripLog = [];
-  car.z = 0; car.x = 0; car.lane = 1; car.roll = 0;
+  car.z = 0; car.x = 0; car.lane = 1; car.roll = 0; car.yaw = car.vel = car.camYaw = car.steer = 0; car.v = speedNow();
   seatPassengers('O2'); bodyMat.color.copy(BODY.oxy);
   driftState.forEach((d) => (d.z = 0)); speckPos.fill(0); trailHist.length = 0;
   ui.log.innerHTML = '<li class="empty">Wrong exits and trip receipts land here. Tap a bold name for its card.</li>';
@@ -714,7 +756,7 @@ function start() {
   running = true; paused = false; over = false;
   ['ovMenu', 'ovOver'].forEach((id) => $(id).classList.remove('on'));
   showSign(); hud();
-  log(`<b>Fare:</b> O₂ to the ${O.get(target)!.name.toLowerCase()}. Steer with ← → (or swipe, or tap a sign below). The lane you're in at the fork is your answer.`, 'tier');
+  log(`<b>Fare:</b> O₂ to the ${O.get(target)!.name.toLowerCase()}. Steer into the tunnel mouth under the right sign. ${matchMedia('(pointer: coarse)').matches ? 'Drag anywhere on the road: left/right steers, up is gas, down brakes.' : '← → steer, ↑ gas, ↓ brake, Space drifts.'}`, 'tier');
   if (firstTrip) log('First trip: green arrows show the way. After this they only light up once you take a wrong exit (change it in the menu).');
   store.set('played', store.get('played', 0) + 1);
 }
@@ -734,6 +776,7 @@ function gameOver() {
 }
 
 // ---------- input ----------
+const KEYMAP: Record<string, string> = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd' };
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
   const k = e.key;
@@ -742,31 +785,48 @@ addEventListener('keydown', (e) => {
   }
   if (k === 'p' || k === 'P' || k === 'Escape') { if (!$('sheet').hidden) closeSheet(); else setPaused(!paused); return; }
   if (k === 'm' || k === 'M') { toggleMute(); return; }
-  if (paused) return;
-  if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); setLane(car.lane - 1); }
-  if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); setLane(car.lane + 1); }
-  if (k === '1' || k === '2' || k === '3') setLane(Number(k) - 1);
+  if (KEYMAP[k]) { e.preventDefault(); input.keys.add(KEYMAP[k]); }
+  if (k === ' ' || k === 'Shift') { e.preventDefault(); input.drift = true; }
 });
-ui.lanes.forEach((b, i) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); setLane(i); }));
-let touch: { x: number; y: number; t: number; used: boolean } | null = null;
-stage.addEventListener('pointerdown', (e) => { touch = { x: e.clientX, y: e.clientY, t: performance.now(), used: false }; });
-stage.addEventListener('pointermove', (e) => {
-  if (!touch || touch.used) return;
-  const dx = e.clientX - touch.x;
-  if (Math.abs(dx) > 28) { setLane(car.lane + Math.sign(dx)); touch.used = true; }
+addEventListener('keyup', (e) => {
+  if (KEYMAP[e.key]) input.keys.delete(KEYMAP[e.key]);
+  if (e.key === ' ' || e.key === 'Shift') input.drift = false;
 });
-stage.addEventListener('pointerup', (e) => {
-  if (!touch) return;
-  const used = touch.used; touch = null;
-  if (used || (e.target as HTMLElement).closest('button')) return;
-  if (paused) { setPaused(false); return; }
-  const r = stage.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
-  if (fx < 0.33) setLane(car.lane - 1); else if (fx > 0.67) setLane(car.lane + 1); else setPaused(true);
+addEventListener('blur', () => { input.keys.clear(); input.drift = false; });
+// Floating joystick: put a thumb down anywhere on the road and drag.
+let stickOn = false, stickId = -1, sx = 0, sy = 0;
+const STICK_R = 56;
+stage.addEventListener('pointerdown', (e) => {
+  if ((e.target as HTMLElement).closest('button') || !running || paused) return;
+  audio();
+  stickOn = true; stickId = e.pointerId; sx = e.clientX; sy = e.clientY;
+  stage.setPointerCapture(e.pointerId);
+  const r = stage.getBoundingClientRect();
+  ui.stick.style.left = `${sx - r.left}px`; ui.stick.style.top = `${sy - r.top}px`;
+  ui.stick.className = 'on'; moveStick(e);
 });
+function moveStick(e: PointerEvent) {
+  let dx = e.clientX - sx, dy = e.clientY - sy;
+  const d = Math.hypot(dx, dy);
+  if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
+  (ui.stick.firstElementChild as HTMLElement).style.transform = `translate(${dx}px,${dy}px)`;
+  const nx = dx / STICK_R, ny = dy / STICK_R;
+  input.steer = Math.sign(nx) * Math.min(1, Math.max(0, Math.abs(nx) - 0.08) / 0.8);
+  input.gas = clamp(-ny - 0.25, 0, 1) / 0.75;
+  input.brake = clamp(ny - 0.3, 0, 1) / 0.7;
+}
+stage.addEventListener('pointermove', (e) => { if (stickOn && e.pointerId === stickId) moveStick(e); });
+const endStick = (e: PointerEvent) => {
+  if (!stickOn || e.pointerId !== stickId) return;
+  stickOn = false; input.steer = 0; input.gas = 0; input.brake = 0; ui.stick.className = '';
+};
+stage.addEventListener('pointerup', endStick);
+stage.addEventListener('pointercancel', endStick);
 function toggleMute() { muted = !muted; store.set('muted', muted); $('bMute').textContent = `Sound: ${muted ? 'off' : 'on'}`; }
 $('bMute').onclick = toggleMute;
 $('bMute').textContent = `Sound: ${muted ? 'off' : 'on'}`;
 $('bPause').onclick = () => setPaused(!paused);
+$('bPause2').onclick = () => setPaused(!paused);
 $('bStart').onclick = start;
 $('bQuit').onclick = () => { setPaused(false); gameOver(); };
 $('bResume').onclick = () => setPaused(false);
@@ -784,4 +844,4 @@ resize();
 requestAnimationFrame(frame);
 
 // Debug hook for automated play-tests (no effect on play).
-(window as unknown as { vt: unknown }).vt = { get state() { return { lane: car.lane, node: cur.node, z: car.z, z1: cur.z1, lives, deliveries, trips, cash, running, phase: cur.state.phase, target: cur.state.target }; }, setLane: (i: number) => setLane(i) };
+(window as unknown as { vt: unknown }).vt = { get state() { return { lane: car.lane, x: car.x, node: cur.node, z: car.z, z1: cur.z1, lives, deliveries, trips, cash, running, phase: cur.state.phase, target: cur.state.target }; }, steer: (v: number) => (input.steer = v), key: (k: string, on: boolean) => (on ? input.keys.add(k) : input.keys.delete(k)), get car() { return { ...car }; }, x1: () => cur.x1 };
