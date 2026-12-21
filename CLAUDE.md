@@ -5,7 +5,7 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 ## Stack and layout
 
 - Vite + TypeScript, plain Canvas 2D and DOM. No game engine yet: the current games are canvas-and-HTML quizzes with hand-tuned feel, and a port to Phaser would mean rewriting them. Reach for Phaser for a new game that needs sprites, physics, tilemaps or a camera (the knight game, for example).
-- One page per game: `sinus-surfer/`, `strip-shredder/`, `spark-runner/`, `murmur-hero/`, and the menu at `index.html`. Each page loads `src/games/<id>/game.ts` and `style.css`.
+- One page per game: `sinus-surfer/`, `strip-shredder/`, `spark-runner/`, `murmur-hero/`, `vasc-taxi/`, and the menu at `index.html`. Each page loads `src/games/<id>/game.ts` and `style.css`.
 - `src/shared/ecg.ts` is the one ECG engine (rhythm shapes, beat model, still strips for cards) and `src/shared/rider.ts` is the snowboarder. Sinus Surfer and Strip Shredder both use them, so a strip fix lands in both games.
 - `src/data/<id>/` holds all medical content. **Never put medical facts in game code.** Tyler edits these files and checks them against UWorld.
 - `src/shared/` has the fonts, the "‹ BEAT" home link styles and offline (PWA) support. Every page imports `src/shared`.
@@ -43,7 +43,15 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 - **3 in a row** = the big rainbow (3 strands, glowing border, "N in a row!" banner, about 2.8 s, whee sound). In Sinus Surfer a stick-figure snowboarder rides one smoothed solid-blue line with spring-follow and launches off QRS ramps: tap = jump, tap in the air = spin and BIG AIR ×N, hold = HANG TIME float. Style points show on game over.
 - **Flowy and smooth.** No hit-stop, no freeze frames, no ride extensions: Tyler rejected all three.
 - Every game must work on an iPhone and on desktop. Test both (for example iPhone 13 and 1280×860 in Playwright).
-- Settings and best scores live in localStorage under each game's own prefix: `rr-` (Sinus Surfer, kept from its old name Rhythm Rescue), `sr-` (Spark Runner), `mh-` (Murmur Hero), `ss-` (Strip Shredder). Don't rename them or players lose their scores.
+- Settings and best scores live in localStorage under each game's own prefix: `rr-` (Sinus Surfer, kept from its old name Rhythm Rescue), `sr-` (Spark Runner), `mh-` (Murmur Hero), `ss-` (Strip Shredder), `vt-` (Vasc Taxi). Don't rename them or players lose their scores.
+
+## Vasc Taxi (3D)
+
+- The one 3D game: three.js (`npm i three`), not Canvas 2D. Tyler asked for it to be 3D, third person, whole-body vasculature (an exception to the heart-only focus).
+- The map (Tyler, 2026-12-21): a real 3D layout of the major arteries in `src/data/vasc-taxi/arteries.ts` (body coordinates in cm: x = patient's left, y = superior, z = anterior). Each artery starts on its parent (`from` + `o`, or the parent's end) and traces `pts`; an artery with `organs` ends in a drop-off. Anterior is the ceiling wherever it can be, so the celiac, SMA and IMA leave through the roof of the abdominal aorta and the renals out the sides. Keep branch directions anatomically true when adding vessels. `organs.ts` has the drop-offs (tier, first draining vein for the card), `veins.ts` the drainage chain shown on cards. `tests/vasc-taxi.test.ts` checks every organ is reachable, every branch starts on its parent and every organ drains to the right atrium.
+- Map logic (no rendering) is in `src/games/vasc-taxi/route.ts`; `game.ts` samples each vessel into a tube with a rolling frame and cuts holes where branches leave (a shader discards the wall inside each branch's capsule).
+- Driving (Tyler asked for Crazy Taxi feel, 2026-12-20, then a free-roam map, 2026-12-21): you drive on the inside wall of each tube and steer around it (the camera rolls with you). Steer over a mouth as you pass it to take it; at a fork the opening you're lined up with wins. No right/wrong lanes and no lives: a 75 s clock, each drop-off adds time. At an organ the taxi drops O2 and turns around; hold brake (or tap ↺) to U-turn anywhere. Next fares favor nearby organs so the aorta isn't driven every time. Phone: floating joystick; desktop: arrows/WASD, Space drifts. This game is the exception to "3 options at the bottom".
+- HUD Tyler asked for: destination at the very top in big green, current vessel under it in white. Keep the UI simple. Each mouth's name floats over it as you approach; GPS (glowing green mouth) only after a wrong organ or 30 s, unless set to always.
 
 ## Medical content rules
 
