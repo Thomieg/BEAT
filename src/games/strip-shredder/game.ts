@@ -23,16 +23,16 @@ const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const
 
 /* ---------- Tuning ---------- */
 const FS = 250, PXS = 140;          // samples per second; 140 px/s = 25 mm/s at 5.6 px per mm
-const GRAV = 1900, JUMP = 480, BOOST = 420, FLOAT_G = 380, HANG_MAX = 1.5;
-const LANE = 62;                   // vertical gap between tag lanes (px)
+const ZOOM = 1.9;                   // the surf strip is zoomed in (longer beats, bigger waves); the mini monitor stays true scale
+const GRAV = 1900, RISE_G = 950, JUMP = 560, FLAP = 440, FLOAT_G = 380, HANG_MAX = 1.5;
 const TAG_H = 30, BODY_R = 14;
 const UNLOCK = [0, 8, 20];          // score needed for tier 1, 2, 3
 
 /* ---------- State ---------- */
 type State = 'menu' | 'play' | 'paused' | 'over';
 type Phase = 'read' | 'dx' | 'story' | 'rx' | 'gap';
-interface Tag { label: string; key: string; right: boolean; lane: number; w: number; hit?: 0 | 1 | -1 }
-interface Gate { kind: 'dx' | 'rx'; x: number; tags: Tag[]; born: number; done?: boolean }
+interface Tag { label: string; key: string; right: boolean; x: number; h: number; w: number; hit?: 0 | 1 | -1 }
+interface Gate { kind: 'dx' | 'rx'; tags: Tag[]; born: number; done?: boolean }
 interface Note { good: boolean; html: string }
 
 let state: State = 'menu', phase: Phase = 'gap', phaseT = 0;
@@ -41,7 +41,7 @@ let cur: Patient | null = null, lastId = '', gate: Gate | null = null, notes: No
 let celeb = 0, celebMax = 1, mega = false;
 
 /* ---------- ECG engine ---------- */
-let simT = 0, rhythm: Rhythm = RHYTHMS.nsr, gens: { f: NonNullable<Rhythm['g']>[number]; i: number; next: number }[] = [], beats: Beat[] = [], buf: number[] = [];
+let simT = 0, rhythm: Rhythm = RHYTHMS.nsr, gens: { f: NonNullable<Rhythm['g']>[number]; i: number; next: number }[] = [], beats: Beat[] = [], buf: number[] = [], total = 0;
 function setRhythm(key: StripRhythm) {
   rhythm = RHYTHMS[key];
   beats = beats.filter((b) => b.t < simT + .2);
@@ -64,67 +64,104 @@ function advance(dt: number) {
   schedule();
   const n = Math.round(dt * FS);
   for (let k = 0; k < n; k++) {
-    simT += 1 / FS; buf.push(sample(simT));
+    simT += 1 / FS; buf.push(sample(simT)); total++;
     for (const b of beats) {
       if (b.done || b.t > simT) continue; b.done = 1;
       if (b.beep) { const h = $('heart'); h.classList.add('beat'); clearTimeout(hbT); hbT = window.setTimeout(() => h.classList.remove('beat'), 110); if (state === 'play') beep(); }
     }
   }
-  const max = Math.ceil(W / PXS * FS) + 80;
+  const max = Math.ceil(Math.max(W / (PXS * ZOOM), MINI_S) * FS) + 80;
   if (buf.length > max) buf.splice(0, buf.length - max);
 }
 
 /* ---------- Layout ---------- */
-let W = 360, H = 500, MID = 330, SC = 100, RX = 90;
+// The surf strip fills the screen, zoomed in. A small true-scale monitor (25 mm/s) sits up top for reading the rhythm.
+let W = 360, H = 500, MID = 330, SC = 100, RX = 90, TOP = 150, MINI_S = 4;
+const mini = { x: 10, y: 62, w: 300, h: 64 };
 function resize() {
   const r = Math.min(2, devicePixelRatio || 1);
   W = cv.clientWidth; H = cv.clientHeight;
   cv.width = Math.round(W * r); cv.height = Math.round(H * r); ctx.setTransform(r, 0, 0, r, 0, 0);
-  MID = Math.round(Math.max(H * .64, Math.min(H - 60, 250)));
-  SC = Math.min(PXS / 25 * 20, H * .3);
-  RX = Math.round(Math.max(70, Math.min(W * .24, 230)));
+  const phone = W < 640;
+  mini.x = 10; mini.y = phone ? 56 : 62; mini.w = Math.min(W - 20, 560); mini.h = phone ? 58 : 70;
+  MINI_S = mini.w / (PXS * .75);                 // seconds shown on the mini monitor
+  TOP = mini.y + mini.h + 70;                    // room for the prompt under the monitor
+  MID = Math.round(TOP + (H - TOP) * .7);
+  SC = Math.max(70, Math.min(220, (MID - TOP) * .45, (H - MID) * .85));
+  RX = Math.round(Math.max(70, Math.min(W * .22, 220)));
+  $('prompt').style.top = (mini.y + mini.h + 8) + 'px';
 }
 new ResizeObserver(resize).observe(cv);
-/** Centre height of a tag lane (0 = on the line, 1 = a jump, 2 = jump + boost or float) */
-const laneY = (l: number) => MID - BODY_R - 4 - l * LANE;
+const STEP = () => PXS * ZOOM / FS;              // screen px per sample on the surf strip
+
+/* ---------- Ripples: the line reacts to the board ---------- */
+// Each ripple is pinned to a spot on the paper (an absolute sample index) and spreads out as a damped wave.
+let ripples: { s: number; amp: number; age: number }[] = [];
+function ripple(atX: number, amp: number) {
+  const n = buf.length, q = Math.round((atX - (W - n * STEP())) / STEP());
+  ripples.push({ s: total - n + q, amp, age: 0 }); if (ripples.length > 12) ripples.shift();
+}
+function rippleAt(absQ: number): number {
+  let d = 0; const st = STEP();
+  for (const r of ripples) {
+    const dx = (absQ - r.s) * st, fall = Math.exp(-r.age * 2.2);
+    if (Math.abs(dx) > 420 + r.age * 260) continue;
+    d += r.amp * fall * Math.exp(-Math.abs(dx) / (90 + r.age * 160)) * Math.cos(Math.abs(dx) * .045 - r.age * 13);
+  }
+  return d;
+}
 
 /* ---------- Rider ---------- */
-interface Rider { y: number; vy: number; air: boolean; hang: number; airT: number; landT: number; spin: number; spinT: number; ang: number; pose: Pose; trail: [number, number][] }
-let rider: Rider = { y: 0, vy: 0, air: false, hang: 0, airT: 0, landT: 0, spin: 0, spinT: 0, ang: 0, pose: clonePose('ride'), trail: [] };
+interface Rider { y: number; vy: number; air: boolean; hang: number; airT: number; landT: number; spin: number; spinT: number; ang: number; ramp: number; prevSy: number | null; press: number; pose: Pose; trail: [number, number][] }
+const newRider = (): Rider => ({ y: MID, vy: 0, air: false, hang: 0, airT: 0, landT: 0, spin: 0, spinT: 0, ang: 0, ramp: 0, prevSy: null, press: 0, pose: clonePose('ride'), trail: [] });
+let rider: Rider = newRider();
 let holding = false;
 function tap() {
   if (state !== 'play') return;
   const r = rider;
-  if (r.air) { r.vy = Math.min(r.vy, 0) - BOOST; r.spinT -= TAU; boing(2); }
-  else { r.air = true; r.vy = -JUMP; r.hang = 0; r.airT = 0; boing(1); }
+  if (r.air) { r.vy = Math.min(r.vy * .3, 0) - FLAP; r.spinT -= TAU; boing(2); }
+  else { r.air = true; r.vy = -JUMP; r.hang = 0; r.airT = 0; r.ramp = 0; boing(1); ripple(RX, -16); }
 }
-/** The smoothed line he rides: a moving average of the trace, so QRS spikes don't fling him around */
+/** Height of the line under screen x: a lightly smoothed trace (so a QRS is a ramp, not a wall) plus ripples */
 function rideLine(): (x: number) => number {
-  const n = buf.length, step = PXS / FS, x0 = W - n * step, win = 30;
+  const n = buf.length, st = STEP(), x0 = W - n * st, win = 7;
   const ps = new Float64Array(n + 1); for (let k = 0; k < n; k++) ps[k + 1] = ps[k] + buf[k];
   return (x: number) => {
-    const q = Math.round((x - x0) / step); if (q < 0 || q >= n) return MID;
+    const q = Math.round((x - x0) / st); if (q < 0 || q >= n) return MID;
     const lo = Math.max(0, q - win), hi = Math.min(n, q + win + 1);
-    return MID - (ps[hi] - ps[lo]) / (hi - lo) * SC * .5;
+    return MID - (ps[hi] - ps[lo]) / (hi - lo) * SC * .8 + rippleAt(total - n + q);
   };
 }
 function updateRider(dt: number, surf: (x: number) => number) {
   const r = rider, sy = surf(RX) - 3;
+  if (r.prevSy == null) r.prevSy = sy;
   let target: PoseName = 'ride', angT = 0;
   if (r.air) {
-    const fl = holding && r.hang < HANG_MAX; r.airT += dt; if (fl) r.hang += dt;
-    r.vy += (fl ? FLOAT_G : GRAV) * dt; if (fl && r.vy > 70) r.vy = 70; if (fl && r.vy < 0) r.vy *= Math.pow(.04, dt);
+    const rising = r.vy < 0, fl = holding && !rising && r.hang < HANG_MAX;
+    r.airT += dt; if (fl) r.hang += dt;
+    r.vy += (holding && rising ? RISE_G : fl ? FLOAT_G : GRAV) * dt;
+    if (fl && r.vy > 70) r.vy = 70;
     r.y += r.vy * dt;
-    if (r.y < 70) { r.y = 70; r.vy = Math.max(r.vy, 0); }
+    if (r.y < TOP - 10) { r.y = TOP - 10; r.vy = Math.max(r.vy, 0); }
     r.spin += (r.spinT - r.spin) * Math.min(1, dt * 9);
     target = fl ? 'float' : r.airT > .06 ? 'grab' : 'crouch';
     angT = fl ? -.15 : Math.max(-.35, Math.min(.3, r.vy / 1500));
-    if (r.y >= sy && r.vy > 0) { r.air = false; r.y = sy; r.landT = .2; r.spin = r.spinT = 0; if (state === 'play') thud(); }
+    if (r.y >= sy && r.vy > 0) {
+      const hard = Math.min(1, r.vy / 1100);
+      r.air = false; r.y = sy; r.landT = .2; r.spin = r.spinT = 0;
+      ripple(RX, 10 + 34 * hard); if (state === 'play') thud();
+    }
   } else {
+    // Surf the line. A steep climb (a QRS upstroke) followed by the drop flings you into the air.
+    const vs = (sy - r.prevSy) / Math.max(dt, 1e-3);
     r.y += (sy - r.y) * Math.min(1, dt * 30);
-    r.landT -= dt; target = r.landT > 0 ? 'crouch' : 'ride';
-    angT = Math.max(-.5, Math.min(.5, Math.atan2(surf(RX + 9) - surf(RX - 9), 18)));
+    if (vs < -260) r.ramp = Math.min(r.ramp, Math.max(-760, vs));
+    else if (vs > 60 && r.ramp < -260) { r.air = true; r.vy = r.ramp * .75; r.hang = 0; r.airT = 0; r.ramp = 0; ripple(RX, -10); }
+    else r.ramp *= .9;
+    r.landT -= dt; target = r.landT > 0 || r.ramp < -260 ? 'crouch' : 'ride';
+    angT = Math.max(-.6, Math.min(.6, Math.atan2(surf(RX + 9) - surf(RX - 9), 18)));
   }
+  r.prevSy = sy;
   r.ang += (angT - r.ang) * Math.min(1, dt * 12);
   blendPose(r.pose, target, Math.min(1, dt * 16));
   if (r.air) { r.trail.push([RX, r.y - 12]); if (r.trail.length > 16) r.trail.shift(); } else if (r.trail.length) r.trail.shift();
@@ -150,11 +187,21 @@ function spawnGate(kind: 'dx' | 'rx') {
     const wrong = shuffle(cur.distractors.slice()).slice(0, 2);
     items = [{ label: DRUGS[cur.answer].name, key: cur.answer, right: true }, ...wrong.map((k) => ({ label: DRUGS[k].name, key: k, right: false }))];
   }
-  const lanes = shuffle([0, 1, 2]);
+  // Scatter the three tags: random order, random heights, uneven gaps (wide enough to steer between them).
   ctx.font = TAG_FONT;
-  const tags = items.map((it, i) => ({ ...it, lane: lanes[i], w: Math.ceil(ctx.measureText(it.label).width) + 26 }));
-  const maxW = Math.max(...tags.map((t) => t.w));
-  gate = { kind, tags, born: performance.now(), x: Math.min(W + maxW / 2 + 10, RX + 4.2 * PXS) };
+  shuffle(items);
+  const room = MID - TOP - TAG_H;                  // highest a tag may sit above the baseline
+  let x = W + 30, lastH = -1;
+  const tags: Tag[] = items.map((it) => {
+    const w = Math.ceil(ctx.measureText(it.label).width) + 26;
+    let h = rnd(36, Math.min(room, 300));
+    if (lastH >= 0 && Math.abs(h - lastH) < 60) h = Math.min(room, Math.max(36, h + (h > lastH ? 70 : -70)));
+    lastH = h; x += w / 2;
+    const t = { ...it, x, h, w };
+    x += w / 2 + rnd(110, 230);
+    return t;
+  });
+  gate = { kind, tags, born: performance.now() };
 }
 function prompt(html: string) { $('prompt').innerHTML = html; }
 function storyHtml(p: Patient) { return `<span class="dx">✓ ${DX[cardOf(p.rhythm)].short}</span><span class="story${p.unstable ? ' unst' : ''}">${p.story} <b>BP ${p.bp}</b></span>`; }
@@ -167,6 +214,7 @@ function toast(html: string, good = false) { const t = $('toast'); t.innerHTML =
 function hitTag(t: Tag) {
   if (!gate || gate.done || !cur) return;
   gate.done = true; t.hit = t.right ? 1 : -1;
+  ripple(RX, t.right ? -26 : 18);
   if (t.right) good(gate.kind); else bad(gate.kind, t);
 }
 function good(kind: 'dx' | 'rx') {
@@ -213,7 +261,7 @@ function hud() {
 function start() {
   ensureAudio();
   score = 0; lives = 3; streak = 0; notes = []; cur = null; lastId = ''; gate = null; celeb = 0;
-  rider = { y: MID, vy: 0, air: false, hang: 0, airT: 0, landT: 0, spin: 0, spinT: 0, ang: 0, pose: clonePose('ride'), trail: [] };
+  rider = newRider(); ripples = [];
   ['ovMenu', 'ovOver', 'ovPause'].forEach((o) => $(o).classList.remove('on'));
   $('toast').className = ''; screen.classList.remove('mega');
   state = 'play'; hud();
@@ -252,73 +300,90 @@ function roundRect(x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 function drawGate(g: Gate, now: number) {
-  const pop = Math.min(1, (now - g.born) / 220);
   ctx.font = TAG_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of g.tags) {
-    const cy = laneY(t.lane), x = g.x - t.w / 2;
-    const fade = g.done && !t.hit ? .25 : 1;
-    ctx.globalAlpha = pop * fade;
-    ctx.save(); ctx.translate(g.x, cy); const s = .7 + .3 * pop + (t.hit ? .12 : 0); ctx.scale(s, s); ctx.translate(-g.x, -cy);
+    if (t.x < -t.w || t.x > W + t.w) continue;
+    const cy = MID - t.h, x = t.x - t.w / 2, bob = t.hit ? 0 : Math.sin(now * .004 + t.x * .02) * 3;
+    ctx.globalAlpha = g.done && !t.hit ? .25 : 1;
+    ctx.save(); ctx.translate(t.x, cy + bob); const s = t.hit ? 1.12 : 1; ctx.scale(s, s); ctx.translate(-t.x, -cy);
     roundRect(x, cy - TAG_H / 2, t.w, TAG_H, 8);
-    ctx.fillStyle = t.hit === 1 ? '#1f7a4a' : t.hit === -1 ? '#c41e2c' : 'rgba(255,253,248,.92)'; ctx.fill();
+    ctx.fillStyle = t.hit === 1 ? '#1f7a4a' : t.hit === -1 ? '#c41e2c' : 'rgba(255,253,248,.94)'; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = t.hit ? '#fffdf8' : g.kind === 'dx' ? '#1d1a18' : '#c41e2c'; ctx.stroke();
     if (!t.hit) { ctx.fillStyle = g.kind === 'dx' ? '#1d1a18' : '#c41e2c'; ctx.fillRect(x + 6, cy - 5, 4, 10); }
-    ctx.fillStyle = t.hit ? '#fffdf8' : '#1d1a18'; ctx.fillText(t.label, g.x + (t.hit ? 0 : 4), cy + 1);
+    ctx.fillStyle = t.hit ? '#fffdf8' : '#1d1a18'; ctx.fillText(t.label, t.x + (t.hit ? 0 : 4), cy + 1);
     ctx.restore();
   }
   ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 }
+/** The small true-scale monitor: last few seconds at 25 mm/s, for reading the rhythm */
+function drawMini() {
+  const { x, y, w, h } = mini, bx = PXS * .75 / 25, mid = y + h * .62, sc = h * .34;
+  ctx.save();
+  roundRect(x, y, w, h, 8); ctx.fillStyle = 'rgba(255,253,248,.95)'; ctx.fill(); ctx.clip();
+  ctx.strokeStyle = '#f2d2cb'; ctx.lineWidth = 1; ctx.beginPath();
+  const off = (simT * PXS * .75) % (bx * 5);
+  for (let gx = x - off; gx < x + w; gx += bx) { ctx.moveTo(Math.round(gx) + .5, y); ctx.lineTo(Math.round(gx) + .5, y + h); }
+  for (let gy = mid % bx; gy < y + h; gy += bx) if (gy > y) { ctx.moveTo(x, Math.round(gy) + .5); ctx.lineTo(x + w, Math.round(gy) + .5); }
+  ctx.stroke();
+  ctx.strokeStyle = '#e29a92'; ctx.beginPath();
+  for (let gx = x - off; gx < x + w; gx += bx * 5) { ctx.moveTo(Math.round(gx) + .5, y); ctx.lineTo(Math.round(gx) + .5, y + h); }
+  ctx.stroke();
+  const n = buf.length, st = PXS * .75 / FS, k0 = Math.max(0, n - Math.floor(w / st));
+  ctx.beginPath();
+  for (let k = k0; k < n; k++) { const px = x + w - (n - k) * st, py = Math.max(y + 2, Math.min(y + h - 2, mid - buf[k] * sc)); k === k0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
+  ctx.strokeStyle = '#1d1a18'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.fillStyle = '#c41e2c'; ctx.font = '600 11px Barlow, sans-serif'; ctx.fillText((rhythm.lead || 'II') + ' · 25 mm/s', x + 6, y + 13);
+  ctx.restore();
+  ctx.strokeStyle = '#e6d2c8'; ctx.lineWidth = 1; roundRect(x + .5, y + .5, w - 1, h - 1, 8); ctx.stroke();
+}
 function draw(dt: number, now: number) {
-  const bx = PXS / 25;
+  const st = STEP(), bx = PXS * ZOOM / 25;
   ctx.fillStyle = '#fbf6ec'; ctx.fillRect(0, 0, W, H);
-  const off = (simT * PXS) % (bx * 5);
+  const off = (simT * PXS * ZOOM) % (bx * 5);
   const grid = (step: number, col: string, lw: number) => {
     ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
     for (let x = -(off % step); x < W; x += step) { const X = Math.round(x) + .5; ctx.moveTo(X, 0); ctx.lineTo(X, H); }
     for (let y = MID % step; y < H; y += step) { ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(W, Math.round(y) + .5); }
     ctx.stroke();
   };
-  grid(bx, '#f2d2cb', 1); grid(bx * 5, '#e29a92', 1.2);
-  // calibration pulse and lead label
-  const cx = 10;
-  ctx.beginPath(); ctx.moveTo(cx - 6, MID); ctx.lineTo(cx + bx, MID); ctx.lineTo(cx + bx, MID - SC); ctx.lineTo(cx + bx * 6, MID - SC); ctx.lineTo(cx + bx * 6, MID); ctx.lineTo(cx + bx * 8, MID);
-  ctx.strokeStyle = '#1d1a18'; ctx.lineWidth = 1.8; ctx.stroke();
-  ctx.fillStyle = '#c41e2c'; ctx.font = '600 13px Barlow, sans-serif'; ctx.fillText(rhythm.lead || 'II', cx + bx * 2, MID + 18);
+  grid(bx, '#f4dbd5', 1); grid(bx * 5, '#e8aba4', 1.2);
 
-  const clipX = cx + bx * 10, n = buf.length, step = PXS / FS, x0 = W - n * step;
-  ctx.save(); ctx.beginPath(); ctx.rect(clipX, 0, W, H); ctx.clip();
+  const n = buf.length, x0 = W - n * st;
+  for (const r of ripples) r.age += dt;
+  ripples = ripples.filter((r) => r.age < 2.2);
   const surf = rideLine();
-  // the ride line: a faint blue wave under the board
+  // the trace (with the ripples the board makes)
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(30,91,216,.13)'; ctx.beginPath();
-  for (let x = clipX; x <= W; x += 4) { const y = surf(x); x === clipX ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
-  // the trace
+  const yAt = (q: number) => MID - buf[q] * SC + rippleAt(total - n + q);
+  const k0 = Math.max(0, Math.floor(-x0 / st) - 2);
+  ctx.beginPath(); for (let k = k0; k < n; k++) { const x = x0 + k * st; k === k0 ? ctx.moveTo(x, yAt(k)) : ctx.lineTo(x, yAt(k)); }
+  ctx.strokeStyle = 'rgba(29,26,24,.14)'; ctx.lineWidth = 7; ctx.stroke();
   if (celeb > 0) {
-    const a = Math.min(1, celeb / .6, (celebMax - celeb) / .3), amp = mega ? 16 : 7;
-    const seg = 6; ctx.lineWidth = mega ? 3.4 : 2.6;
-    for (let k = 0; k < n - 1; k += seg) {
+    const a = Math.min(1, celeb / .6, (celebMax - celeb) / .3), amp = mega ? 18 : 8, seg = 5;
+    ctx.lineWidth = mega ? 4.2 : 3.2;
+    for (let k = k0; k < n - 1; k += seg) {
       ctx.beginPath();
-      for (let q = k; q <= Math.min(n - 1, k + seg); q++) { const x = x0 + q * step, y = MID - buf[q] * SC + Math.sin(x * .035 + now * .012) * amp * a; q === k ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-      ctx.strokeStyle = `hsl(${((x0 + k * step) * .8 - now * .45) % 360 + 360},88%,46%)`; ctx.stroke();
+      for (let q = k; q <= Math.min(n - 1, k + seg); q++) { const x = x0 + q * st, y = yAt(q) + Math.sin(x * .03 + now * .012) * amp * a; q === k ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      ctx.strokeStyle = `hsl(${((x0 + k * st) * .6 - now * .45) % 360 + 360},88%,46%)`; ctx.stroke();
     }
   } else {
-    ctx.beginPath(); for (let k = 0; k < n; k++) { const x = x0 + k * step, y = MID - buf[k] * SC; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-    ctx.strokeStyle = '#1d1a18'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.beginPath(); for (let k = k0; k < n; k++) { const x = x0 + k * st; k === k0 ? ctx.moveTo(x, yAt(k)) : ctx.lineTo(x, yAt(k)); }
+    ctx.strokeStyle = '#1d1a18'; ctx.lineWidth = 2.6; ctx.stroke();
   }
-  ctx.restore();
-  if (n) { const y = MID - buf[n - 1] * SC; ctx.fillStyle = 'rgba(196,30,44,.18)'; ctx.beginPath(); ctx.arc(W - 3, y, 8, 0, TAU); ctx.fill(); ctx.fillStyle = '#c41e2c'; ctx.beginPath(); ctx.arc(W - 3, y, 3.2, 0, TAU); ctx.fill(); }
+  if (n) { const y = yAt(n - 1); ctx.fillStyle = 'rgba(196,30,44,.18)'; ctx.beginPath(); ctx.arc(W - 3, y, 9, 0, TAU); ctx.fill(); ctx.fillStyle = '#c41e2c'; ctx.beginPath(); ctx.arc(W - 3, y, 3.6, 0, TAU); ctx.fill(); }
 
   if (gate) drawGate(gate, now);
 
   if (state !== 'menu') {
     updateRider(state === 'play' ? dt : 0, surf);
     const r = rider;
-    r.trail.forEach(([tx, ty], i) => { ctx.globalAlpha = i / r.trail.length * .7; ctx.fillStyle = `hsl(${(i * 22 + now * .5) % 360},90%,55%)`; ctx.beginPath(); ctx.arc(tx - (r.trail.length - i) * 4, ty, 2 + i / 4, 0, TAU); ctx.fill(); });
+    r.trail.forEach(([tx, ty], i) => { ctx.globalAlpha = i / r.trail.length * .7; ctx.fillStyle = `hsl(${(i * 22 + now * .5) % 360},90%,55%)`; ctx.beginPath(); ctx.arc(tx - (r.trail.length - i) * 5, ty, 2 + i / 4, 0, TAU); ctx.fill(); });
     ctx.globalAlpha = 1;
-    drawRider(ctx, RX, r.y, r.ang + r.spin, r.pose, r.air && holding && r.hang < HANG_MAX);
+    drawRider(ctx, RX, r.y, r.ang + r.spin, r.pose, r.air && holding && r.vy >= 0 && r.hang < HANG_MAX);
   }
   for (const q of parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 380 * dt; ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 1.5)); ctx.fillStyle = q.c; ctx.fillRect(q.x - q.s / 2, q.y - q.s / 6, q.s, q.s / 3); ctx.fillRect(q.x - q.s / 6, q.y - q.s / 2, q.s / 3, q.s); }
   ctx.globalAlpha = 1; parts = parts.filter((q) => q.life > 0);
+  drawMini();
 }
 
 /* ---------- Loop ---------- */
@@ -327,19 +392,19 @@ function collide() {
   if (!gate || gate.done) return;
   const by = rider.y - BODY_R;
   for (const t of gate.tags) {
-    const cy = laneY(t.lane);
-    const dx = Math.max(Math.abs(RX - gate.x) - t.w / 2, 0), dy = Math.max(Math.abs(by - cy) - TAG_H / 2, 0);
+    const cy = MID - t.h;
+    const dx = Math.max(Math.abs(RX - t.x) - t.w / 2, 0), dy = Math.max(Math.abs(by - cy) - TAG_H / 2, 0);
     if (dx * dx + dy * dy < BODY_R * BODY_R) { hitTag(t); return; }
   }
   const right = gate.tags.find((t) => t.right)!;
-  if (gate.x + right.w / 2 < RX - BODY_R - 4) { gate.done = true; bad(gate.kind, null); }
+  if (right.x + right.w / 2 < RX - BODY_R - 4) { gate.done = true; bad(gate.kind, null); }
 }
 function loop(now: number) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   const run = state !== 'paused';
   if (run) advance(dt);
   if (state === 'play') {
-    if (gate) { gate.x -= PXS * dt; collide(); if (gate.x < -200) gate = null; }
+    if (gate) { for (const t of gate.tags) t.x -= PXS * ZOOM * dt; collide(); if (gate.tags.every((t) => t.x < -t.w)) gate = null; }
     phaseT -= dt;
     if (phaseT <= 0) {
       if (phase === 'read') { phase = 'dx'; spawnGate('dx'); }
@@ -449,4 +514,4 @@ resize(); setRhythm('nsr'); hud();
 requestAnimationFrame((t) => { last = t; loop(t); });
 
 // Read-only peek for automated play tests (tests drive the game with real key presses).
-(window as unknown as { __ss: unknown }).__ss = { get gate() { return gate; }, get rider() { return rider; }, get state() { return state; }, get score() { return score; }, get lives() { return lives; }, get phase() { return phase; }, laneY, get RX() { return RX; } };
+(window as unknown as { __ss: unknown }).__ss = { get gate() { return gate; }, get rider() { return rider; }, get state() { return state; }, get score() { return score; }, get lives() { return lives; }, get phase() { return phase; }, get MID() { return MID; }, get RX() { return RX; } };
