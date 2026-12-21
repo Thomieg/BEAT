@@ -119,3 +119,19 @@ button.t{display:inline;background:none;border:0;padding:0;font-weight:700;color
 #stick.on{display:block}
 #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.4)}
 @media(max-width:700px){.stage{height:max(420px,70vh)}}
+/* drift: hold-to-drift button, charge meter, yelling cells */
+#bDrift{pointer-events:auto;margin-left:auto;height:44px;padding:0 16px;border-radius:22px;border:2px solid rgba(255,255,255,.8);background:rgba(0,0,0,.35);color:#fff;font:700 16px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;touch-action:none;user-select:none;-webkit-user-select:none}
+#bDrift.on{background:#ff9a2e;border-color:#fff;color:#1d1a18}
+#bDrift + #bTurn{margin-left:0}
+#dmeter{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);width:150px;height:16px;border-radius:9px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.85);overflow:hidden;opacity:0;transition:opacity .15s;pointer-events:none}
+#dmeter i{position:absolute;inset:0;transform-origin:left;background:#ffe9e4;transform:scaleX(0)}
+#dmeter b{position:absolute;inset:0;text-align:center;font:700 12px/12px "Barlow Condensed",sans-serif;letter-spacing:.2em;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+#dmeter.on{opacity:1}
+#dmeter.l1 i{background:#4fc3ff}
+#dmeter.l2 i{background:#ff9a2e}
+#dmeter.l2{box-shadow:0 0 14px #ff9a2e}
+#dmeter.boost i{background:#ffd23f;transform:scaleX(1)!important}
+.yell{position:absolute;left:0;top:0;max-width:210px;padding:6px 11px;background:#fff;color:#1d1a18;border:2.5px solid #1d1a18;border-radius:14px;font:700 clamp(14px,2.2vw,18px)/1.1 "Barlow Condensed",sans-serif;text-align:center;pointer-events:none;display:none;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.yell::after{content:"";position:absolute;left:50%;bottom:-11px;margin-left:-7px;border:7px solid transparent;border-top:9px solid #1d1a18;border-bottom:0}
+.yell.on{display:block;animation:yellPop .18s ease-out}
+@keyframes yellPop{from{scale:.6}to{scale:1}}

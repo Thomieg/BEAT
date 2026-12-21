@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { ARTERIES, ARTERY_ROOT, RADIUS, SCALE, type Artery } from '../../data/vasc-taxi/arteries';
 import { ORGANS, TIER_AT } from '../../data/vasc-taxi/organs';
 import { CHAMBERS } from '../../data/vasc-taxi/veins';
+import { DRIFT_YELLS, CUT_IN_YELLS } from '../../data/vasc-taxi/yells';
 import { A, V, O, type Ref, reach, endKids, sideKids, leavesOf, pathTo, supplyPath, drainPath, veinName, arteryName, arteryFact } from './route';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -57,6 +58,9 @@ const sfx = {
   uturn: () => { tone(300, 0.25, 'triangle', 0.06, 600); noise(0.3, 0.05, 1800); },
   tick: () => tone(1200, 0.04, 'square', 0.04),
   refuel: () => { for (let i = 0; i < 5; i++) tone(600 + i * 120, 0.08, 'sine', 0.05, undefined, i * 0.05); },
+  charge: (lvl: number) => { tone(lvl > 1 ? 1320 : 990, 0.07, 'square', 0.04); tone(lvl > 1 ? 1760 : 1320, 0.09, 'square', 0.035, undefined, 0.06); },
+  dboost: (lvl: number) => { noise(0.45, 0.07, 700); tone(260, 0.4, 'sawtooth', 0.05, lvl > 1 ? 900 : 640); },
+  yell: () => { const f = 700 + Math.random() * 500; tone(f, 0.07, 'square', 0.035, f * 1.4); tone(f * 1.2, 0.09, 'square', 0.03, f * 0.8, 0.08); },
 };
 let eng: { o: OscillatorNode; o2: OscillatorNode; g: GainNode } | null = null;
 function engine(rev: number, gas: number) {
@@ -448,13 +452,25 @@ speckGeo.setAttribute('position', new THREE.BufferAttribute(speckPos, 3));
 const specks = new THREE.Points(speckGeo, new THREE.PointsMaterial({ color: '#ffd0c8', size: 0.14, transparent: true, opacity: 0.6 }));
 specks.frustumCulled = false; scene.add(specks);
 const speckState = Array.from({ length: SPECKS }, () => ({ v: null as Vessel | null, s: 0, th: 0, rf: 0 }));
+// drift sparks from the rear wheels (smoke white, then blue, then orange as the drift charges)
+const SPARKS = 90;
+const sparkGeo = new THREE.BufferGeometry(); const sparkPos = new Float32Array(SPARKS * 3), sparkCol = new Float32Array(SPARKS * 3);
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3));
+const sparkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d')!; const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(0.35, 'rgba(255,255,255,.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.42, map: sparkTex, vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+sparks.frustumCulled = false; scene.add(sparks);
+const sparkState = Array.from({ length: SPARKS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, c: new THREE.Color() }));
+let sparkNext = 0;
+const SPARK_COL = [new THREE.Color('#ffe9e4'), new THREE.Color('#4fc3ff'), new THREE.Color('#ff9a2e')];
 
 // ---------- game state ----------
-const car = { v: ROOT, s: 3, th: 0, dir: 1, speed: 0, thv: 0, drifting: false, lock: 0, slowT: 0, uturnT: 0 };
+const car = { v: ROOT, s: 3, th: 0, dir: 1, speed: 0, thv: 0, drifting: false, lock: 0, slowT: 0, uturnT: 0, driftT: 0, driftLvl: 0, driftSide: 0, slip: 0 };
 const input = { steer: 0, gas: 0, brake: 0, drift: false, keys: new Set<string>() };
 let running = false, paused = false, over = false;
 let timeLeft = 0, cash = 0, deliveries = 0, wrongStops = 0, streak = 0, fareT = 0, fareBonus = 0;
-let boost = 1, boostT = 0, shake = 0, lastTick = 0;
+let boost = 1, boostT = 0, shake = 0, lastTick = 0, dBoostT = 0, yellCool = 0;
+// drift charge: hold a drift this long for a blue, then an orange boost on release
+const DRIFT_LV = [0.7, 1.7];
 let target = '', firstFare = true, missedThisFare = false;
 let recent: string[] = [];
 const misses: { target: string; got: string }[] = [];
@@ -517,7 +533,7 @@ const hintOn = () => gps === 'always' || firstFare || (gps === 'miss' && (missed
 // ---------- HUD ----------
 const ui = {
   dest: $('dest'), destK: $('destK'), where: $('where'), time: $('time'), cash: $('cash'),
-  signs: $('signs'), banner: $('banner'), log: $('log'), flash: $('flash'), stick: $('stick'), front: $('front'), turn: $('turn'),
+  signs: $('signs'), dmeter: $('dmeter'), banner: $('banner'), log: $('log'), flash: $('flash'), stick: $('stick'), front: $('front'), turn: $('turn'),
 };
 const LABELS = Array.from({ length: 10 }, () => { const d = document.createElement('div'); d.className = 'lab'; ui.signs.appendChild(d); return d; });
 function md(s: string) { // [[a:id|text]] → tappable bold term
@@ -624,6 +640,7 @@ function enter(m: Mouth) {
   setVessel(m.kid, m.ks + 0.5, 1, W);
   sfx.turn();
   banner(m.kid.a.name, 'pass', 1100);
+  if (car.drifting && car.speed > 18) { cash += 1; yell(CUT_IN_YELLS, true); }
 }
 function exitUp() {
   const v = car.v, p = v.parent!, ex = v.exit!;
@@ -679,7 +696,18 @@ function drive(dt: number) {
   if (!stickOn) { input.gas = input.keys.has('u') ? 1 : 0; input.brake = input.keys.has('d') ? 1 : 0; }
   const drift = input.drift || (input.brake > 0.5 && Math.abs(input.steer) > 0.5);
   if (drift && !car.drifting && car.speed > 20) sfx.skid();
+  // charge while you hold a drift into a turn; let go for a boost (bigger the longer you held it)
+  if (drift && car.speed > 18 && Math.abs(input.steer) > 0.3) {
+    car.driftT += dt; car.driftSide = Math.sign(input.steer);
+    const lvl = car.driftT > DRIFT_LV[1] ? 2 : car.driftT > DRIFT_LV[0] ? 1 : 0;
+    if (lvl > car.driftLvl) { sfx.charge(lvl); car.driftLvl = lvl; }
+    if (car.driftT > 0.5 && yellCool <= 0 && Math.random() < dt * 1.2) yell(DRIFT_YELLS);
+  } else if (!drift) {
+    if (car.drifting && car.driftLvl > 0) driftBoost(car.driftLvl);
+    car.driftT = 0; car.driftLvl = 0;
+  }
   car.drifting = drift;
+  car.slip += ((drift ? car.driftSide * 0.5 : 0) - car.slip) * Math.min(1, dt * (drift ? 4 : 6));
   // speed: gas up, brake down to a crawl; hold the brake at a crawl to swing round (U-turn)
   const cruise = speedNow() * boost;
   const want = input.brake > 0.3 ? cruise * (1 - 0.92 * input.brake) : cruise * (1 + 0.45 * input.gas) * (drift ? 0.92 : 1);
@@ -725,6 +753,12 @@ function drive(dt: number) {
   }
 }
 
+function driftBoost(lvl: number) {
+  dBoostT = lvl === 2 ? 1.6 : 0.9; shake = 0.25;
+  sfx.dboost(lvl);
+  if (boostT <= 0) banner(lvl === 2 ? 'Super drift boost!' : 'Drift boost!', lvl === 2 ? 'gold' : 'pass', 900);
+  for (let i = 0; i < 24; i++) emitSpark(lvl, 2.2);
+}
 function startBoost() {
   boostT = 2.8; sfx.whee();
   stage.classList.remove('mega'); void stage.offsetWidth; stage.classList.add('mega');
@@ -743,7 +777,8 @@ function frame(now: number) {
 function step(dt: number) {
   boostT = Math.max(0, boostT - dt);
   if (boostT === 0) stage.classList.remove('mega');
-  boost += ((boostT > 0 ? 1.3 : 1) - boost) * Math.min(1, dt * 3);
+  dBoostT = Math.max(0, dBoostT - dt); yellCool = Math.max(0, yellCool - dt);
+  boost += (Math.max(boostT > 0 ? 1.3 : 1, dBoostT > 0 ? 1.4 : 1) - boost) * Math.min(1, dt * (dBoostT > 0 ? 6 : 3));
   drive(dt);
   fareT += dt; timeLeft -= dt;
   if (timeLeft <= 10 && Math.ceil(timeLeft) !== lastTick) { lastTick = Math.ceil(timeLeft); sfx.tick(); }
@@ -768,7 +803,7 @@ function draw(t: number, dt: number) {
   Rt.crossVectors(Fw, Up).normalize();
   // car body: on the wall, nose turned a little toward where it's sliding
   const latV = car.thv * cf.R * car.dir;
-  const yaw = clamp(Math.atan2(latV, Math.max(8, car.speed)) * (car.drifting ? 1.8 : 1), -0.7, 0.7);
+  const yaw = clamp(Math.atan2(latV, Math.max(8, car.speed)) * (car.drifting ? 1.4 : 1) + car.slip * car.dir * 0.9, -0.95, 0.95);
   Hd.copy(Fw).multiplyScalar(Math.cos(yaw)).addScaledVector(Rt, Math.sin(yaw)).normalize();
   const right = tv.crossVectors(Hd, Up).normalize();
   m4.makeBasis(right, Up, tv2.copy(Hd).negate());
@@ -776,6 +811,15 @@ function draw(t: number, dt: number) {
   taxi.quaternion.slerp(tmpQ, camInit ? Math.min(1, dt * 14 || 1) : 1);
   taxi.position.copy(W0).addScaledVector(Up, Math.sin(t * 7) * 0.04);
   for (const w of taxi.children) if (w.name === 'wheel') w.rotation.x -= dt * car.speed * 2;
+  if (dt > 0 && car.drifting && car.speed > 15) { const n = car.driftLvl ? 3 : 1; for (let i = 0; i < n; i++) emitSpark(car.driftLvl, 1); }
+  for (let i = 0; i < SPARKS; i++) {
+    const p = sparkState[i];
+    if (p.life > 0) { p.life -= dt; p.p.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - Math.min(1, dt * 1.2)); }
+    const k = Math.max(0, Math.min(1, p.life * 2.5));
+    (k > 0 ? p.p : tv.set(0, -1e5, 0)).toArray(sparkPos, i * 3);
+    sparkCol[i * 3] = p.c.r * k; sparkCol[i * 3 + 1] = p.c.g * k; sparkCol[i * 3 + 2] = p.c.b * k;
+  }
+  sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.color.needsUpdate = true;
   passengers.children.forEach((p) => { p.position.y = 1.12 + Math.sin(t * 5 + p.userData.phase) * 0.06; p.rotation.y += dt * 1.5; });
   // chase camera rolls with you around the tube
   const R = cf.R, hgt = clamp(R * 0.3, 1.8, 4), back = clamp(R * 0.7, 6, 9);
@@ -841,6 +885,66 @@ function draw(t: number, dt: number) {
   speckGeo.attributes.position.needsUpdate = true;
   renderer.render(scene, camera);
   placeLabels(g);
+  placeYells(dt);
+  hudDrift();
+}
+// a spark (or puff of smoke) from one rear wheel; on release a burst flies out faster
+function emitSpark(lvl: number, burst: number) {
+  const p = sparkState[sparkNext]; sparkNext = (sparkNext + 1) % SPARKS;
+  const side = Math.random() < 0.5 ? -0.82 : 0.82;
+  p.p.set(side, 0.08, 0.7); taxi.localToWorld(p.p);
+  p.v.copy(Fw).multiplyScalar(car.speed * 0.8 - (2 + Math.random() * 4) * burst).addScaledVector(Up, (0.8 + Math.random() * 2) * burst).addScaledVector(Rt, (Math.random() - 0.5) * 4 * burst);
+  p.life = lvl ? 0.22 + Math.random() * 0.2 : 0.3 + Math.random() * 0.25;
+  p.c.copy(SPARK_COL[lvl]).multiplyScalar(lvl ? 1 : 0.45);
+}
+
+// ---------- other red blood cells yell at you ----------
+const YELLS = Array.from({ length: 3 }, () => { const d = document.createElement('div'); d.className = 'yell'; ui.signs.appendChild(d); return { el: d, i: -1, t: 0, side: 1 }; });
+let lastLine = '';
+function yell(lines: string[], force = false) {
+  if (yellCool > 0 && !force) return;
+  const slot = YELLS.find((y) => y.t <= 0) ?? YELLS.reduce((a, b) => (a.t < b.t ? a : b));
+  // pick a cell just ahead of the cab; if none is close, put one there
+  let best = -1, bd = Infinity;
+  driftState.forEach((d, i) => {
+    if (d.v !== car.v || YELLS.some((y) => y.t > 0 && y.i === i)) return;
+    const rel = (d.s - car.s) * car.dir;
+    if (rel > 5 && rel < 28 && rel < bd) { bd = rel; best = i; }
+  });
+  if (best < 0) {
+    best = YELLS.reduce((a, y) => (y.i === a ? (a + 1) % DRIFT : a), Math.floor(Math.random() * DRIFT));
+    const d = driftState[best];
+    d.v = car.v; d.s = clamp(car.s + car.dir * (10 + Math.random() * 8), car.v.enterS, car.v.L);
+    d.th = wrapA(car.th + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6)); d.rf = 0.55;
+  }
+  let line = lines[Math.floor(Math.random() * lines.length)];
+  if (line === lastLine) line = lines[(lines.indexOf(line) + 1) % lines.length];
+  lastLine = line;
+  slot.i = best; slot.t = 1.9; slot.el.textContent = line; slot.el.className = 'yell on';
+  yellCool = 2.4;
+  sfx.yell();
+}
+const yv = new THREE.Vector3(), yw = new THREE.Vector3();
+function placeYells(dt: number) {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  for (const y of YELLS) {
+    if (y.t <= 0) continue;
+    y.t -= dt;
+    const d = driftState[y.i];
+    if (y.t <= 0 || d.v !== car.v) { y.t = 0; y.el.className = 'yell'; continue; }
+    frameAt(d.v, d.s, lf); wallDir(lf, d.th, yw);
+    yv.copy(lf.P).addScaledVector(yw, lf.R * d.rf).project(camera);
+    if (yv.z > 1 || Math.abs(yv.x) > 1.2) { y.el.style.opacity = '0'; continue; }
+    const hw = y.el.offsetWidth / 2 + 8, x = clamp((yv.x * 0.5 + 0.5) * W, hw, W - hw), yy = clamp((-yv.y * 0.5 + 0.5) * H - 26, 90, H - 120);
+    y.el.style.opacity = String(Math.min(1, y.t * 3));
+    y.el.style.transform = `translate(${x}px, ${yy}px) translate(-50%, -100%)`;
+  }
+}
+function hudDrift() {
+  const on = car.drifting && running && car.speed > 15;
+  ui.dmeter.className = on ? `on l${car.driftLvl}` : dBoostT > 0 ? 'on boost' : '';
+  const f = car.driftLvl === 2 ? 1 : car.driftLvl === 1 ? (car.driftT - DRIFT_LV[0]) / (DRIFT_LV[1] - DRIFT_LV[0]) : car.driftT / DRIFT_LV[0];
+  (ui.dmeter.firstElementChild as HTMLElement).style.transform = `scaleX(${clamp(f, 0, 1)})`;
 }
 
 // ---------- cards (bottom sheet) ----------
@@ -884,7 +988,7 @@ function setPaused(p: boolean) {
 }
 function reset() {
   timeLeft = 90; cash = 0; deliveries = 0; wrongStops = 0; streak = 0; fareT = 0; lastTick = 0;
-  boost = 1; boostT = 0; missedThisFare = false; firstFare = store.get('played', 0) === 0; recent = []; misses.length = 0;
+  boost = 1; boostT = 0; dBoostT = 0; yellCool = 0; car.driftT = 0; car.driftLvl = 0; car.slip = 0; for (const y of YELLS) { y.t = 0; y.el.className = 'yell'; } missedThisFare = false; firstFare = store.get('played', 0) === 0; recent = []; misses.length = 0;
   car.v = ROOT; car.s = 3; car.th = 0; car.dir = 1; car.speed = 18; car.thv = 0; car.lock = 0; car.slowT = 0;
   seatPassengers(); camInit = false; whereShown = '';
   driftState.forEach((d) => (d.v = null)); speckState.forEach((d) => (d.v = null)); trailHist.length = 0;
@@ -969,6 +1073,12 @@ $('bMute').textContent = `Sound: ${muted ? 'off' : 'on'}`;
 $('bPause').onclick = () => setPaused(!paused);
 $('bPause2').onclick = () => setPaused(!paused);
 $('bTurn').onclick = () => { if (running && !paused) uturn('U-turn'); };
+{ // hold-to-drift button for phones (a second thumb while the other one steers)
+  const b = $('bDrift');
+  const on = (e: PointerEvent) => { e.preventDefault(); e.stopPropagation(); audio(); input.drift = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch { /* synthetic event */ } };
+  const off = () => { input.drift = false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
+}
 $('bStart').onclick = start;
 $('bQuit').onclick = () => { setPaused(false); gameOver(); };
 $('bResume').onclick = () => setPaused(false);
