@@ -1,4 +1,4 @@
-// Vasc Taxi drop-off points. Every artery `end` and every '@organ' lane in arteries.ts lands here.
+// Vasc Taxi drop-off points. Every organ sits at the end of at least one artery in arteries.ts (`organs`).
 // drain = the first vein of the trip home (veins.ts). tier: 1 from the start, 2 after 5 trips, 3 after 12.
 // name is what the fare says, so it must not give away the artery.
 

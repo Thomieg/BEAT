@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f8f2e7">
 <title>Vasc Taxi · BEAT</title>
-<meta name="description" content="Drive a red blood cell taxi through the vasculature: arteries out to every organ, veins home to the heart.">
+<meta name="description" content="Drive a red blood cell taxi around a 3D map of the major arteries to drop O2 at every organ.">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 </head>
@@ -18,10 +18,12 @@
     <div class="top">
       <small id="destK">Drop O₂ at</small>
       <div id="dest">Press Drive</div>
-      <div id="where" class="oxy">Left ventricle</div>
+      <div id="where">Ascending aorta</div>
     </div>
-    <div id="signs"><div class="sg"><span class="ar">↖</span><span class="nm"></span></div><div class="sg"><span class="ar">↑</span><span class="nm"></span></div><div class="sg"><span class="ar">↗</span><span class="nm"></span></div></div>
-    <div class="corner"><span id="lives"></span><span id="cash">$0</span><button id="bPause2" aria-label="Pause">❚❚</button></div>
+    <div id="signs"></div>
+    <div id="turn">↺ Fare is behind you · hold ↓ to U-turn</div>
+    <div id="front" title="Patient's front"><i>▲</i><small>front</small></div>
+    <div class="corner"><span id="time">75</span><span id="cash">$0</span><button id="bTurn" aria-label="U-turn">↺</button><button id="bPause2" aria-label="Pause">❚❚</button></div>
     <div id="stick"><i></i></div>
     <div id="banner"></div>
     <div id="flash"></div>
@@ -32,20 +34,20 @@
     <button id="bMute">Sound: on</button>
     <span class="sp"></span><small id="best">Best: $0</small>
   </div>
-  <section class="logw" aria-label="Trip log"><div class="logh"><b>Trip log</b><small>Tap a bold name for its card</small></div><ol id="log"><li class="empty">Wrong exits and trip receipts land here.</li></ol></section>
+  <section class="logw" aria-label="Trip log"><div class="logh"><b>Trip log</b><small>Tap a bold name for its card</small></div><ol id="log"><li class="empty">Drop-offs and wrong stops land here.</li></ol></section>
 
   <div class="ov on" id="ovMenu">
     <div class="menu">
       <div>
-        <h2>You are the cab. Blood is the city.</h2>
-        <p>Load O₂ at the lungs and floor it out the aorta to whatever organ the fare shouts at you. Every branch point splits into tunnel mouths under a highway sign: <b>steer into the right one</b>. Drop the O₂, grab the organ's CO₂, then race its veins home to the right atrium. Wrong exit = lose a life, and the GPS throws you back on course. Three lives, endless fares.</p>
-        <p class="keys">Phone: put a thumb anywhere on the road and drag (left/right steer, up gas, down brake). Desktop: <kbd>←</kbd><kbd>→</kbd> steer, <kbd>↑</kbd> gas, <kbd>↓</kbd> brake, <kbd>Space</kbd> drift, <kbd>P</kbd> pause, <kbd>M</kbd> sound.</p>
+        <h2>You are the cab. The arteries are the city.</h2>
+        <p>Start at the aortic valve with a load of O₂ and drive the real map of the major arteries. Every branch leaves through the wall where it really does: the celiac, SMA and IMA out the roof of the abdominal aorta, the renals out the sides, the arch branches up top. <b>Steer around the tube onto a mouth to take it</b>, and its name floats over it as you close in. Reach the fare's organ to drop the O₂, then the taxi turns around for the next fare. A wrong organ just costs time. Beat the clock: every drop-off adds seconds.</p>
+        <p class="keys">Phone: put a thumb anywhere and drag (left/right steers around the tube, up gas, down brake; hold down or tap ↺ to U-turn). Desktop: <kbd>←</kbd><kbd>→</kbd> steer, <kbd>↑</kbd> gas, <kbd>↓</kbd> brake (hold to U-turn), <kbd>Space</kbd> drift, <kbd>P</kbd> pause, <kbd>M</kbd> sound.</p>
       </div>
-      <div class="art" aria-hidden="true"><svg viewBox="0 0 240 170"><path d="M10 150 C70 150 90 120 120 70 S180 20 230 22" fill="none" stroke="#e39c94" stroke-width="26" stroke-linecap="round"/><path d="M120 70 C140 100 170 130 230 140" fill="none" stroke="#e39c94" stroke-width="18" stroke-linecap="round"/><path d="M10 150 C70 150 90 120 120 70 S180 20 230 22" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/><g transform="translate(92 104) rotate(-28)"><ellipse rx="30" ry="12" fill="#c41e2c" stroke="#1d1a18" stroke-width="3"/><ellipse rx="13" ry="5" fill="#a3121f"/><rect x="-10" y="-22" width="20" height="9" rx="2" fill="#ffd23f" stroke="#1d1a18" stroke-width="2"/><circle cx="-18" cy="10" r="5" fill="#1d1a18"/><circle cx="18" cy="10" r="5" fill="#1d1a18"/></g><g transform="translate(176 52)"><rect x="-30" y="-18" width="60" height="30" rx="5" fill="#0f6b3a" stroke="#1d1a18" stroke-width="2"/><text x="0" y="2" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="13" fill="#fff" text-anchor="middle">CELIAC ↗</text></g></svg></div>
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 240 170"><path d="M10 150 C70 150 90 120 120 70 S180 20 230 22" fill="none" stroke="#e39c94" stroke-width="26" stroke-linecap="round"/><path d="M120 70 C140 100 170 130 230 140" fill="none" stroke="#e39c94" stroke-width="18" stroke-linecap="round"/><path d="M10 150 C70 150 90 120 120 70 S180 20 230 22" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/><g transform="translate(92 104) rotate(-28)"><ellipse rx="30" ry="12" fill="#c41e2c" stroke="#1d1a18" stroke-width="3"/><ellipse rx="13" ry="5" fill="#a3121f"/><rect x="-10" y="-22" width="20" height="9" rx="2" fill="#ffd23f" stroke="#1d1a18" stroke-width="2"/><circle cx="-18" cy="10" r="5" fill="#1d1a18"/><circle cx="18" cy="10" r="5" fill="#1d1a18"/></g><g transform="translate(176 52)"><rect x="-30" y="-18" width="60" height="30" rx="5" fill="#0f6b3a" stroke="#1d1a18" stroke-width="2"/><text x="0" y="2" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="13" fill="#fff" text-anchor="middle">SMA ↑</text></g></svg></div>
     </div>
-    <fieldset class="gps"><legend>GPS arrows</legend>
+    <fieldset class="gps"><legend>GPS (glowing mouth)</legend>
       <label><input type="radio" name="gps" value="always"> Always</label>
-      <label><input type="radio" name="gps" value="miss"> After a wrong exit (that fare only)</label>
+      <label><input type="radio" name="gps" value="miss"> After a wrong organ or 30 s lost</label>
       <label><input type="radio" name="gps" value="off"> Off</label>
     </fieldset>
     <div class="row"><button class="btn go" id="bStart">Drive (Space)</button></div>

@@ -1,33 +1,25 @@
-// Vasc Taxi road map checks: every road leads somewhere, every organ can be reached and drained.
+// Vasc Taxi map checks: every vessel hangs off a real parent, every organ can be reached and drained.
 import { describe, expect, it } from 'vitest';
-import { ARTERIES, ARTERY_ROOT } from '../src/data/vasc-taxi/arteries';
+import { ARTERIES, ARTERY_ROOT, type P3 } from '../src/data/vasc-taxi/arteries';
 import { VEINS, CHAMBERS, VEIN_END } from '../src/data/vasc-taxi/veins';
 import { ORGANS } from '../src/data/vasc-taxi/organs';
+import { reach, endKids, sideKids, supplyPath } from '../src/games/vasc-taxi/route';
 
 const A = new Map(ARTERIES.map((a) => [a.id, a]));
 const V = new Map(VEINS.map((v) => [v.id, v]));
 const O = new Map(ORGANS.map((o) => [o.id, o]));
 const unique = (xs: string[]) => new Set(xs).size === xs.length;
 
-/** Organs reachable from position (artery, junction index). */
-function reach(id: string, i = 0, seen = new Set<string>()): Set<string> {
-  const out = new Set<string>();
-  const key = `${id}#${i}`;
-  if (seen.has(key)) return out;
-  seen.add(key);
-  const a = A.get(id)!;
-  if (i < a.junctions.length) {
-    for (const lane of a.junctions[i]) {
-      if (!lane) continue;
-      if (lane.startsWith('@')) out.add(lane.slice(1));
-      else if (lane === id) reach(id, i + 1, seen).forEach((o) => out.add(o));
-      else reach(lane, 0, seen).forEach((o) => out.add(o));
-    }
-  } else {
-    if (a.end) out.add(a.end);
-    if (a.next) reach(a.next, 0, seen).forEach((o) => out.add(o));
+/** Distance from a point to a polyline. */
+function distToLine(p: P3, line: P3[]) {
+  let best = Infinity;
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = line[i], b = line[i + 1];
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    const t = Math.max(0, Math.min(1, (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2)));
+    best = Math.min(best, Math.hypot(ap[0] - ab[0] * t, ap[1] - ab[1] * t, ap[2] - ab[2] * t));
   }
-  return out;
+  return best;
 }
 
 describe('Vasc Taxi', () => {
@@ -37,46 +29,48 @@ describe('Vasc Taxi', () => {
     expect(unique(ORGANS.map((o) => o.id))).toBe(true);
   });
 
-  it('only points lanes at real arteries and organs', () => {
+  it('hangs every vessel off a real parent and points at real organs', () => {
     for (const a of ARTERIES) {
-      for (const j of a.junctions) {
-        expect(j.filter(Boolean).length, `${a.id} needs 2+ open lanes`).toBeGreaterThanOrEqual(2);
-        for (const lane of j) {
-          if (!lane || lane === a.id) continue;
-          if (lane.startsWith('@')) expect(O.has(lane.slice(1)), `${a.id} → ${lane}`).toBe(true);
-          else expect(A.has(lane), `${a.id} → ${lane}`).toBe(true);
-        }
-      }
-      if (a.end) expect(O.has(a.end), `${a.id} end ${a.end}`).toBe(true);
+      if (a.id === ARTERY_ROOT) expect(a.from).toBeUndefined();
+      else expect(A.has(a.from ?? ''), `${a.id} from ${a.from}`).toBe(true);
       if (a.next) expect(A.has(a.next), `${a.id} next ${a.next}`).toBe(true);
+      for (const o of a.organs ?? []) expect(O.has(o), `${a.id} organ ${o}`).toBe(true);
+      expect(a.pts.length, a.id).toBeGreaterThanOrEqual(2);
     }
   });
 
-  it('ends every road: a last junction without "keep going", or an organ, or a next road', () => {
+  it('starts every side branch on its parent', () => {
+    for (const a of ARTERIES) if (a.o) {
+      const parent = A.get(a.from!)!;
+      const line = parent.o || !parent.from ? parent.pts : parent.pts; // parent's own points are enough to check
+      expect(distToLine(a.o, line), `${a.id} origin is off ${parent.id}`).toBeLessThan(1.2);
+    }
+  });
+
+  it('ends every vessel in an organ or in vessels that carry on, never both', () => {
     for (const a of ARTERIES) {
-      const last = a.junctions[a.junctions.length - 1];
-      const continues = !last || last.includes(a.id);
-      if (continues) expect(Boolean(a.end || a.next), a.id).toBe(true);
-      else expect(Boolean(a.end || a.next), `${a.id} has an unreachable end`).toBe(false);
-      for (const j of a.junctions.slice(0, -1)) expect(j, `${a.id} middle junction must keep going`).toContain(a.id);
+      const kids = endKids(a.id).length, organs = (a.organs ?? []).length;
+      expect(kids > 0 || organs > 0, `${a.id} is a dead end`).toBe(true);
+      expect(kids > 0 && organs > 0, `${a.id} has both an organ and vessels at its end`).toBe(false);
     }
   });
 
   it('reaches every organ from the aortic valve', () => {
     const all = reach(ARTERY_ROOT);
     expect(ORGANS.map((o) => o.id).filter((id) => !all.has(id))).toEqual([]);
+    for (const o of ORGANS) expect(supplyPath(o.id)[0], o.id).toMatch(/^aorta@/);
   });
 
-  it('makes every sign a real choice (open lanes lead to different organs)', () => {
-    // Left/right twins may share organs (either side is accepted), but no two lanes may be identical.
-    for (const a of ARTERIES) a.junctions.forEach((j, i) => {
-      const open = j.filter((l): l is string => Boolean(l));
-      const sets = open.map((lane) => lane.startsWith('@') ? [lane.slice(1)] : [...(lane === a.id ? reach(a.id, i + 1) : reach(lane))].sort());
-      for (let x = 0; x < open.length; x++) for (let y = x + 1; y < open.length; y++) {
-        const twins = open[x].slice(2) === open[y].slice(2) && /^[lr]-/.test(open[x]) && /^[lr]-/.test(open[y]);
-        if (!twins) expect(sets[x].join(), `${a.id} junction ${i}: ${open[x]} vs ${open[y]}`).not.toBe(sets[y].join());
+  it('keeps branch points on a vessel spread out (no two mouths on top of each other)', () => {
+    for (const a of ARTERIES) {
+      const kids = sideKids(a.id);
+      for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
+        const p = kids[i].o!, q = kids[j].o!;
+        const same = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.05;
+        const twins = kids[i].id.slice(2) === kids[j].id.slice(2); // left/right pairs leave from one spot, opposite walls
+        if (same) expect(twins, `${kids[i].id} and ${kids[j].id} share a mouth`).toBe(true);
       }
-    });
+    }
   });
 
   it('drains every organ back to the right atrium', () => {
