@@ -125,16 +125,19 @@ const wallMat: Record<Blood, THREE.MeshStandardMaterial> = {
   deoxy: new THREE.MeshStandardMaterial({ map: wallTex, color: '#6a5ab8', roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide }),
 };
 const carinaMat: Record<Blood, THREE.MeshStandardMaterial> = {
-  oxy: new THREE.MeshStandardMaterial({ map: wallTex, color: '#b8323c', roughness: 0.6, side: THREE.DoubleSide }),
-  deoxy: new THREE.MeshStandardMaterial({ map: wallTex, color: '#55479c', roughness: 0.6, side: THREE.DoubleSide }),
+  oxy: new THREE.MeshStandardMaterial({ map: wallTex, color: '#8a1f2a', roughness: 0.6, side: THREE.DoubleSide }),
+  deoxy: new THREE.MeshStandardMaterial({ map: wallTex, color: '#3e3478', roughness: 0.6, side: THREE.DoubleSide }),
 };
 const dashMat = new THREE.MeshBasicMaterial({ color: '#ffe9c7', transparent: true, opacity: 0.75 });
 const chevMat = new THREE.MeshBasicMaterial({ color: '#59ff9c', transparent: true, opacity: 0.9, depthWrite: false });
 
 // ---------- road geometry ----------
-const LANE = [-4.5, 0, 4.5];
+const LANE = [-6, 0, 6];
 const DX = [-30, 0, 30];
-const RA = 10, RB = 6, MOUTH = 2.35, LS = 50;
+const RA = 10, RB = 6, MOUTH = 2.8, LS = 50;
+// Before a fork the vessel swells (AE x BE) so three big tube mouths fill its end.
+const AE = 12.5, BE = 7.2, FLARE = 42;
+const mouthY = (i: number) => (i === 1 ? 0 : floorY(LANE[i], AE, BE));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const sstep = (a: number, b: number, x: number) => smooth(clamp((x - a) / (b - a), 0, 1));
@@ -148,9 +151,10 @@ interface Seg {
 function segAt(s: Seg, z: number) {
   const t = clamp((s.z0 - z) / LS, 0, 1), sm = smooth(t);
   const x = s.x0 + (s.x1 - s.x0) * sm, y = s.y0 * (1 - sm);
-  if (!s.branch) return { x, y, a: RA, b: RB, t };
-  const f = sstep(0.25, 1, t);
-  return { x, y, a: MOUTH + (RA - MOUTH) * f, b: MOUTH + (RB - MOUTH) * f, t };
+  let a = RA, b = RB;
+  if (s.branch) { const f = sstep(0.25, 1, t); a = MOUTH + (RA - MOUTH) * f; b = MOUTH + (RB - MOUTH) * f; }
+  if (s.node.kind === 'junction') { const e = sstep(s.z1 + FLARE, s.z1, z); a += (AE - RA) * e; b += (BE - RB) * e; }
+  return { x, y, a, b, t };
 }
 function tubeGeometry(s: Seg, zEnd: number) {
   const N = 22, step = 2.5;
@@ -182,23 +186,6 @@ function wrap(g: CanvasRenderingContext2D, text: string, maxW: number) {
   return lines;
 }
 const ARROWS = ['↖', '↑', '↗'];
-function signTexture(node: Extract<RNode, { kind: 'junction' }>, blood: Blood) {
-  return canvasTex(1024, 256, (g) => {
-    node.lanes.forEach((l, i) => {
-      const x = i * 344 + 4, w = 336;
-      g.fillStyle = !l ? '#5b1a1a' : blood === 'oxy' ? '#0f6b3a' : '#1f4f9e';
-      g.beginPath(); g.roundRect(x, 6, w, 244, 18); g.fill();
-      g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.roundRect(x + 8, 14, w - 16, 228, 12); g.stroke();
-      g.fillStyle = '#fff'; g.textAlign = 'center';
-      if (!l) { g.font = '700 54px "Barlow Condensed", sans-serif'; g.fillText('✕ CLOSED', x + w / 2, 150); return; }
-      g.font = '700 58px "Barlow Condensed", sans-serif';
-      g.fillText(l.kind === 'merge' ? '⤴' : ARROWS[i], x + w / 2, 70);
-      g.font = '600 40px "Barlow Condensed", sans-serif';
-      const lines = wrap(g, l.label, w - 40).slice(0, 3);
-      lines.forEach((t, k) => g.fillText(t, x + w / 2, 122 + k * 42 - (lines.length - 1) * 8));
-    });
-  });
-}
 function labelTexture(top: string, main: string, bg: string) {
   return canvasTex(768, 192, (g) => {
     g.fillStyle = bg; g.beginPath(); g.roundRect(4, 4, 760, 184, 22); g.fill();
@@ -233,14 +220,14 @@ function buildSeg(parent: { x: number; z: number } | null, lane: number, state: 
   const branch = lane >= 0;
   const len = decoy ? LS + 40 : Math.max(nodeLen(node), branch ? LS + 70 : 60);
   const s: Seg = {
-    x0: branch ? xc + LANE[lane] : xc, x1: branch ? xc + DX[lane] : xc, y0: branch ? floorY(LANE[lane]) : 0,
+    x0: branch ? xc + LANE[lane] : xc, x1: branch ? xc + DX[lane] : xc, y0: branch ? mouthY(lane) : 0,
     z0: zc, z1: zc - len, branch, blood, state, node, group: new THREE.Group(), kids: null, chevrons: [[], [], []],
   };
   s.group.add(new THREE.Mesh(tubeGeometry(s, s.z1), wallMat[blood]));
   if (decoy) { world.add(s.group); return s; }
   // lane dashes on the full-width part
   const zStart = branch ? s.z0 - LS - 4 : s.z0 - 2, dashes: number[] = [];
-  for (let z = zStart; z > s.z1 + 8; z -= 7) dashes.push(z);
+  for (let z = zStart; z > s.z1 + (node.kind === 'junction' ? FLARE + 4 : 8); z -= 7) dashes.push(z);
   if (dashes.length) {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.04, 2.6), dashMat, dashes.length * 2);
     const m = new THREE.Matrix4();
@@ -249,17 +236,23 @@ function buildSeg(parent: { x: number; z: number } | null, lane: number, state: 
   }
   const end = new THREE.Group(); end.position.set(s.x1, 0, s.z1); s.group.add(end);
   if (node.kind === 'junction') {
-    // Carina wall with a mouth for each open lane, and the sign above the mouths.
-    const shape = new THREE.Shape(); shape.absellipse(0, RB, RA, RB, 0, Math.PI * 2, false, 0);
-    node.lanes.forEach((l, i) => { if (!l) return; const h = new THREE.Path(); h.absarc(LANE[i], floorY(LANE[i]) + MOUTH, MOUTH, 0, Math.PI * 2, true); shape.holes.push(h); });
-    const wall = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), carinaMat[blood]); end.add(wall);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 3.4), new THREE.MeshBasicMaterial({ map: signTexture(node, blood), transparent: true, fog: false }));
-    sign.position.set(0, 8.3, 0.08); end.add(sign);
+    // The swollen vessel ends in big tube mouths (thin tissue between them), each with a glowing rim.
+    const shape = new THREE.Shape(); shape.absellipse(0, BE, AE, BE, 0, Math.PI * 2, false, 0);
+    node.lanes.forEach((l, i) => { if (!l) return; const h = new THREE.Path(); h.absarc(LANE[i], mouthY(i) + MOUTH, MOUTH, 0, Math.PI * 2, true); shape.holes.push(h); });
+    const wall = new THREE.Mesh(new THREE.ShapeGeometry(shape, 32), carinaMat[blood]); end.add(wall);
+    node.lanes.forEach((l, i) => {
+      if (!l) { // closed lane: a plug of tissue with a red X
+        const x = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: closedTex, transparent: true }));
+        x.position.set(LANE[i], mouthY(i) + MOUTH, 0.06); end.add(x); return;
+      }
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(MOUTH + 0.05, 0.2, 10, 40), new THREE.MeshBasicMaterial({ color: blood === 'oxy' ? '#7dffb0' : '#9fc0ff' }));
+      rim.position.set(LANE[i], mouthY(i) + MOUTH, 0.05); end.add(rim);
+    });
     // GPS chevrons on the right lanes for the last stretch
     node.lanes.forEach((l, i) => {
       if (!l?.valid) return;
       for (let d = 14; d < 60; d += 8) {
-        const c = new THREE.Mesh(chevGeo, chevMat); c.position.set(LANE[i], floorY(LANE[i]) + 0.06, d); c.rotation.x = -Math.PI / 2; c.scale.setScalar(0.75);
+        const c = new THREE.Mesh(chevGeo, chevMat); c.position.set(LANE[i], floorY(LANE[i], AE, BE) + 0.06, d); c.rotation.x = -Math.PI / 2; c.scale.setScalar(0.75);
         c.visible = false; end.add(c); s.chevrons[i].push(c);
       }
     });
@@ -281,6 +274,7 @@ function buildSeg(parent: { x: number; z: number } | null, lane: number, state: 
   world.add(s.group);
   return s;
 }
+const closedTex = canvasTex(128, 128, (g) => { g.strokeStyle = '#ff5a5a'; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(28, 28); g.lineTo(100, 100); g.moveTo(100, 28); g.lineTo(28, 100); g.stroke(); });
 const chevGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-1.3, -0.6); sh.lineTo(0, 0.7); sh.lineTo(1.3, -0.6); sh.lineTo(0.8, -0.6); sh.lineTo(0, 0.2); sh.lineTo(-0.8, -0.6); return new THREE.ShapeGeometry(sh); })();
 
 /** Build what comes after a segment's end node: three branches at a junction, one straight road otherwise. */
@@ -456,6 +450,32 @@ function hintHud() {
   ui.sg.forEach((g, i) => g.classList.toggle('hint', on && n.kind === 'junction' && !!n.lanes[i]?.valid));
   cur.chevrons.forEach((cs) => cs.forEach((c) => (c.visible = on)));
 }
+/** Float each branch's name above its tube: spread out while far, sliding over its mouth as you close in. */
+const projV = new THREE.Vector3();
+function placeSigns() {
+  const n = cur.node;
+  if (n.kind !== 'junction' || !running) return;
+  const W = stage.clientWidth, H = stage.clientHeight, dist = car.z - cur.z1;
+  const w = Math.min(W / 3 - 8, 240), gap = w + 6;
+  const topMin = topEl.offsetHeight - 6;
+  const pts = n.lanes.map((_, i) => {
+    projV.set(cur.x1 + LANE[i], mouthY(i) + MOUTH * 2 + 0.6, cur.z1).project(camera);
+    return { x: ((projV.x + 1) / 2) * W, y: ((1 - projV.y) / 2) * H, ok: projV.z < 1 };
+  });
+  const xs = pts.map((p) => p.x);
+  xs[1] = clamp(xs[1], 4 + w / 2 + gap, W - 4 - w / 2 - gap);
+  xs[0] = Math.max(4 + w / 2, Math.min(xs[0], xs[1] - gap));
+  xs[2] = Math.min(W - 4 - w / 2, Math.max(xs[2], xs[1] + gap));
+  const fade = clamp((175 - dist) / 40, 0, 1) * clamp((dist - 3) / 8, 0, 1);
+  ui.sg.forEach((g, i) => {
+    const h = g.offsetHeight || 44;
+    const y = clamp((pts[i].ok ? pts[i].y : H * 0.4) - h - 4, topMin, H * 0.62);
+    g.style.width = `${w}px`;
+    g.style.transform = `translate(${xs[i] - w / 2}px, ${y}px)`;
+    g.style.opacity = String(fade);
+  });
+}
+const topEl = document.querySelector<HTMLElement>('.top')!;
 /** Which mouth the car is lined up with: the nearest open lane. */
 function laneAt(n: Extract<RNode, { kind: 'junction' }>) {
   const dx = car.x - cur.x1;
@@ -690,6 +710,7 @@ function draw(t: number, dt: number) {
   }
   speckGeo.attributes.position.needsUpdate = true;
   renderer.render(scene, camera);
+  placeSigns();
 }
 
 // ---------- cards (bottom sheet) ----------
