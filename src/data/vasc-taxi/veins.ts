@@ -1,4 +1,4 @@
-// Vasc Taxi veins: the road home. After dropping O2 at an organ, the taxi picks up CO2 and leaves on
+// Vasci-Taxi veins: the road home. After dropping O2 at an organ, the taxi picks up CO2 and leaves on
 // the organ's draining vein (organs.ts `drain`). At the end of every vein a "MERGE" sign asks which
 // road it empties into: `into` is right, `decoys` are two plausible wrong roads.
 // `into` can be another vein, 'ra' (right atrium, the end of the trip) or 'la' (left atrium).

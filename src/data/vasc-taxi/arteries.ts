@@ -1,4 +1,4 @@
-// Vasc Taxi arteries: a 3D map of the major arteries that the RBC taxi drives freely.
+// Vasci-Taxi arteries: a 3D map of the major arteries that the RBC taxi drives freely.
 //
 // Coordinates are in cm-ish body space, measured from the aortic valve:
 //   x = patient's LEFT (+) / right (-), y = superior (+) / inferior (-), z = anterior (+) / posterior (-).
@@ -33,9 +33,9 @@ export interface Artery {
 }
 
 /** Radius in game units for each size class. */
-export const RADIUS: Record<Size, number> = { xl: 9, l: 6.2, m: 4.8, s: 3.8 };
+export const RADIUS: Record<Size, number> = { xl: 14, l: 9.6, m: 7.4, s: 5.9 };
 /** Game units per body cm. */
-export const SCALE = 9;
+export const SCALE = 14;
 
 const core: Artery[] = [
   {
@@ -104,7 +104,7 @@ const core: Artery[] = [
   },
   // Arch branches, out of the roof.
   {
-    id: 'bct', name: 'Brachiocephalic trunk', size: 'l', from: 'aorta', o: [-0.2, 8.4, 0.6],
+    id: 'bct', name: 'Brachiocephalic trunk', size: 'l', from: 'aorta', o: [-0.45, 7.6, 1.0],
     fact: 'First arch branch. Splits behind the right sternoclavicular joint into the right common carotid and right subclavian.',
     pts: [[-1.2, 11, 0.8], [-2, 13, 0.8]],
   },
@@ -323,7 +323,7 @@ function side(s: Side): Artery[] {
     // Neck and head
     {
       id: p('cca'), name: `${S} common carotid a.`, size: 'l',
-      ...(s === 'l' ? { from: 'aorta', o: [0.9, 9.2, -0.6] as P3 } : { from: 'bct' }),
+      ...(s === 'l' ? { from: 'aorta', o: [0.9, 9.3, -1.0] as P3 } : { from: 'bct' }),
       fact: s === 'l'
         ? 'Straight off the aortic arch. Splits at C4 (upper thyroid cartilage) into internal and external carotids; the carotid sinus is at the split.'
         : 'From the brachiocephalic trunk. Splits at C4 into internal and external carotids; the carotid sinus is at the split.',
