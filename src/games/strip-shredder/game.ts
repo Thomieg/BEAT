@@ -189,7 +189,7 @@ function nextPatient() {
     const pool = PATIENTS.filter((p) => p.tier <= tier() && p.id !== lastId && (!cur || cardOf(p.rhythm) !== cardOf(cur.rhythm)));
     cur = pool[Math.floor(Math.random() * pool.length)]; isReview = false;
   }
-  lastId = cur.id;
+  lastId = cur.id; ovr = null;
   setRhythm(cur.rhythm);
   phase = 'read'; phaseT = readTime(); gate = null;
   prompt(isReview ? `<span class="q back">Back again: you missed this one</span>` : `<span class="q">What's the rhythm?</span>`);
@@ -265,13 +265,12 @@ function bad(kind: 'dx' | 'rx', t: Tag | null) {
     const c = t ? CONSEQUENCES[cur.id]?.[t.key as DrugId] : undefined;
     if (c) {
       // Show what that drug would really do: the strip worsens and the pressure falls.
-      if (c.rhythm) setRhythm(c.rhythm);
+      if (c.rhythm) showOnMini(c.rhythm);
       prompt(`<span class="story unst"><b>${DRUGS[t!.key as DrugId].name}:</b> ${c.bp ? `<b class="bpd">BP ${c.bp}</b> ` : ''}${c.note}</span>`);
-      alarm();
     }
     html = t ? `${dn(t.key)} is wrong here.${c ? ' ' + c.note : why ? ' ' + why : ''} Use ${dn(cur.answer)}.${c?.flag ? ` <small>Check: ${c.flag}</small>` : ''}`
       : `Missed it. ${right} in this patient needs ${dn(cur.answer)}.`;
-    if (c) { notes.push({ good: false, html }); queueReview(cur.id); toastHtml(`${dn(t!.key)} is wrong here. Use ${dn(cur.answer)}.`); phase = 'gap'; phaseT = lives > 0 ? 3.2 : 2.2; hud(); return; }
+    if (c) { notes.push({ good: false, html }); queueReview(cur.id); toastHtml(`${dn(t!.key)} is wrong here. Use ${dn(cur.answer)}.`); phase = 'gap'; phaseT = 2.2; hud(); return; }
   }
   notes.push({ good: false, html }); queueReview(cur.id);
   toastHtml(html);
@@ -345,6 +344,18 @@ function drawGate(g: Gate, now: number) {
   ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 }
 /** The small true-scale monitor: last few seconds at 25 mm/s, for reading the rhythm */
+/* A wrong drug's effect plays on the small monitor only, so the surf strip stays smooth to ride. */
+let ovr: { r: Rhythm; t0: number; beats: Beat[] } | null = null;
+function showOnMini(key: StripRhythm) {
+  const r = RHYTHMS[key] as Rhythm, t0 = simT, bs: Beat[] = [];
+  (r.g || []).forEach((f, j) => { let t = t0 + .15 + (j ? .15 : 0), i = 0; while (t < t0 + 9) { const o = f(i++); bs.push({ t, m: o.m }); t += o.rr; } });
+  ovr = { r, t0, beats: bs };
+}
+function ovrSample(t: number) {
+  const o = ovr!; let y = 0; for (const b of o.beats) y += beatY(b, t);
+  if (o.r.base) y += o.r.base(t); if (o.r.cont) y += o.r.cont(t);
+  return y;
+}
 function drawMini() {
   const { x, y, w, h } = mini, bx = PXS * .75 / 25, mid = y + h * .62, sc = h * .34;
   ctx.save();
@@ -359,7 +370,8 @@ function drawMini() {
   ctx.stroke();
   const n = buf.length, st = PXS * .75 / FS, k0 = Math.max(0, n - Math.floor(w / st));
   ctx.beginPath();
-  for (let k = k0; k < n; k++) { const px = x + w - (n - k) * st, py = Math.max(y + 2, Math.min(y + h - 2, mid - buf[k] * sc)); k === k0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
+  if (ovr && simT - ovr.t0 > 8) ovr = null;
+  for (let k = k0; k < n; k++) { const tk = simT - (n - 1 - k) / FS, v = ovr && tk >= ovr.t0 ? ovrSample(tk) : buf[k], px = x + w - (n - k) * st, py = Math.max(y + 2, Math.min(y + h - 2, mid - v * sc)); k === k0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
   ctx.strokeStyle = '#1d1a18'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.fillStyle = '#c41e2c'; ctx.font = '600 11px Barlow, sans-serif'; ctx.fillText((rhythm.lead || 'II') + ' · 25 mm/s', x + 6, y + 13);
   ctx.restore();
@@ -504,7 +516,6 @@ const thud = () => tone(80, 0, .12, { to: 45, vol: .12 });
 const chime = (s: number) => [1047, 1319, 1568].concat(s % 3 === 0 ? [2093] : []).forEach((f, i) => tone(f, i * .07, .28, { vol: .06 }));
 const buzz = () => { tone(150, 0, .32, { type: 'sawtooth', vol: .05, to: 90 }); tone(156, 0, .32, { type: 'square', vol: .02, to: 92 }); };
 const whee = () => tone(330, .1, .6, { to: 1320, vol: .04 });
-const alarm = () => { for (const t of [0, .2, .4]) tone(660, t, .1, { type: 'triangle', vol: .05 }); };
 const flatline = () => tone(988, 0, 1.2, { vol: .06 });
 const startJingle = () => { tone(660, 0, .12, { type: 'triangle', vol: .06 }); tone(990, .13, .2, { type: 'triangle', vol: .06 }); };
 function toggleMute() { mute = !mute; store.set('mute', mute); $('bMute').classList.toggle('off', mute); }
