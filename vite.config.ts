@@ -29,6 +29,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         'sinus-surfer': resolve(import.meta.dirname, 'sinus-surfer/index.html'),
+        'strip-shredder': resolve(import.meta.dirname, 'strip-shredder/index.html'),
         'spark-runner': resolve(import.meta.dirname, 'spark-runner/index.html'),
         'murmur-hero': resolve(import.meta.dirname, 'murmur-hero/index.html'),
       },

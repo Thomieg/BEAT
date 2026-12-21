@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8f2e7">
+<title>Strip Shredder · BEAT</title>
+<meta name="description" content="Surf the ECG strip. Hit the right diagnosis and the right drug, dodge the wrong ones.">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+</head>
+<body>
+<main>
+<header><a class="home" href="../index.html" aria-label="Back to BEAT">‹ BEAT</a><h1>Strip <b>Shredder</b></h1></header>
+<div class="screen" id="screen">
+  <canvas id="cv"></canvas>
+  <div class="hud">
+    <div class="hr"><svg id="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg><b id="hr">75</b><small>bpm</small></div>
+    <div class="sp"></div>
+    <div class="stat"><small>Score</small><b id="score">0</b></div>
+    <div class="stat"><small>Lives</small><b id="lives">♥♥♥</b></div>
+  </div>
+  <div class="prompt" id="prompt" aria-live="polite"></div>
+  <div id="combo"></div>
+  <div id="toast" aria-live="polite"></div>
+  <div class="ctl"><button id="bPause" aria-label="Pause">❚❚</button><button id="bMute" aria-label="Sound">♪</button></div>
+
+  <div class="ov on" id="ovMenu"><div class="box">
+    <h2>Surf the strip. Shred the right answer.</h2>
+    <p>You ride the ECG. Tags float toward you. First comes the <b>diagnosis</b>: hit the tag that names the rhythm and dodge the wrong ones. Then a quick story and the <b>drugs</b>: hit the right one and the strip converts to the next patient.</p>
+    <ul class="how">
+      <li><b>Tap</b> or <b>Space</b>: jump. Tap again in the air for a boost.</li>
+      <li><b>Hold</b>: float (nose grab) to stay up high.</li>
+      <li>Stay on the line to hit a low tag, jump over it to dodge it.</li>
+      <li>Wrong tag or a missed right one costs a life. Three lives.</li>
+      <li><b>P</b> or <b>Esc</b> pauses. <b>M</b> toggles sound.</li>
+    </ul>
+    <div class="row"><button class="btn go" id="bStart">Play (Space)</button><small id="best">Best: 0</small></div>
+  </div></div>
+  <div class="ov" id="ovPause"><div class="box mid"><h2>Paused</h2><div class="row"><button class="btn go" id="bResume">Resume (P)</button></div></div></div>
+  <div class="ov" id="ovOver"></div>
+</div>
+</main>
+<div id="sheet" hidden><div class="sb" id="sheetBg"></div><div class="sc" role="dialog" aria-modal="true" aria-labelledby="shT"><div id="shBody"></div><div class="row"><button class="btn go" id="shClose">Close</button></div></div></div>
+<script type="module" src="../src/games/strip-shredder/game.ts"></script>
+</body>
+</html>

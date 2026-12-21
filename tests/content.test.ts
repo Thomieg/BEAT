@@ -96,3 +96,22 @@ describe('Sinus Surfer rhythm cards', () => {
     }
   });
 });
+
+describe('Strip Shredder', () => {
+  it('has a diagnosis tag for every rhythm card, with valid wrong tags', async () => {
+    const { RHYTHM_CARDS } = await import('../src/data/sinus-surfer/rhythms');
+    const { DX } = await import('../src/data/strip-shredder/diagnoses');
+    expect(Object.keys(DX).sort()).toEqual(Object.keys(RHYTHM_CARDS).sort());
+    for (const [k, d] of Object.entries(DX)) {
+      expect(d.confuse.length, k).toBeGreaterThanOrEqual(2);
+      expect(d.confuse, `${k} confuses itself`).not.toContain(k);
+      expect(unique(d.confuse), k).toBe(true);
+      expect(d.short.length, `${k} tag is too long for a phone`).toBeLessThanOrEqual(24);
+    }
+  });
+
+  it('never offers two tags that share a label', async () => {
+    const { DX } = await import('../src/data/strip-shredder/diagnoses');
+    expect(unique(Object.values(DX).map((d) => d.short))).toBe(true);
+  });
+});

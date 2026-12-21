@@ -5,6 +5,7 @@ Fast arcade games for USMLE Step 1 and Step 2 CK, starting with the heart.
 | Game | Teaches |
 | --- | --- |
 | **Sinus Surfer** | Antiarrhythmics and rescue drugs: read the strip, pick the drug or shock |
+| **Strip Shredder** | Surf the ECG: ride into the right diagnosis tag, then the right drug |
 | **Spark Runner** | Conduction and heart blocks: ride the impulse, call the rhythm, block or next step |
 | **Murmur Hero** | Murmurs and bedside maneuvers: louder or softer, name it, where it's loudest |
 
@@ -15,6 +16,7 @@ Play: keys 1, 2, 3 or tap. P or Esc pauses. On a phone, "Add to Home Screen" ins
 All medical content is in plain data files, separate from the game code:
 
 - `src/data/sinus-surfer/drugs.ts` and `patients.ts`
+- `src/data/strip-shredder/diagnoses.ts` (tag text and wrong tags per rhythm)
 - `src/data/spark-runner/cards.ts` and `scenarios.ts`
 - `src/data/murmur-hero/murmurs.ts` and `maneuvers.ts`
 
