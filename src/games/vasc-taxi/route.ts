@@ -1,4 +1,4 @@
-// Vasc Taxi map logic (no rendering): who branches off whom, which organs lie down each vessel,
+// Vasci-Taxi map logic (no rendering): who branches off whom, which organs lie down each vessel,
 // supply and drainage paths for cards.
 import { ARTERIES, ARTERY_ROOT, type Artery, type P3 } from '../../data/vasc-taxi/arteries';
 import { VEINS, CHAMBERS, VEIN_END, type Vein } from '../../data/vasc-taxi/veins';

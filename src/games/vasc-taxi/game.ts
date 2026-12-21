@@ -1,4 +1,4 @@
-// Vasc Taxi: drive a red blood cell taxi around a 3D map of the major arteries.
+// Vasci-Taxi (folder and ids keep the old vasc-taxi / vt- names): drive a red blood cell taxi around a 3D map of the major arteries.
 // Every vessel is a tube you can drive all the way around (the camera rolls with you). Branches leave
 // through the wall where they really leave (celiac and SMA out the roof of the abdominal aorta, renals out
 // the sides); steer over a mouth to take it. Each fare is an organ: drive to its capillary bed, drop the O2,
@@ -81,8 +81,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const fogColor = new THREE.Color('#2a060c');
 scene.background = fogColor;
-scene.fog = new THREE.Fog(fogColor, 30, 150);
-const camera = new THREE.PerspectiveCamera(66, 1, 0.1, 500);
+scene.fog = new THREE.Fog(fogColor, 45, 230);
+const camera = new THREE.PerspectiveCamera(66, 1, 0.1, 800);
 scene.add(new THREE.HemisphereLight(0xffd9d0, 0x3a0a10, 1.5));
 const headlight = new THREE.PointLight(0xfff1d6, 60, 70, 1.4); scene.add(headlight);
 const fill = new THREE.PointLight(0xffb0a0, 25, 50, 1.6); scene.add(fill);
@@ -155,7 +155,7 @@ interface Mouth {
   H: THREE.Vector3; ks: number; rim: THREE.Mesh; straight: boolean;
 }
 interface Vessel {
-  a: Artery; id: string; R: number; parent: Vessel | null; taper: number; R0: number;
+  a: Artery; id: string; R: number; parent: Vessel | null; taper: number; R0: number; fs: number;
   n: number; L: number; P: Float32Array; T: Float32Array; U: Float32Array; X: Float32Array;
   mouths: Mouth[]; ends: Mouth[]; cont: Vessel | null; leaf: boolean;
   enterS: number; attachS: number;
@@ -171,7 +171,7 @@ const vget = (arr: Float32Array, i: number, out: THREE.Vector3) => out.set(arr[i
 interface Frame { P: THREE.Vector3; T: THREE.Vector3; U: THREE.Vector3; X: THREE.Vector3; R: number }
 const mkFrame = (): Frame => ({ P: new THREE.Vector3(), T: new THREE.Vector3(), U: new THREE.Vector3(), X: new THREE.Vector3(), R: 1 });
 const fa = mkFrame(), fb = mkFrame();
-function radAt(v: Vessel, s: number) { return v.taper > 0 ? v.R0 + (v.R - v.R0) * smooth(clamp(s / v.taper, 0, 1)) : v.R; }
+function radAt(v: Vessel, s: number) { return v.taper > 0 ? v.R0 + (v.R - v.R0) * smooth(clamp((s - v.fs) / v.taper, 0, 1)) : v.R; }
 /** Position and axes of a vessel at arc length s (T = downstream, U = "up", X = right). */
 function frameAt(v: Vessel, s: number, out: Frame) {
   const f = clamp(s / DS, 0, v.n - 1.0001), i = Math.floor(f), t = f - i;
@@ -225,7 +225,7 @@ function buildVessel(a: Artery, parent: Vessel | null): Vessel {
   }
   const R = RADIUS[a.size];
   const v: Vessel = {
-    a, id: a.id, R, R0: cont && parent ? parent.R : R, taper: cont && parent && parent.R !== R ? 4 * R : 0, parent,
+    a, id: a.id, R, R0: cont && parent ? parent.R : R, taper: cont && parent && parent.R !== R ? 4 * R : 0, fs: 0, parent,
     n, L: (n - 1) * DS, P, T, U, X, mouths: [], ends: [], cont: null, leaf: !!a.organs?.length,
     enterS: 0, attachS, exit: null, zones: [], mat: wallMaterial(a.id === ARTERY_ROOT ? '#cf3d47' : '#d2434b'), group: new THREE.Group(),
   };
@@ -276,11 +276,13 @@ function linkAll() {
       const w = tv.subVectors(H, fH.P); if (!isEnd) w.addScaledVector(fH.T, -w.dot(fH.T));
       const lat = tv2.subVectors(H, fH.P).addScaledVector(fH.T, -tv2.subVectors(H, fH.P).dot(fH.T)).length();
       const th = thetaOf(fH, w);
-      const cap = Math.asin(Math.min(0.95, k.R / v.R)) + 0.14;
+      // a funnel: the branch opens wide where it leaves the wall and narrows to its own size over a few lengths
+      k.R0 = Math.max(k.R, Math.min(v.R * 0.82, k.R * 1.45)); k.fs = j * DS; k.taper = k.R * 3.5;
+      const cap = Math.asin(Math.min(0.95, k.R0 / v.R)) + 0.22;
       // glowing rim around the mouth
       const rim = new THREE.Mesh(rimGeo, new THREE.MeshBasicMaterial({ color: '#f8f2e7', transparent: true, opacity: 0.85 }));
       const kt = vget(k.T, j, tv3);
-      rim.position.copy(H); rim.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), kt); rim.scale.setScalar(k.R * 1.02);
+      rim.position.copy(H); rim.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), kt); rim.scale.setScalar(k.R0 * 1.02);
       v.group.add(rim);
       const m: Mouth = { kid: k, s: sH, th, cap, end: isEnd, H, ks: j * DS, rim, straight: isEnd && lat < 0.35 * O.R };
       (isEnd ? v.ends : v.mouths).push(m);
@@ -289,7 +291,7 @@ function linkAll() {
       const back = tv.copy(kt).negate().dot(fH.T);
       k.exit = { s: isEnd ? v.L - 0.5 : sH, th, dir: isEnd ? -1 : back > 0.45 ? 1 : back < -0.45 ? -1 : 0 };
       // hole in this vessel, and the cut that hides the kid's stub inside this vessel
-      holes.push([O.P.clone(), vget(k.P, Math.min(k.n - 1, j + Math.ceil(v.R * 0.6 / DS)), new THREE.Vector3()), k.R * 1.02]);
+      holes.push([O.P.clone(), vget(k.P, Math.min(k.n - 1, j + Math.ceil(v.R * 0.6 / DS)), new THREE.Vector3()), k.R0 * 1.02]);
       if (isEnd) { k.mat.u.uCA.value.set(O.P.x, O.P.y, O.P.z, v.R); k.mat.u.uCB.value.copy(O.P); }
       else {
         const a0 = frameAt(v, Math.max(0, k.attachS - k.R * 2 - v.R), mkFrame()).P, b0 = frameAt(v, Math.min(v.L, k.attachS + k.R * 2 + v.R), mkFrame()).P;
@@ -566,10 +568,10 @@ function placeLabels(g: Guide) {
   if (running) {
     for (const m of v.mouths) {
       const ahead = (m.s - car.s) * car.dir;
-      if (ahead > 1 && ahead < 170) items.push({ p: m.H, text: m.kid.a.name, cls: hint && g.m === m ? 'hint' : '', d: ahead });
+      if (ahead > 1 && ahead < 260) items.push({ p: m.H, text: m.kid.a.name, cls: hint && g.m === m ? 'hint' : '', d: ahead });
     }
     const toEnd = car.dir > 0 ? v.L - car.s : -1;
-    if (toEnd > 0 && toEnd < 190) {
+    if (toEnd > 0 && toEnd < 280) {
       for (const m of v.ends) items.push({ p: m.H, text: m.kid.a.name, cls: hint && g.m === m ? 'hint' : '', d: toEnd });
       if (v.leaf) {
         frameAt(v, v.L, lf);
@@ -598,7 +600,7 @@ function placeLabels(g: Guide) {
     }
     placed.push([lx, ly, w, h]);
     el.style.transform = `translate(${lx}px, ${ly}px)`;
-    el.style.opacity = String(clamp((180 - it.d) / 50, 0, 1) * clamp((it.d - 1) / 6, 0, 1));
+    el.style.opacity = String(clamp((270 - it.d) / 70, 0, 1) * clamp((it.d - 1) / 6, 0, 1));
   });
 }
 const topEl = document.querySelector<HTMLElement>('.top')!;
@@ -690,6 +692,16 @@ function drive(dt: number) {
   const want2 = input.steer * rate * car.dir;
   car.thv += (want2 - car.thv) * Math.min(1, dt * (drift ? 3 : 9));
   car.th = wrapA(car.th + car.thv * dt);
+  // opening assist: steering toward a mouth just ahead pulls you onto it
+  if (Math.abs(input.steer) > 0.15) {
+    const cands = [...car.v.mouths.filter((m) => { const a = (m.s - car.s) * car.dir; return a > 0 && a < 45; }), ...(car.dir > 0 && car.v.L - car.s < 45 ? car.v.ends : [])];
+    let pull = 0, bd = Infinity;
+    for (const m of cands) {
+      const d = wrapA(m.th - car.th);
+      if (Math.abs(d) < m.cap * 2.2 && Math.sign(d) === Math.sign(input.steer * car.dir) && Math.abs(d) < bd) { bd = Math.abs(d); pull = d; }
+    }
+    if (pull) car.th = wrapA(car.th + pull * Math.min(1, dt * 3.2));
+  }
   // move
   const v = car.v, prev = car.s;
   car.s += car.dir * car.speed * dt;
@@ -766,7 +778,7 @@ function draw(t: number, dt: number) {
   for (const w of taxi.children) if (w.name === 'wheel') w.rotation.x -= dt * car.speed * 2;
   passengers.children.forEach((p) => { p.position.y = 1.12 + Math.sin(t * 5 + p.userData.phase) * 0.06; p.rotation.y += dt * 1.5; });
   // chase camera rolls with you around the tube
-  const R = cf.R, hgt = clamp(R * 0.42, 1.6, 3.4), back = clamp(R * 0.9, 5.5, 8);
+  const R = cf.R, hgt = clamp(R * 0.3, 1.8, 4), back = clamp(R * 0.7, 6, 9);
   // camera and aim point follow the vessel's own curve, so tight bends (the arch) never put it outside
   const cw2 = new THREE.Vector3();
   frameAt(car.v, clamp(car.s - car.dir * back, 0, car.v.L), lf); wallDir(lf, car.th, cw2);
@@ -788,7 +800,7 @@ function draw(t: number, dt: number) {
   for (const m of [...car.v.mouths, ...car.v.ends]) {
     const on = hint && g.m === m;
     (m.rim.material as THREE.MeshBasicMaterial).color.set(on ? '#3dff8a' : '#f8f2e7');
-    m.rim.scale.setScalar(m.kid.R * (on ? 1.04 + Math.sin(t * 8) * 0.03 : 1.02));
+    m.rim.scale.setScalar(m.kid.R0 * (on ? 1.04 + Math.sin(t * 8) * 0.03 : 1.02));
   }
   if (car.v.gate) (car.v.gate.material as THREE.MeshBasicMaterial).color.set(car.v.a.organs!.includes(target) ? '#3dff8a' : '#ffcf3a');
   ui.turn.classList.toggle('on', hint && !!g.turn && car.uturnT <= 0);
@@ -810,8 +822,8 @@ function draw(t: number, dt: number) {
   const v = car.v, f = lf, wv = new THREE.Vector3(), mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
   driftState.forEach((d, i) => {
     const rel = (d.s - car.s) * car.dir;
-    if (d.v !== v || rel < -6 || rel > 140) {
-      d.v = v; d.s = clamp(car.s + car.dir * (15 + Math.random() * 120), v.enterS, v.L); d.th = Math.random() * Math.PI * 2; d.rf = 0.25 + Math.random() * 0.55; d.spin = Math.random() * 6; d.sc = 0.55 + Math.random() * 0.5;
+    if (d.v !== v || rel < -6 || rel > 200) {
+      d.v = v; d.s = clamp(car.s + car.dir * (15 + Math.random() * 180), v.enterS, v.L); d.th = Math.random() * Math.PI * 2; d.rf = 0.25 + Math.random() * 0.55; d.spin = Math.random() * 6; d.sc = 0.55 + Math.random() * 0.5;
     }
     d.s = Math.min(v.L, d.s + 10 * dt); d.spin += dt * 0.8;
     frameAt(v, d.s, f); wallDir(f, d.th, wv);
@@ -871,7 +883,7 @@ function setPaused(p: boolean) {
   $('bPause').textContent = p ? 'Resume' : 'Pause';
 }
 function reset() {
-  timeLeft = 75; cash = 0; deliveries = 0; wrongStops = 0; streak = 0; fareT = 0; lastTick = 0;
+  timeLeft = 90; cash = 0; deliveries = 0; wrongStops = 0; streak = 0; fareT = 0; lastTick = 0;
   boost = 1; boostT = 0; missedThisFare = false; firstFare = store.get('played', 0) === 0; recent = []; misses.length = 0;
   car.v = ROOT; car.s = 3; car.th = 0; car.dir = 1; car.speed = 18; car.thv = 0; car.lock = 0; car.slowT = 0;
   seatPassengers(); camInit = false; whereShown = '';
