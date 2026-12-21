@@ -33,7 +33,7 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 - **P** or **Esc** pauses. Tapping the main strip or stage pauses too, except where it is a game action (below).
 - **M** toggles sound. Sound is synthesized with Web Audio. If Tyler uploads real CC0 clips, add them as separate audio files.
 - Sinus Surfer: during play **Space** only controls the snowboarder: tap to jump, hold to float (nose grab). Tapping or holding the strip does the same on a phone.
-- Strip Shredder: the whole screen is the strip. Tap/Space = jump, tap in the air = boost, hold = float. Tags come in 3 lanes (on the line, one jump, jump + boost or float). Diagnosis tags first, then the patient's story and drug tags; the right drug converts the strip to the next patient. Wrong tag or a missed right one costs a life. Pause is the on-screen button, P or Esc.
+- Strip Shredder: the whole screen is the strip. Tap/Space = jump, tap in the air = boost, hold = float. Tags come in 3 lanes (on the line, one jump, jump + boost or float). Diagnosis tags first, then the patient's story and drug tags; the right drug converts the strip to the next patient. Wrong tag or a missed right one costs a life. Pause is the on-screen button, P or Esc. 3 right in a row curls the strip into a rainbow loop-de-loop that he rides around (Tyler's ask).
 
 ## Feel rules (Tyler asked for each of these, keep them)
 

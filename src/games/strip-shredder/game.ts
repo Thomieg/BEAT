@@ -113,15 +113,15 @@ function rippleAt(absQ: number): number {
 }
 
 /* ---------- Rider ---------- */
-interface Rider { y: number; vy: number; air: boolean; hang: number; airT: number; landT: number; spin: number; spinT: number; ang: number; ramp: number; prevSy: number | null; press: number; pose: Pose; trail: [number, number][] }
-const newRider = (): Rider => ({ y: MID, vy: 0, air: false, hang: 0, airT: 0, landT: 0, spin: 0, spinT: 0, ang: 0, ramp: 0, prevSy: null, press: 0, pose: clonePose('ride'), trail: [] });
+interface Rider { dx: number; y: number; vy: number; air: boolean; hang: number; airT: number; landT: number; spin: number; spinT: number; ang: number; ramp: number; prevSy: number | null; press: number; pose: Pose; trail: [number, number][] }
+const newRider = (): Rider => ({ dx: 0, y: MID, vy: 0, air: false, hang: 0, airT: 0, landT: 0, spin: 0, spinT: 0, ang: 0, ramp: 0, prevSy: null, press: 0, pose: clonePose('ride'), trail: [] });
 let rider: Rider = newRider();
 let holding = false;
 function tap() {
   if (state !== 'play') return;
   const r = rider;
   if (r.air) { r.vy = Math.min(r.vy * .3, 0) - FLAP; r.spinT -= TAU; boing(2); }
-  else { r.air = true; r.vy = -JUMP; r.hang = 0; r.airT = 0; r.ramp = 0; boing(1); ripple(RX, -16); }
+  else { r.air = true; r.vy = -JUMP; r.hang = 0; r.airT = 0; r.ramp = 0; boing(1); ripple(PX(), -16); }
 }
 /** Height of the line under screen x: a lightly smoothed trace (so a QRS is a ramp, not a wall) plus ripples */
 function rideLine(): (x: number) => number {
@@ -133,8 +133,63 @@ function rideLine(): (x: number) => number {
     return MID - (ps[hi] - ps[lo]) / (hi - lo) * SC * .8 + rippleAt(total - n + q);
   };
 }
+/** The rider's screen x: fixed at RX, except during and just after a loop */
+const PX = () => RX + rider.dx;
+
+/* ---------- Loop-de-loop: 3 in a row curls the strip into a rainbow loop and he rides it ---------- */
+const LOOP_T = 1.05;
+let lp: { cx: number; cy: number; R: number; phase: 'wait' | 'ride' | 'done'; th: number; age: number; out: number } | null = null;
+function spawnLoop() {
+  const R = Math.max(60, Math.min(110, (MID - TOP) * .38));
+  lp = { cx: PX() + 230, cy: MID - R - 4, R, phase: 'wait', th: 0, age: 0, out: 0 };
+}
+function stepLoop(dt: number) {
+  if (!lp) return;
+  // The loop scrolls in with the paper, holds still while he rides it, then drifts off and fades.
+  if (lp.phase !== 'ride') lp.cx -= PXS * ZOOM * dt;
+  lp.age += dt;
+  if (lp.phase === 'wait' && lp.cx <= PX()) { lp.phase = 'ride'; lp.th = 0; lp.cx = Math.max(PX(), lp.R + 18); rider.air = false; whee(); }
+  if (lp.phase === 'done') { lp.out += dt; if (lp.out > .7) lp = null; }
+}
+function rideLoop(dt: number): boolean {
+  const r = rider, L = lp;
+  if (!L || L.phase !== 'ride') return false;
+  L.th += dt * TAU / LOOP_T;
+  if (L.th >= TAU) {
+    L.phase = 'done'; r.air = true; r.vy = -260; r.hang = 0; r.airT = 0; r.spin = r.spinT = 0; r.prevSy = null;
+    burst(true); thud(); return false;
+  }
+  r.dx = L.cx + L.R * Math.sin(L.th) - RX;
+  r.y = L.cy + L.R * Math.cos(L.th);
+  r.ang = -L.th; r.vy = 0;
+  blendPose(r.pose, 'crouch', Math.min(1, dt * 16));
+  r.trail.push([PX(), r.y - 12 * Math.cos(L.th)]); if (r.trail.length > 28) r.trail.shift();
+  return true;
+}
+function drawLoop(now: number, surf: (x: number) => number) {
+  const L = lp; if (!L) return;
+  if (L.phase === 'wait') L.cy += (surf(L.cx) - 3 - L.R - L.cy) * .2;   // sit on the line as it comes in
+  const a = Math.min(1, L.age / .3) * (L.phase === 'done' ? Math.max(0, 1 - L.out / .7) : 1);
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.globalAlpha = a * .25; ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 26;
+  ctx.beginPath(); ctx.arc(L.cx, L.cy, L.R, 0, TAU); ctx.stroke();
+  const segs = 36;
+  for (const [off, lw, al] of [[-8, 3, .7], [0, 4.6, 1], [8, 3, .7]] as const) {
+    ctx.lineWidth = lw; ctx.globalAlpha = a * al;
+    for (let i = 0; i < segs; i++) {
+      const a0 = i / segs * TAU, a1 = (i + 1.15) / segs * TAU;
+      ctx.strokeStyle = `hsl(${(i * 10 + now * .4 + off * 8) % 360},90%,${off ? 55 : 48}%)`;
+      ctx.beginPath(); ctx.arc(L.cx, L.cy, L.R + off, a0, a1); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function updateRider(dt: number, surf: (x: number) => number) {
-  const r = rider, sy = surf(RX) - 3;
+  const r = rider;
+  if (rideLoop(dt)) return;
+  if (r.dx) { r.dx *= Math.pow(.02, dt); if (Math.abs(r.dx) < .5) r.dx = 0; }
+  const sy = surf(PX()) - 3;
   if (r.prevSy == null) r.prevSy = sy;
   let target: PoseName = 'ride', angT = 0;
   if (r.air) {
@@ -150,22 +205,22 @@ function updateRider(dt: number, surf: (x: number) => number) {
     if (r.y >= sy && r.vy > 0) {
       const hard = Math.min(1, r.vy / 1100);
       r.air = false; r.y = sy; r.landT = .2; r.spin = r.spinT = 0;
-      ripple(RX, 10 + 34 * hard); if (state === 'play') thud();
+      ripple(PX(), 10 + 34 * hard); if (state === 'play') thud();
     }
   } else {
     // Surf the line. A steep climb (a QRS upstroke) followed by the drop flings you into the air.
     const vs = (sy - r.prevSy) / Math.max(dt, 1e-3);
     r.y += (sy - r.y) * Math.min(1, dt * 30);
     if (vs < -260) r.ramp = Math.min(r.ramp, Math.max(-760, vs));
-    else if (vs > 60 && r.ramp < -260) { r.air = true; r.vy = r.ramp * .75; r.hang = 0; r.airT = 0; r.ramp = 0; ripple(RX, -10); }
+    else if (vs > 60 && r.ramp < -260) { r.air = true; r.vy = r.ramp * .75; r.hang = 0; r.airT = 0; r.ramp = 0; ripple(PX(), -10); }
     else r.ramp *= .9;
     r.landT -= dt; target = r.landT > 0 || r.ramp < -260 ? 'crouch' : 'ride';
-    angT = Math.max(-.6, Math.min(.6, Math.atan2(surf(RX + 9) - surf(RX - 9), 18)));
+    angT = Math.max(-.6, Math.min(.6, Math.atan2(surf(PX() + 9) - surf(PX() - 9), 18)));
   }
   r.prevSy = sy;
   r.ang += (angT - r.ang) * Math.min(1, dt * 12);
   blendPose(r.pose, target, Math.min(1, dt * 16));
-  if (r.air) { r.trail.push([RX, r.y - 12]); if (r.trail.length > 16) r.trail.shift(); } else if (r.trail.length) r.trail.shift();
+  if (r.air) { r.trail.push([PX(), r.y - 12]); if (r.trail.length > 16) r.trail.shift(); } else if (r.trail.length) r.trail.shift();
 }
 
 /* ---------- Game flow ---------- */
@@ -232,7 +287,7 @@ function toast(html: string, good = false) { const t = $('toast'); t.innerHTML =
 function hitTag(t: Tag) {
   if (!gate || gate.done || !cur) return;
   gate.done = true; t.hit = t.right ? 1 : -1;
-  ripple(RX, t.right ? -26 : 18);
+  ripple(PX(), t.right ? -26 : 18);
   if (t.right) good(gate.kind); else bad(gate.kind, t);
 }
 function good(kind: 'dx' | 'rx') {
@@ -240,9 +295,9 @@ function good(kind: 'dx' | 'rx') {
   score++; streak++; chime(streak);
   mega = streak % 3 === 0; celeb = celebMax = mega ? 2.8 : 1.5;
   burst(mega);
-  if (mega) { whee(); screen.classList.remove('mega'); void screen.offsetWidth; screen.classList.add('mega'); const c = $('combo'); c.textContent = streak + ' in a row!'; c.classList.add('on'); }
+  if (mega) { spawnLoop(); screen.classList.remove('mega'); void screen.offsetWidth; screen.classList.add('mega'); const c = $('combo'); c.textContent = streak + ' in a row!'; c.classList.add('on'); }
   if (kind === 'dx') {
-    phase = 'story'; phaseT = 1.1; prompt(storyHtml(cur));
+    phase = 'story'; phaseT = mega ? 2.3 : 1.1; prompt(storyHtml(cur));
   } else {
     notes.push({ good: true, html: `${rn(cardOf(cur.rhythm), DX[cardOf(cur.rhythm)].short)} → ${dn(cur.answer)}${isReview ? ' <small>(got it this time)</small>' : ''}` });
     if (review.some((r) => r.id === cur!.id)) { review = review.filter((r) => r.id !== cur!.id); saveReview(); }
@@ -288,7 +343,7 @@ function start() {
   ensureAudio();
   score = 0; lives = 3; streak = 0; notes = []; cur = null; lastId = ''; gate = null; celeb = 0; seenCount = 0; isReview = false;
   review = store.get<string[]>('review', []).filter((id) => PATIENTS.some((p) => p.id === id)).map((id, i) => ({ id, due: 2 + i * 2 }));
-  rider = newRider(); ripples = [];
+  rider = newRider(); ripples = []; lp = null;
   ['ovMenu', 'ovOver', 'ovPause'].forEach((o) => $(o).classList.remove('on'));
   $('toast').className = ''; screen.classList.remove('mega');
   state = 'play'; hud();
@@ -321,7 +376,7 @@ function burst(big: boolean) {
   const y = rider.y - 14;
   for (let k = 0; k < (big ? 90 : 30); k++) {
     const a = Math.random() * TAU, v = rnd(60, big ? 380 : 240);
-    parts.push({ x: RX + 10, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(.5, 1), c: big ? `hsl(${Math.random() * 360 | 0},90%,50%)` : Math.random() < .6 ? '#1f7a4a' : '#1d1a18', s: rnd(3, big ? 8 : 6) });
+    parts.push({ x: PX() + 10, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rnd(.5, 1), c: big ? `hsl(${Math.random() * 360 | 0},90%,50%)` : Math.random() < .6 ? '#1f7a4a' : '#1d1a18', s: rnd(3, big ? 8 : 6) });
   }
 }
 function roundRect(x: number, y: number, w: number, h: number, r: number) {
@@ -420,7 +475,8 @@ function draw(dt: number, now: number) {
     const r = rider;
     r.trail.forEach(([tx, ty], i) => { ctx.globalAlpha = i / r.trail.length * .7; ctx.fillStyle = `hsl(${(i * 22 + now * .5) % 360},90%,55%)`; ctx.beginPath(); ctx.arc(tx - (r.trail.length - i) * 5, ty, 2 + i / 4, 0, TAU); ctx.fill(); });
     ctx.globalAlpha = 1;
-    drawRider(ctx, RX, r.y, r.ang + r.spin, r.pose, r.air && holding && r.vy >= 0 && r.hang < HANG_MAX);
+    drawLoop(now, surf);
+    drawRider(ctx, PX(), r.y, r.ang + r.spin, r.pose, r.air && holding && r.vy >= 0 && r.hang < HANG_MAX);
   }
   for (const q of parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 380 * dt; ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 1.5)); ctx.fillStyle = q.c; ctx.fillRect(q.x - q.s / 2, q.y - q.s / 6, q.s, q.s / 3); ctx.fillRect(q.x - q.s / 6, q.y - q.s / 2, q.s / 3, q.s); }
   ctx.globalAlpha = 1; parts = parts.filter((q) => q.life > 0);
@@ -430,11 +486,11 @@ function draw(dt: number, now: number) {
 /* ---------- Loop ---------- */
 let last = performance.now();
 function collide() {
-  if (!gate || gate.done) return;
-  const by = rider.y - BODY_R;
+  if (!gate || gate.done || lp?.phase === 'ride') return;
+  const by = rider.y - BODY_R, rx = PX();
   for (const t of gate.tags) {
     const cy = MID - t.h;
-    const dx = Math.max(Math.abs(RX - t.x) - t.w / 2, 0), dy = Math.max(Math.abs(by - cy) - TAG_H / 2, 0);
+    const dx = Math.max(Math.abs(rx - t.x) - t.w / 2, 0), dy = Math.max(Math.abs(by - cy) - TAG_H / 2, 0);
     if (dx * dx + dy * dy < BODY_R * BODY_R) { hitTag(t); return; }
   }
   const right = gate.tags.find((t) => t.right)!;
@@ -445,6 +501,7 @@ function loop(now: number) {
   const run = state !== 'paused';
   if (run) advance(dt);
   if (state === 'play') {
+    stepLoop(dt);
     if (gate) { for (const t of gate.tags) t.x -= PXS * ZOOM * dt; collide(); if (gate.tags.every((t) => t.x < -t.w)) gate = null; }
     phaseT -= dt;
     if (phaseT <= 0) {
@@ -555,4 +612,4 @@ resize(); setRhythm('nsr'); hud();
 requestAnimationFrame((t) => { last = t; loop(t); });
 
 // Read-only peek for automated play tests (tests drive the game with real key presses).
-(window as unknown as { __ss: unknown }).__ss = { get gate() { return gate; }, get rider() { return rider; }, get state() { return state; }, get score() { return score; }, get lives() { return lives; }, get phase() { return phase; }, get MID() { return MID; }, get RX() { return RX; } };
+(window as unknown as { __ss: unknown }).__ss = { get gate() { return gate; }, get rider() { return rider; }, get state() { return state; }, get score() { return score; }, get lives() { return lives; }, get phase() { return phase; }, get MID() { return MID; }, get RX() { return RX; }, get lp() { return lp; } };
