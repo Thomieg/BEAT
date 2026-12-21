@@ -5,6 +5,8 @@ import './style.css';
 import { DRUG_GROUPS, DRUGS as DRUG_DATA } from '../../data/sinus-surfer/drugs';
 import { PATIENTS } from '../../data/sinus-surfer/patients';
 import { RHYTHM_CARDS, RHYTHM_ALIAS } from '../../data/sinus-surfer/rhythms';
+import { RHYTHMS, TAU, rnd, beatY, drawRhythmStrip } from '../../shared/ecg';
+import { POSE, drawRider } from '../../shared/rider';
 {
 /* ---------- Drug deck: every antiarrhythmic + rescue drug for Step 1 / Step 2 CK ---------- */
 /* Drug deck lives in src/data/sinus-surfer/drugs.ts. These adapters keep the game's original shapes. */
@@ -19,34 +21,7 @@ const icon=id=>ICON[DRUGS[id][1]==='ZAP'?'zap':DRUGS[id][1]==='RX'?'syr':PO.has(
 const DRUGS=Object.fromEntries(Object.entries(DRUG_DATA).map(([k,d])=>[k,[d.name,d.group,d.moa,d.notes]]));
 
 /* ---------- Rhythm generators ---------- */
-const TAU=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a);
-const N={p:1,rA:1,tA:.3};
-const VT={rA:1.25,w:.04,sA:-.55,tA:-.45,tD:.23,tW:.07};
-const fib=t=>.045*(Math.sin(TAU*5.7*t)+.8*Math.sin(TAU*7.3*t+1.3)+.6*Math.sin(TAU*9.1*t+2.1));
-const saw=t=>.22*(.5-((t/.2)%1));
-const R={
- nsr:{hr:'75',g:[()=>({rr:rnd(.78,.82),m:N})]},
- brady:{hr:'38',g:[()=>({rr:1.55,m:N})]},
- svt:{hr:'188',g:[()=>({rr:.32,m:{rA:1,tA:.22,tD:.19}})]},
- af:{hr:'~150 irr',base:fib,g:[()=>({rr:rnd(.3,.68),m:{rA:1,tA:.2}})]},
- afc:{hr:'~85 irr',base:fib,g:[()=>({rr:rnd(.55,.95),m:{rA:1,tA:.25}})]},
- flutter:{hr:'150',base:saw,g:[()=>({rr:.4,m:{rA:1,tA:0}})]},
- wpw:{hr:'~240 irr',base:fib,g:[()=>({rr:rnd(.2,.5),m:{rA:rnd(.75,1.15),w:rnd(.022,.042),delta:1,sA:-.3,tA:-.3,tD:.22}})]},
- vt:{hr:'170',g:[()=>({rr:.353,m:VT})]},
- bivt:{hr:'145',g:[i=>({rr:.41,m:{rA:i%2?-1.1:1.1,w:.028,sA:-.2,tA:i%2?.3:-.3,tD:.22}})]},
- torsades:{hr:'~230',cont:t=>(.25+.85*Math.abs(Math.sin(Math.PI*t/2.3)))*Math.sin(TAU*3.8*t)*(1+.2*Math.sin(TAU*7.6*t))},
- vf:{hr:'---',cont:t=>.33*(Math.sin(TAU*4.3*t)+.7*Math.sin(TAU*6.1*t+1)+.5*Math.sin(TAU*5.2*t+2.4))*(.6+.4*Math.sin(TAU*.37*t))+rnd(-.04,.04)},
- asys:{hr:'0',cont:t=>.03*Math.sin(TAU*.25*t)+rnd(-.01,.01)},
- chb:{hr:'33',g:[()=>({rr:.7,m:{p:1,pr:0,rA:0}}),()=>({rr:1.82,m:{rA:.95,w:.03,sA:-.3,tA:-.35,tD:.3,tW:.07}})]},
- hyperk:{hr:'76',g:[()=>({rr:.79,m:{p:1,pA:.05,rA:.9,w:.016,tA:.95,tW:.03,tD:.24}})]},
- tca:{hr:'125',g:[()=>({rr:.48,m:{p:1,rA:.9,w:.028,sA:-.45,tA:.25,tD:.28}})]},
- bb:{hr:'34',g:[()=>({rr:1.75,m:{p:1,pr:.29,rA:1,tA:.3}})]},
- lqt:{hr:'63',g:[()=>({rr:.95,m:{p:1,rA:1,tA:.3,tD:.47,tW:.07}})]},
- brugada:{hr:'70',lead:'V1',g:[()=>({rr:.86,m:{p:1,pA:.08,rA:.55,sA:0,st:.5,stD:.045,stW:.05,tA:-.32,tD:.25,tW:.06}})]},
- stach:{hr:'84',g:[()=>({rr:.71,m:N})]},
- mat:{hr:'~125 irr',g:[()=>({rr:rnd(.38,.62),m:{p:1,pA:rnd(-.1,.24),pr:rnd(.1,.22),rA:1,tA:.25}})]},
- lvh:{hr:'72',g:[()=>({rr:.83,m:{p:1,rA:1.6,sA:-.5,tA:-.28}})]}
-};
+const R=RHYTHMS;
 /* ---------- Patients (src/data/sinus-surfer/patients.ts) ---------- */
 const SC=PATIENTS.map(p=>({id:p.id,tier:p.tier,rh:p.rhythm,name:p.name,story:p.story,bp:p.bp,unst:p.unstable?1:0,ans:p.answer,dis:p.distractors,why:p.why,traps:p.traps}));
 
@@ -61,18 +36,6 @@ $('optNames').checked=store.get('names',true);
 /* ---------- ECG engine ---------- */
 const FS=250,PXS=140;           // samples per second, pixels per second
 let simT=0,rhythm=R.nsr,gens=[],beats=[],buf=[],shocks=[],segFlag=0;
-const g=(x,s)=>Math.exp(-(x*x)/(2*s*s));
-function beatY(b,t){
- const d=t-b.t;if(d<-.35||d>.75)return 0;const m=b.m;let y=0;
- if(m.p)y+=(m.pA??.14)*g(d+(m.pr??.16),.022);
- if(m.rA){const w=m.w??.011;
-  // Pre-excitation: no Q wave; a slow "delta" ramp blends into the R upstroke (slurred, not a separate bump).
-  if(m.delta)y+=m.rA*(g(d,w)+.42*g(d+w*1.9,w*1.3))+(m.sA??-.22)*g(d-w*2.6,w*1.1);
-  else y+=-.1*m.rA*g(d+w*2.2,w*.8)+m.rA*g(d,w)+(m.sA??-.22)*g(d-w*2.6,w*1.1);
-  if(m.st)y+=m.st*g(d-(m.stD??.09),m.stW??.045);}
- if(m.tA)y+=m.tA*g(d-(m.tD??.26),m.tW??.05);
- return y;
-}
 function setRhythm(key){
  rhythm=R[key];
  beats=beats.filter(b=>b.t<simT+.2);
@@ -149,12 +112,6 @@ function draw(){
 /* ---------- Secret snowboarder (3-streak bonus) ---------- */
 let rider={on:false},floats=[],style=0,holding=false,rideExt=0,chain=0,freeze=0;
 // poses: joint coords relative to board centre (feet fixed on the board)
-const J=['kL','kR','hip','ch','hd','eL','hL','eR','hR'];
-const POSE={
- ride:  [[-5,-9],[5,-9],[0,-13],[1,-24],[2,-29.5],[-6,-20],[-12,-18],[7,-22],[13,-23]],
- crouch:[[-7,-6],[7,-6],[0,-8],[3,-17],[5,-22],[-3,-13],[-9,-9],[8,-13],[13,-10]],
- grab:  [[-8,-11],[7,-12],[0,-11],[-1,-21],[-1,-26.5],[-8,-26],[-13,-33],[6,-12],[3,-1]],
- float: [[-9,-9],[9,-10],[0,-14],[1,-25],[2,-30.5],[-9,-13],[-15,-1],[10,-28],[17,-27]]};
 const clonePose=k=>POSE[k].map(p=>p.slice());
 function startRider(){rideExt=0;chain=0;rider={trail:[],on:true,x:-24,y:0,vy:0,air:false,peak:0,spin:0,spinT:0,ang:0,mult:1,ramp:0,prevSy:null,hang:0,airT:0,landT:0,pose:clonePose('ride')};}
 function riderTap(){const r=rider;if(!r.on)return;
@@ -187,26 +144,7 @@ function updateRider(surf,W,H,minX){
  const k=Math.min(1,dt*16),tp=POSE[target];r.pose.forEach((p,i)=>{p[0]+=(tp[i][0]-p[0])*k;p[1]+=(tp[i][1]-p[1])*k;});
  if(r.air){r.trail.push([r.x,r.y-12]);if(r.trail.length>16)r.trail.shift();}else if(r.trail.length)r.trail.shift();
  r.trail.forEach(([tx,ty],i)=>{ctx.globalAlpha=i/r.trail.length*.7;ctx.fillStyle=`hsl(${(i*22+performance.now()*.5)%360},90%,55%)`;ctx.beginPath();ctx.arc(tx,ty,2+i/4,0,TAU);ctx.fill();});ctx.globalAlpha=1;
- drawRider(r.x,r.y,r.ang+r.spin,r.pose,r.air&&holding);
-}
-function drawRider(x,y,ang,P,glow){
- const [kL,kR,hip,ch,hd,eL,hL,eR,hR]=P;
- ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.lineCap='round';ctx.lineJoin='round';
- if(glow){ctx.fillStyle='rgba(255,215,64,.35)';ctx.beginPath();ctx.ellipse(0,-14,22,24,0,0,TAU);ctx.fill();}
- const board=()=>{ctx.beginPath();ctx.moveTo(-17,-3);ctx.quadraticCurveTo(-15,0,-10,0);ctx.lineTo(10,0);ctx.quadraticCurveTo(15,0,17,-3);};
- ctx.strokeStyle='#fffdf8';ctx.lineWidth=7.5;board();ctx.stroke();
- ctx.strokeStyle='#c41e2c';ctx.lineWidth=4.5;board();ctx.stroke();
- const limbs=()=>{ctx.beginPath();
-  ctx.moveTo(-6,-2);ctx.lineTo(kL[0],kL[1]);ctx.lineTo(hip[0],hip[1]);
-  ctx.moveTo(6,-2);ctx.lineTo(kR[0],kR[1]);ctx.lineTo(hip[0],hip[1]);
-  ctx.lineTo(ch[0],ch[1]);
-  ctx.moveTo(ch[0],ch[1]+2);ctx.lineTo(eL[0],eL[1]);ctx.lineTo(hL[0],hL[1]);
-  ctx.moveTo(ch[0],ch[1]+2);ctx.lineTo(eR[0],eR[1]);ctx.lineTo(hR[0],hR[1]);};
- ctx.strokeStyle='#fffdf8';ctx.lineWidth=6;limbs();ctx.stroke();ctx.beginPath();ctx.arc(hd[0],hd[1],5.6,0,TAU);ctx.fillStyle='#fffdf8';ctx.fill();
- ctx.strokeStyle='#1d1a18';ctx.lineWidth=2.6;limbs();ctx.stroke();
- ctx.fillStyle='#1d1a18';ctx.beginPath();ctx.arc(hd[0],hd[1],4,0,TAU);ctx.fill();
- ctx.fillStyle='#1d1a18';for(const h of[hL,hR]){ctx.beginPath();ctx.arc(h[0],h[1],1.9,0,TAU);ctx.fill();}
- ctx.restore();
+ drawRider(ctx,r.x,r.y,r.ang+r.spin,r.pose,r.air&&holding);
 }
 function drawFloats(){
  for(const f of floats){f.life-=fxDt;f.y-=34*fxDt;ctx.globalAlpha=Math.max(0,Math.min(1,f.life*2));ctx.font='800 20px "Barlow Condensed",sans-serif';ctx.lineWidth=4;ctx.strokeStyle='#fffdf8';ctx.strokeText(f.txt,f.x,f.y);ctx.fillStyle=`hsl(${(performance.now()*.4)%360},85%,45%)`;ctx.fillText(f.txt,f.x,f.y);}
@@ -368,21 +306,6 @@ function openDrug(id){
  $('sheet').hidden=false;$('shClose').focus({preventScroll:true});
 }
 /* ---------- Rhythm cards (content in src/data/sinus-surfer/rhythms.ts) ---------- */
-function drawRhythmStrip(c,key){
- const r=R[key];if(!r)return;
- const W=c.clientWidth||600,H=c.clientHeight||140,dpr=Math.min(2,devicePixelRatio||1);
- c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
- const DUR=Math.max(3,Math.min(6,W/115)),pxs=W/DUR,bx=pxs/25,mid=H*.6,sc=H*.3;
- x.fillStyle='#fbf6ec';x.fillRect(0,0,W,H);
- const grid=(st,col)=>{x.strokeStyle=col;x.lineWidth=1;x.beginPath();for(let i=0;i<W;i+=st){x.moveTo(Math.round(i)+.5,0);x.lineTo(Math.round(i)+.5,H);}for(let i=mid%st;i<H;i+=st){x.moveTo(0,Math.round(i)+.5);x.lineTo(W,Math.round(i)+.5);}x.stroke();};
- grid(bx,'#f2d2cb');grid(bx*5,'#e29a92');
- const bs=[];(r.g||[]).forEach((f,j)=>{let t=.3+(j?.15:0),i=0;while(t<DUR+.8){const o=f(i++);bs.push({t,m:o.m});t+=o.rr;}});
- x.strokeStyle='#1d1a18';x.lineWidth=1.8;x.lineJoin='round';x.beginPath();
- for(let px=0;px<=W;px+=1){const t=px/pxs;let y=0;for(const b of bs)y+=beatY(b,t);if(r.base)y+=r.base(t);if(r.cont)y+=r.cont(t);
-  const Y=Math.max(2,Math.min(H-2,mid-y*sc));px?x.lineTo(px,Y):x.moveTo(px,Y);}
- x.stroke();
- x.fillStyle='#c41e2c';x.font='600 13px Barlow, sans-serif';x.fillText(r.lead||'II',8,18);
-}
 function openRhythm(key){
  const ck=RHYTHM_ALIAS[key]||key,c=RHYTHM_CARDS[ck];if(!c)return;
  const list=(h,a)=>a?.length?`<h4>${h}</h4><ul>${a.map(t=>`<li>${t}</li>`).join('')}</ul>`:'';

@@ -5,7 +5,8 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 ## Stack and layout
 
 - Vite + TypeScript, plain Canvas 2D and DOM. No game engine yet: the current games are canvas-and-HTML quizzes with hand-tuned feel, and a port to Phaser would mean rewriting them. Reach for Phaser for a new game that needs sprites, physics, tilemaps or a camera (the knight game, for example).
-- One page per game: `sinus-surfer/`, `spark-runner/`, `murmur-hero/`, `vasc-taxi/`, and the menu at `index.html`. Each page loads `src/games/<id>/game.ts` and `style.css`.
+- One page per game: `sinus-surfer/`, `strip-shredder/`, `spark-runner/`, `murmur-hero/`, `vasc-taxi/`, and the menu at `index.html`. Each page loads `src/games/<id>/game.ts` and `style.css`.
+- `src/shared/ecg.ts` is the one ECG engine (rhythm shapes, beat model, still strips for cards) and `src/shared/rider.ts` is the snowboarder. Sinus Surfer and Strip Shredder both use them, so a strip fix lands in both games.
 - `src/data/<id>/` holds all medical content. **Never put medical facts in game code.** Tyler edits these files and checks them against UWorld.
 - `src/shared/` has the fonts, the "‹ BEAT" home link styles and offline (PWA) support. Every page imports `src/shared`.
 - The `game.ts` files were ported from single-file prototypes and start with `// @ts-nocheck`. When you change one a lot, add types as you go. Data files are fully typed: a typo in a drug id or card link fails `npm run typecheck`.
@@ -28,10 +29,11 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 
 ## Controls (same in every game)
 
-- Answers: keys **1 / 2 / 3** or tap/click the option. Always exactly 3 options at the bottom.
+- Answers: keys **1 / 2 / 3** or tap/click the option. Always exactly 3 options at the bottom. Exception: Strip Shredder, where the 3 options are tags you ride into.
 - **P** or **Esc** pauses. Tapping the main strip or stage pauses too, except where it is a game action (below).
 - **M** toggles sound. Sound is synthesized with Web Audio. If Tyler uploads real CC0 clips, add them as separate audio files.
 - Sinus Surfer: during play **Space** only controls the snowboarder: tap to jump, hold to float (nose grab). Tapping or holding the strip does the same on a phone.
+- Strip Shredder: the whole screen is the strip. Tap/Space = jump, tap in the air = boost, hold = float. Tags come in 3 lanes (on the line, one jump, jump + boost or float). Diagnosis tags first, then the patient's story and drug tags; the right drug converts the strip to the next patient. Wrong tag or a missed right one costs a life. Pause is the on-screen button, P or Esc.
 
 ## Feel rules (Tyler asked for each of these, keep them)
 
@@ -41,7 +43,7 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 - **3 in a row** = the big rainbow (3 strands, glowing border, "N in a row!" banner, about 2.8 s, whee sound). In Sinus Surfer a stick-figure snowboarder rides one smoothed solid-blue line with spring-follow and launches off QRS ramps: tap = jump, tap in the air = spin and BIG AIR ×N, hold = HANG TIME float. Style points show on game over.
 - **Flowy and smooth.** No hit-stop, no freeze frames, no ride extensions: Tyler rejected all three.
 - Every game must work on an iPhone and on desktop. Test both (for example iPhone 13 and 1280×860 in Playwright).
-- Settings and best scores live in localStorage under each game's own prefix: `rr-` (Sinus Surfer, kept from its old name Rhythm Rescue), `sr-` (Spark Runner), `mh-` (Murmur Hero), `vt-` (Vasc Taxi). Don't rename them or players lose their scores.
+- Settings and best scores live in localStorage under each game's own prefix: `rr-` (Sinus Surfer, kept from its old name Rhythm Rescue), `sr-` (Spark Runner), `mh-` (Murmur Hero), `ss-` (Strip Shredder), `vt-` (Vasc Taxi). Don't rename them or players lose their scores.
 
 ## Vasc Taxi (3D)
 
@@ -54,7 +56,7 @@ BEAT is a set of fast arcade games that teach USMLE Step 1 and Step 2 CK. The pl
 
 - Every fact should be one Tyler could meet on a Step 1 or Step 2 CK question.
 - Anything uncertain gets flagged instead of guessed: `flag` on a Spark Runner card, `UWORLD_FLAGS` in Murmur Hero. Flags show in the game.
-- Sinus Surfer rhythm cards live in `src/data/sinus-surfer/rhythms.ts`; the strip picture in each card is drawn by the game engine, and a rhythm can set `lead` (Brugada shows V1).
+- Sinus Surfer rhythm cards live in `src/data/sinus-surfer/rhythms.ts`; the strip picture in each card is drawn by the game engine, and a rhythm can set `lead` (Brugada shows V1). Strip Shredder reuses these cards plus the Sinus Surfer patients; its own tag text and wrong-tag lists are in `src/data/strip-shredder/diagnoses.ts`.
 - Content open for a UWorld check: Sinus Surfer treatments (reviewed 2026-12-20, calcium in digoxin toxicity flagged); Spark Runner conduction speeds, ventricular escape 20–40 vs 30–40, new LBBB/Sgarbossa, procainamide vs ibutilide for pre-excited AF; Murmur Hero MS with amyl nitrite and squatting, PDA with handgrip, ASD and innocent murmur with leg raise, VSD with squatting.
 
 ## Working loop
