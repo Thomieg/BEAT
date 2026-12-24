@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Artery scope</title>
+<meta name="claude:search" content="A game for learning the arteries. You steer a scope through the inside of the arterial tree, from the aortic valve to a named artery, while a rotatable Vitruvian-style anatomical drawing shows where the tip is. Orders come by artery name, by organ or as a short patient case. Looks like red chalk and brown ink on old paper, with a round endoscope view beside it. Similar to a virtual bronchoscopy trainer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+DW+Pica:ital@0;1&family=Alegreya+Sans:wght@400;500;700&family=Herr+Von+Muellerhoff&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header id="order">
+    <p id="kind">Go to</p>
+    <h1 id="goal">Loading the arteries</h1>
+    <p id="score"></p>
+  </header>
+
+  <section id="map" aria-label="Body map. Drag to turn it, tap an artery to name it.">
+    <canvas class="under"></canvas><canvas class="fig"></canvas><canvas class="over"></canvas>
+    <p class="mirror a" aria-hidden="true">The tree of the vessels, seen from the front, with its root in the heart</p>
+    <div id="mapbar">
+      <button id="fit" type="button">Whole body</button>
+      <button id="grow" type="button">Bigger map</button>
+      <button id="turn" type="button">From the side</button>
+    </div>
+  </section>
+
+  <section id="scope" aria-label="Scope view">
+    <div id="lens">
+      <canvas id="eye"></canvas>
+      <svg id="bezel" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+      <div id="marks"></div>
+    </div>
+  </section>
+
+  <section id="controls">
+    <button id="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/></svg>Withdraw</button>
+    <button id="prev" type="button" aria-label="Previous opening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="next" type="button" aria-label="Next opening"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button id="fwd" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>Advance</button>
+  </section>
+
+  <section id="note" aria-live="polite"><div id="text"></div><button id="again" type="button" hidden>Next order</button></section>
+
+  <footer id="opts">
+    <label>Orders <select id="mode"><option value="name">By artery name</option><option value="organ">By organ</option><option value="case">By patient case</option></select></label>
+    <label>Region <select id="region"><option value="">Whole body</option></select></label>
+    <label class="tick"><input type="checkbox" id="names" checked> Show names</label>
+    <label class="tick"><input type="checkbox" id="sound" checked> Sound</label>
+    <button id="hint" type="button">Show the way</button>
+    <button id="skip" type="button">Skip</button>
+  </footer>
+</main>
+<script src="arteries.js"></script>
+<script src="cases.js"></script>
+<script src="body.js"></script>
+<script src="tree.js"></script>
+<script src="map.js"></script>
+<script src="scope.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
