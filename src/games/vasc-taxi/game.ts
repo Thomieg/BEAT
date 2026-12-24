@@ -771,6 +771,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!running || paused) dt = 0;
+  if (mode === 'scope') { scopeFrame(now / 1000, dt); return; }
   if (dt > 0) step(dt);
   draw(now / 1000, dt);
 }
@@ -971,7 +972,7 @@ function openCard(r: Ref) {
   }
   $('shBody').innerHTML = md(html);
   $('sheet').hidden = false;
-  if (running && !over) setPaused(true);
+  if (running && !over && mode === 'drive') setPaused(true);
 }
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('button.t');
@@ -1021,6 +1022,313 @@ function gameOver() {
   $('best').textContent = `Best: $${best}`;
 }
 
+// ---------- scope tour: a virtual angioscope (no clock) ----------
+// Like a virtual bronchoscope, but in the arteries: the camera rides the vessel's center line and stops at every
+// branch point. ▲ advances into the opening you have picked (← → picks, and torques the view so it sits at 12
+// o'clock), ▼ withdraws to the last stop. Letters on the bezel show the patient's directions, and a small map of
+// the whole arterial tree (drag to turn it) shows where the scope tip is.
+type ScopeOpt = { kind: 'next' | 'side' | 'end' | 'cont' | 'organ'; label: string; m?: Mouth; to?: Vessel };
+type Seg = { v: Vessel; s0: number; s1: number };
+const SPEEDS = { slower: 45, normal: 85, faster: 160 } as const;
+type Speed = keyof typeof SPEEDS;
+let mode: 'drive' | 'scope' = 'drive';
+const sc = {
+  v: ROOT, s: 3, roll: 0, rollT: 0, sel: 0, opts: [] as ScopeOpt[], names: store.get('scopeNames', true), speed: store.get<Speed>('scopeSpeed', 'normal'),
+  path: [] as Seg[], pathL: 0, t: 0, dur: 0, after: null as null | (() => void), seen: new Set<string>(), stops: 0,
+};
+const scopeQ = new THREE.Quaternion(), scopeLook = new THREE.Vector3();
+let scopeInit = false;
+
+function scopeStops(v: Vessel): number[] {
+  const out: number[] = [];
+  const push = (s: number) => { if (!out.some((x) => Math.abs(x - s) < 8)) out.push(s); };
+  for (const m of v.mouths) push(clamp(m.s, 1, v.L - 1));
+  out.sort((a, b) => a - b);
+  const end = v.L - (v.leaf ? v.R * 3 : v.cont ? 0.5 : v.R * 0.9);
+  if (!out.length || end - out[out.length - 1] > 4) out.push(Math.max(1, end)); else out[out.length - 1] = Math.max(out[out.length - 1], end);
+  return out;
+}
+function scopeOpts(): ScopeOpt[] {
+  const v = sc.v, s = sc.s, stops = scopeStops(v), i = stops.findIndex((x) => Math.abs(x - s) < 1);
+  const last = i === stops.length - 1, out: ScopeOpt[] = [];
+  for (const m of v.mouths) if (scopeStops(v).reduce((a, b) => (Math.abs(b - m.s) < Math.abs(a - m.s) ? b : a)) === stops[i]) out.push({ kind: 'side', label: m.kid.a.name, m, to: m.kid });
+  if (!last) out.push({ kind: 'next', label: `Continue · ${arteryName(whereId(v, stops[i + 1]))}`, to: v });
+  else if (v.leaf) out.push({ kind: 'organ', label: '◎ ' + v.a.organs!.map((o) => O.get(o)!.name).join(' · ') });
+  else if (v.cont) out.push({ kind: 'cont', label: v.cont.a.name, to: v.cont });
+  else for (const m of v.ends) out.push({ kind: 'end', label: m.kid.a.name, m, to: m.kid });
+  return out;
+}
+function scopeSettle(selKid?: Vessel) {
+  sc.opts = scopeOpts();
+  const k = selKid ? sc.opts.findIndex((o) => o.to === selKid && o.kind !== 'next') : -1;
+  sc.sel = k >= 0 ? k : Math.max(0, sc.opts.findIndex((o) => o.kind === 'next'));
+  aimAt(sc.sel);
+  sc.stops++;
+  scopeHud();
+}
+function aimAt(i: number) {
+  const o = sc.opts[i]; if (!o) return;
+  if (o.m) sc.rollT = sc.roll + wrapA(o.m.th - Math.PI - sc.roll); // torque so the opening sits at 12 o'clock
+}
+function scopeVisit(v: Vessel) {
+  if (sc.seen.has(v.id)) return;
+  sc.seen.add(v.id);
+  log(`${link(`a:${v.id}`)}: ${arteryFact(v.id)}`);
+  if (v.leaf) for (const id of v.a.organs!) log(`◎ ${link(`o:${id}`)}: ${O.get(id)!.hook}`, 'ok');
+}
+function scopeGo(path: Seg[], after: () => void) {
+  sc.path = path.filter((p) => Math.abs(p.s1 - p.s0) > 0.01);
+  sc.pathL = sc.path.reduce((x, p) => x + Math.abs(p.s1 - p.s0), 0);
+  sc.t = 0; sc.dur = clamp(sc.pathL / SPEEDS[sc.speed], 0.45, 6); sc.after = after;
+  if (!sc.path.length) { sc.after = null; after(); }
+  scopeHud();
+}
+function scopeAdvance() {
+  if (sc.path.length || paused) return;
+  const o = sc.opts[sc.sel]; if (!o) return;
+  const v = sc.v, stops = scopeStops(v), i = stops.findIndex((x) => Math.abs(x - sc.s) < 1);
+  if (o.kind === 'organ') { openCard(`o:${v.a.organs![0]}`); return; }
+  sfx.turn();
+  if (o.kind === 'next') { scopeGo([{ v, s0: sc.s, s1: stops[i + 1] }], () => scopeSettle()); return; }
+  const kid = o.to!, kStops = scopeStops(kid);
+  const s1 = o.kind === 'side' ? kid.attachS : v.L;
+  scopeGo([{ v, s0: sc.s, s1 }, { v: kid, s0: 0, s1: kStops[0] }], () => { scopeVisit(kid); scopeSettle(); });
+}
+function scopeWithdraw() {
+  if (sc.path.length || paused) return;
+  const v = sc.v, stops = scopeStops(v), i = stops.findIndex((x) => Math.abs(x - sc.s) < 1);
+  if (i > 0) { sfx.uturn(); scopeGo([{ v, s0: sc.s, s1: stops[i - 1] }], () => scopeSettle()); return; }
+  const p = v.parent;
+  if (!p) { banner('Aortic valve · the scope can’t go further back', 'pass', 1200); return; }
+  const back = p;
+  const isEnd = !v.a.o;
+  const pStops = scopeStops(back);
+  const target = isEnd ? pStops[pStops.length - 1] : pStops.reduce((a, b) => (Math.abs(b - v.attachS) < Math.abs(a - v.attachS) ? b : a));
+  sfx.uturn();
+  scopeGo([{ v, s0: sc.s, s1: 0 }, { v: back, s0: isEnd ? back.L : v.attachS, s1: target }], () => scopeSettle(v));
+}
+function scopeSelect(d: number) {
+  if (sc.path.length || !sc.opts.length) return;
+  sc.sel = (sc.sel + d + sc.opts.length) % sc.opts.length; aimAt(sc.sel); sfx.tick(); scopeHud();
+}
+function scopeTorque(d: number) { sc.rollT += d; }
+
+function startScope() {
+  audio();
+  reset();
+  mode = 'scope'; running = true; paused = false; over = false;
+  document.body.classList.add('scoping'); stage.classList.add('scope'); $('bQuit').textContent = 'Back to menu';
+  ['ovMenu', 'ovOver'].forEach((id) => $(id).classList.remove('on'));
+  taxi.visible = false; trail.visible = false; drift.visible = false; specks.visible = false; sparks.visible = false;
+  mapBig = false; sc.v = ROOT; sc.s = scopeStops(ROOT)[0]; sc.roll = sc.rollT = 0; sc.path = []; sc.seen.clear(); sc.stops = 0; scopeInit = false;
+  ui.log.innerHTML = '';
+  log(`<b>Scope tour:</b> the scope stops at every branch point. ${matchMedia('(pointer: coarse)').matches ? 'Tap an opening (or ‹ ›) to pick it and ▲ to go in; ▼ withdraws; ⟲ ⟳ torque the scope.' : '← → pick an opening (the scope torques it to 12 o’clock), ↑ advance into it, ↓ withdraw, Q / E torque, N names on/off.'} Bezel letters show the patient’s directions. No clock.`, 'tier');
+  scopeVisit(ROOT);
+  scopeSettle();
+  layoutScope();
+}
+function endScope() {
+  mode = 'drive'; running = false; paused = false;
+  document.body.classList.remove('scoping'); stage.classList.remove('scope'); $('bQuit').textContent = 'End shift';
+  taxi.visible = true; trail.visible = true; drift.visible = true; specks.visible = true; sparks.visible = true;
+  $('ovPause').classList.remove('on');
+  renderer.setScissorTest(false); resize();
+  $('ovMenu').classList.add('on');
+}
+
+// layout: the scope's round view, and the map beside it (landscape) or tucked in a corner (portrait)
+const lay = { cx: 0, cy: 0, d: 0, mx: 0, my: 0, ms: 0 };
+let mapBig = false;
+const bezel = $('bezel'), ovMap = $('ovmap');
+function layoutScope() {
+  const W = stage.clientWidth, H = stage.clientHeight, top = topEl.offsetHeight * 0.85, bottom = $('sctl').offsetHeight + 14;
+  if (W / H > 1.15) {
+    lay.d = Math.min(H - top - bottom, W * 0.6); lay.cx = W * 0.42; lay.cy = top + (H - top - bottom) / 2;
+    lay.ms = Math.min(W - (lay.cx + lay.d / 2) - 24, H * 0.62, 320); lay.mx = W - lay.ms - 14; lay.my = Math.max(top, lay.cy - lay.ms / 2);
+  } else {
+    lay.d = Math.min(W - 20, H - top - bottom - 10); lay.cx = W / 2; lay.cy = top + 10 + lay.d / 2;
+    if (mapBig) { lay.ms = Math.min(W - 24, H - top - bottom); lay.mx = (W - lay.ms) / 2; lay.my = top + 4; }
+    else { lay.ms = Math.min(W * 0.26, 104); lay.mx = W - lay.ms - 8; lay.my = H - bottom - lay.ms - 6; }
+  }
+  ovMap.classList.toggle('mini', lay.ms < 170); stage.classList.toggle('mapbig', mapBig);
+  Object.assign(bezel.style, { left: `${lay.cx - lay.d / 2}px`, top: `${lay.cy - lay.d / 2}px`, width: `${lay.d}px`, height: `${lay.d}px` });
+  Object.assign(ovMap.style, { left: `${lay.mx}px`, top: `${lay.my}px`, width: `${lay.ms}px`, height: `${lay.ms}px` });
+}
+new ResizeObserver(() => { if (mode === 'scope') layoutScope(); }).observe(stage);
+
+// the overview map: every artery as a line, the route from the heart lit up, a dot at the scope tip
+const ovScene = new THREE.Scene();
+const ovCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 6000);
+const ovLines = new Map<string, THREE.Line>();
+const ovBox = new THREE.Box3();
+for (const v of VES.values()) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(v.P, 3));
+  const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#d98a8f' }));
+  ovScene.add(l); ovLines.set(v.id, l); g.computeBoundingBox(); ovBox.union(g.boundingBox!);
+}
+const ovCenter = ovBox.getCenter(new THREE.Vector3()), ovSize = ovBox.getSize(new THREE.Vector3());
+const ovTip = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: '#3dff8a' }));
+const ovHalo = new THREE.Mesh(new THREE.RingGeometry(1.4, 2, 32), new THREE.MeshBasicMaterial({ color: '#3dff8a', transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+ovScene.add(ovTip, ovHalo);
+let ovYaw = 0, ovLit = '';
+{
+  let drag = -1, x0 = 0, y0 = 0;
+  ovMap.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; e.stopPropagation(); drag = e.pointerId; x0 = e.clientX; y0 = ovYaw; ovMap.setPointerCapture(e.pointerId); });
+  let moved = false;
+  ovMap.addEventListener('pointermove', (e) => { if (e.pointerId === drag) { ovYaw = y0 + (e.clientX - x0) * 0.012; if (Math.abs(e.clientX - x0) > 6) moved = true; } });
+  const up = () => { // on a phone the map is a thumbnail: a tap opens it big, another tap shrinks it
+    if (drag >= 0 && !moved && stage.clientWidth / stage.clientHeight <= 1.15) { mapBig = !mapBig; layoutScope(); }
+    drag = -1; moved = false;
+  };
+  ovMap.addEventListener('pointerup', up); ovMap.addEventListener('pointercancel', up);
+  ovMap.addEventListener('dblclick', () => (ovYaw = 0));
+  for (const b of ovMap.querySelectorAll<HTMLButtonElement>('button[data-yaw]')) b.onclick = (e) => { e.stopPropagation(); ovYaw = +b.dataset.yaw! * Math.PI / 2; };
+}
+function litRoute() {
+  if (ovLit === sc.v.id) return;
+  ovLit = sc.v.id;
+  const on = new Set<string>(); for (let x: Vessel | null = sc.v; x; x = x.parent) on.add(x.id);
+  for (const [id, l] of ovLines) (l.material as THREE.LineBasicMaterial).color.set(id === sc.v.id ? '#3dff8a' : on.has(id) ? '#fff2c4' : '#d98a8f');
+}
+
+// bezel letters: which of the patient's directions each edge of the view faces
+const LETTERS: [string, THREE.Vector3][] = [['A', new THREE.Vector3(0, 0, 1)], ['P', new THREE.Vector3(0, 0, -1)], ['L', new THREE.Vector3(1, 0, 0)], ['R', new THREE.Vector3(-1, 0, 0)], ['S', new THREE.Vector3(0, 1, 0)], ['I', new THREE.Vector3(0, -1, 0)]];
+const letterEls = LETTERS.map(([t]) => { const d = document.createElement('b'); d.textContent = t; bezel.appendChild(d); return d; });
+const SLABELS = Array.from({ length: 6 }, () => { const d = document.createElement('button'); d.className = 'lab slab'; ui.signs.appendChild(d); return d; });
+SLABELS.forEach((el, i) => (el.onclick = (e) => { e.stopPropagation(); if (sc.sel === i) scopeAdvance(); else { sc.sel = i; aimAt(i); sfx.tick(); scopeHud(); } }));
+
+function scopeHud() {
+  ui.destK.textContent = sc.names ? 'Scope tour · you are in' : 'Scope tour · names hidden';
+  ui.dest.textContent = sc.names || sc.seen.has(sc.v.id) ? arteryName(whereId(sc.v, sc.s)) : '?';
+  const o = sc.opts[sc.sel];
+  ui.where.textContent = sc.path.length ? (sc.speed === 'slower' ? 'Advancing slowly…' : 'Moving…') : o ? `▲ ${optText(sc.sel)}` : '';
+  const box = $('sopts');
+  box.innerHTML = '';
+  sc.opts.forEach((_, i) => {
+    const b = document.createElement('button'); b.textContent = optText(i); b.className = i === sc.sel ? 'on' : '';
+    b.onclick = (e) => { e.stopPropagation(); if (sc.sel === i) scopeAdvance(); else { sc.sel = i; aimAt(i); scopeHud(); } };
+    box.appendChild(b);
+  });
+  $('bNames').textContent = `Names: ${sc.names ? 'on' : 'off'}`;
+  $('bSpeed').textContent = `Speed: ${sc.speed}`;
+  layoutScope();
+}
+function optText(i: number) {
+  const o = sc.opts[i]; if (!o) return '';
+  if (sc.names || o.kind === 'next') return o.kind === 'next' && !sc.names ? 'Continue down this vessel' : o.label;
+  return o.kind === 'organ' ? '◎ Capillary bed' : `Opening ${i + 1}`;
+}
+
+const sF = mkFrame(), sF2 = mkFrame(), sUp = new THREE.Vector3(), sFw = new THREE.Vector3(), sR = new THREE.Vector3(), sM = new THREE.Matrix4(), sQ = new THREE.Quaternion();
+function scopeFrame(t: number, dt: number) {
+  // move along the path, eased at both ends
+  if (sc.path.length && dt > 0) {
+    sc.t = Math.min(1, sc.t + dt / sc.dur);
+    let d = smooth(sc.t) * sc.pathL;
+    for (const p of sc.path) {
+      const len = Math.abs(p.s1 - p.s0);
+      if (d <= len || p === sc.path[sc.path.length - 1]) {
+        if (sc.v !== p.v) { // keep the view's roll steady as the scope crosses into the next vessel
+          frameAt(p.v, p.s0, sF); const r = thetaOf(sF, sUp.copy(camera.up)) - Math.PI;
+          sc.roll = sc.rollT = r; sc.v = p.v;
+        }
+        sc.s = p.s0 + Math.sign(p.s1 - p.s0) * Math.min(d, len);
+        break;
+      }
+      d -= len;
+    }
+    if (sc.t >= 1) { const a = sc.after; sc.path = []; sc.after = null; a?.(); }
+  }
+  // torque: arrow keys Q/E held
+  if (dt > 0) { if (input.keys.has('q')) sc.rollT -= dt * 1.6; if (input.keys.has('e')) sc.rollT += dt * 1.6; }
+  sc.roll += (sc.rollT - sc.roll) * Math.min(1, dt * 5 || 1);
+  // pose: on the center line, looking downstream, flexed toward the opening you've picked
+  const v = sc.v; frameAt(v, sc.s, sF);
+  wallDir(sF, Math.PI + sc.roll, sUp);
+  sFw.copy(sF.T);
+  const o = sc.opts[sc.sel];
+  if (!sc.path.length && o?.m && !o.m.end) sFw.lerp(tv.subVectors(o.m.H, sF.P).normalize(), 0.5).normalize();
+  else if (!sc.path.length && o?.m?.end) sFw.lerp(tv.subVectors(o.m.H, sF.P).normalize(), 0.3).normalize();
+  sUp.addScaledVector(sFw, -sUp.dot(sFw)).normalize();
+  sR.crossVectors(sFw, sUp).normalize();
+  sM.makeBasis(sR, sUp, tv2.copy(sFw).negate()); sQ.setFromRotationMatrix(sM);
+  if (!scopeInit) { scopeQ.copy(sQ); scopeInit = true; } else scopeQ.slerp(sQ, 1 - Math.exp(-(dt || 0.016) * 6));
+  camera.position.copy(sF.P); camera.quaternion.copy(scopeQ);
+  camera.up.set(0, 1, 0).applyQuaternion(scopeQ);
+  headlight.position.copy(sF.P); frameAt(v, clamp(sc.s + 30, 0, v.L), sF2); fill.position.copy(sF2.P);
+  // rims: the opening you've picked glows
+  for (const m of [...v.mouths, ...v.ends]) {
+    const on = o?.m === m;
+    (m.rim.material as THREE.MeshBasicMaterial).color.set(on ? '#3dff8a' : '#f8f2e7');
+    m.rim.scale.setScalar(m.kid.R0 * (on ? 1.04 + Math.sin(t * 6) * 0.03 : 1.02));
+  }
+  if (v.gate) (v.gate.material as THREE.MeshBasicMaterial).color.set('#ffcf3a');
+  // render the scope view into its circle, then the map
+  const W = stage.clientWidth, H = stage.clientHeight;
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.setClearColor('#14030a'); renderer.clear();
+  const vx = lay.cx - lay.d / 2, vy = H - (lay.cy + lay.d / 2);
+  renderer.setViewport(vx, vy, lay.d, lay.d); renderer.setScissor(vx, vy, lay.d, lay.d);
+  if (camera.aspect !== 1 || camera.fov !== 78) { camera.aspect = 1; camera.fov = 78; camera.updateProjectionMatrix(); }
+  renderer.render(scene, camera);
+  litRoute();
+  const span = Math.max(ovSize.x, ovSize.y, ovSize.z) * 0.56;
+  ovCam.left = -span; ovCam.right = span; ovCam.top = span; ovCam.bottom = -span; ovCam.updateProjectionMatrix();
+  ovCam.position.set(ovCenter.x + Math.sin(ovYaw) * 3000, ovCenter.y, ovCenter.z + Math.cos(ovYaw) * 3000); ovCam.up.set(0, 1, 0); ovCam.lookAt(ovCenter);
+  ovTip.position.copy(sF.P); ovTip.scale.setScalar(span * 0.028);
+  ovHalo.position.copy(sF.P); ovHalo.quaternion.copy(ovCam.quaternion); ovHalo.scale.setScalar(span * 0.028 * (1.2 + 0.4 * Math.sin(t * 5)));
+  const my = H - (lay.my + lay.ms);
+  renderer.setViewport(lay.mx, my, lay.ms, lay.ms); renderer.setScissor(lay.mx, my, lay.ms, lay.ms);
+  renderer.setClearColor('#1d0b0f'); renderer.clear();
+  renderer.render(ovScene, ovCam);
+  renderer.setClearColor(fogColor);
+  // bezel letters
+  const cr = sR.set(1, 0, 0).applyQuaternion(scopeQ), cu = tv3.set(0, 1, 0).applyQuaternion(scopeQ);
+  LETTERS.forEach(([, dir], i) => {
+    const x = dir.dot(cr), y = dir.dot(cu), m = Math.hypot(x, y), el = letterEls[i];
+    if (m < 0.5) { el.style.opacity = '0'; return; }
+    const a = Math.atan2(x, y), r = lay.d / 2 - 2;
+    el.style.opacity = String(clamp((m - 0.5) * 4, 0, 1));
+    el.style.transform = `translate(${lay.d / 2 + Math.sin(a) * r}px, ${lay.d / 2 - Math.cos(a) * r}px) translate(-50%, -50%)`;
+  });
+  scopeLabels();
+}
+/** Float each choice over its opening inside the round view. */
+function scopeLabels() {
+  const moving = sc.path.length > 0, placed: [number, number, number, number][] = [];
+  SLABELS.forEach((el, i) => {
+    const o = sc.opts[i];
+    if (!o || moving) { el.style.display = 'none'; return; }
+    let p: THREE.Vector3;
+    if (o.m) p = o.m.H;
+    else if (o.kind === 'next') { const st = scopeStops(sc.v); p = frameAt(sc.v, st[st.findIndex((x) => Math.abs(x - sc.s) < 1) + 1] ?? sc.v.L, sF2).P.clone(); }
+    else if (o.kind === 'cont') p = frameAt(o.to!, Math.min(20, o.to!.L), sF2).P.clone();
+    else p = frameAt(sc.v, sc.v.L, sF2).P.clone();
+    projV.copy(p).project(camera);
+    if (projV.z > 1) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    const txt = optText(i); if (el.textContent !== txt) el.textContent = txt;
+    el.className = 'lab slab' + (i === sc.sel ? ' hint' : '') + (o.kind === 'organ' ? ' gate' : '');
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const x0 = lay.cx - lay.d / 2, y0 = lay.cy - lay.d / 2;
+    const lx = clamp(x0 + ((projV.x + 1) / 2) * lay.d - w / 2, x0 + 6, x0 + lay.d - w - 6);
+    let ly = clamp(y0 + ((1 - projV.y) / 2) * lay.d - h - 4, y0 + 6, y0 + lay.d - h - 6);
+    for (let k = 0; k < 6; k++) { const hit = placed.find(([px, py, pw, ph]) => lx < px + pw && lx + w > px && ly < py + ph && ly + h > py); if (!hit) break; ly = hit[1] + hit[3] + 3; }
+    placed.push([lx, ly, w, h]);
+    el.style.opacity = '1';
+    el.style.transform = `translate(${lx}px, ${ly}px)`;
+  });
+}
+$('bScope').onclick = startScope;
+$('sAdv').onclick = (e) => { e.stopPropagation(); scopeAdvance(); };
+$('sBack').onclick = (e) => { e.stopPropagation(); scopeWithdraw(); };
+$('sPrev').onclick = (e) => { e.stopPropagation(); scopeSelect(-1); };
+$('sNext').onclick = (e) => { e.stopPropagation(); scopeSelect(1); };
+$('sTqL').onclick = (e) => { e.stopPropagation(); scopeTorque(-Math.PI / 6); };
+$('sTqR').onclick = (e) => { e.stopPropagation(); scopeTorque(Math.PI / 6); };
+$('bNames').onclick = () => { sc.names = !sc.names; store.set('scopeNames', sc.names); scopeHud(); };
+$('bSpeed').onclick = () => { const k = Object.keys(SPEEDS) as Speed[]; sc.speed = k[(k.indexOf(sc.speed) + 1) % k.length]; store.set('scopeSpeed', sc.speed); scopeHud(); };
+
 // ---------- input ----------
 const KEYMAP: Record<string, string> = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd' };
 addEventListener('keydown', (e) => {
@@ -1031,10 +1339,22 @@ addEventListener('keydown', (e) => {
   }
   if (k === 'p' || k === 'P' || k === 'Escape') { if (!$('sheet').hidden) closeSheet(); else setPaused(!paused); return; }
   if (k === 'm' || k === 'M') { toggleMute(); return; }
+  if (mode === 'scope') {
+    if (paused) return;
+    const act: Record<string, () => void> = { ArrowUp: scopeAdvance, w: scopeAdvance, W: scopeAdvance, Enter: scopeAdvance, ' ': scopeAdvance, ArrowDown: scopeWithdraw, s: scopeWithdraw, S: scopeWithdraw, Backspace: scopeWithdraw,
+      ArrowLeft: () => scopeSelect(-1), a: () => scopeSelect(-1), A: () => scopeSelect(-1), ArrowRight: () => scopeSelect(1), d: () => scopeSelect(1), D: () => scopeSelect(1),
+      n: () => $('bNames').click(), N: () => $('bNames').click() };
+    if (act[k]) { e.preventDefault(); if (!e.repeat) act[k](); }
+    if (k === 'q' || k === 'Q') input.keys.add('q');
+    if (k === 'e' || k === 'E') input.keys.add('e');
+    return;
+  }
   if (KEYMAP[k]) { e.preventDefault(); input.keys.add(KEYMAP[k]); }
   if (k === ' ' || k === 'Shift') { e.preventDefault(); input.drift = true; }
 });
 addEventListener('keyup', (e) => {
+  if (e.key === 'q' || e.key === 'Q') input.keys.delete('q');
+  if (e.key === 'e' || e.key === 'E') input.keys.delete('e');
   if (KEYMAP[e.key]) input.keys.delete(KEYMAP[e.key]);
   if (e.key === ' ' || e.key === 'Shift') input.drift = false;
 });
@@ -1042,7 +1362,7 @@ addEventListener('blur', () => { input.keys.clear(); input.drift = false; });
 let stickOn = false, stickId = -1, sx = 0, sy = 0;
 const STICK_R = 56;
 stage.addEventListener('pointerdown', (e) => {
-  if ((e.target as HTMLElement).closest('button') || !running || paused) return;
+  if ((e.target as HTMLElement).closest('button') || !running || paused || mode === 'scope') return;
   audio();
   stickOn = true; stickId = e.pointerId; sx = e.clientX; sy = e.clientY;
   stage.setPointerCapture(e.pointerId);
@@ -1080,7 +1400,7 @@ $('bTurn').onclick = () => { if (running && !paused) uturn('U-turn'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
 }
 $('bStart').onclick = start;
-$('bQuit').onclick = () => { setPaused(false); gameOver(); };
+$('bQuit').onclick = () => { setPaused(false); if (mode === 'scope') endScope(); else gameOver(); };
 $('bResume').onclick = () => setPaused(false);
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 for (const r of document.querySelectorAll<HTMLInputElement>('input[name=gps]')) {
@@ -1100,4 +1420,6 @@ requestAnimationFrame(frame);
   uturn: () => uturn('U-turn'), setTime: (x: number) => (timeLeft = x),
   place: (id: string, s: number, th = 0, dir = 1) => { car.v = VES.get(id)!; car.s = s; car.th = th; car.dir = dir; camInit = false; },
   setTarget: (o: string) => { target = o; showFare(); },
+  get scope() { return { mode, v: sc.v.id, s: sc.s, moving: sc.path.length > 0, sel: sc.sel, opts: sc.opts.map((o) => o.label) }; },
+  scopePick: (i: number) => { sc.sel = i; aimAt(i); scopeHud(); },
 };

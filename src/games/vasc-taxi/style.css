@@ -135,3 +135,27 @@ button.t{display:inline;background:none;border:0;padding:0;font-weight:700;color
 .yell::after{content:"";position:absolute;left:50%;bottom:-11px;margin-left:-7px;border:7px solid transparent;border-top:9px solid #1d1a18;border-bottom:0}
 .yell.on{display:block;animation:yellPop .18s ease-out}
 @keyframes yellPop{from{scale:.6}to{scale:1}}
+/* scope tour: round scope view, map, controls */
+#bezel,#ovmap,#sctl,.foot .sco{display:none}
+.slab{display:none}
+body.scoping .foot .sco{display:inline-block}
+.stage.scope{cursor:default;background:#14030a}
+.stage.scope #bezel{display:block;position:absolute;pointer-events:none;background:radial-gradient(circle closest-side,transparent 72%,rgba(0,0,0,.45) calc(100% - 12px),#d9c6be calc(100% - 12px),#d9c6be calc(100% - 9px),#2b2224 calc(100% - 8px),#2b2224 100%,#14030a 100%)}
+#bezel b{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:#1d1a18;border:2px solid #d9c6be;color:#fff;font:700 14px/20px "Barlow Condensed",sans-serif;text-align:center}
+.stage.scope #ovmap{display:block;position:absolute;border:2px solid rgba(255,255,255,.5);border-radius:10px;cursor:grab;touch-action:none}
+#ovmap small{position:absolute;left:6px;top:4px;font:600 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#e8cfc8;pointer-events:none}
+#ovmap .yaw{position:absolute;left:4px;right:4px;bottom:4px;display:flex;gap:3px;justify-content:center}
+#ovmap .yaw button{font:600 11px/1 "Barlow Condensed",sans-serif;padding:3px 5px;border-radius:5px;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.45);color:#fff}
+.stage.scope #sctl{display:flex;flex-direction:column;gap:6px;position:absolute;left:8px;right:8px;bottom:8px;align-items:center}
+#sopts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#sopts button{font:700 15px/1.1 "Barlow Condensed",sans-serif;padding:6px 10px;border-radius:8px;border:2px solid rgba(255,255,255,.7);background:rgba(15,107,58,.75);color:#fff}
+#sopts button.on{background:#1f9a55;border-color:#59ff9c;box-shadow:0 0 10px #59ff9c}
+.sbar{display:flex;gap:6px}
+.sbar button{min-width:44px;height:44px;padding:0 12px;border-radius:22px;border:2px solid rgba(255,255,255,.8);background:rgba(0,0,0,.45);color:#fff;font:700 17px/1 "Barlow Condensed",sans-serif}
+.sbar button.go{background:#1f9a55;border-color:#c9ffe0}
+.stage.scope .slab{display:block;pointer-events:auto;cursor:pointer}
+.stage.scope .lab:not(.slab),.stage.scope .yell,.stage.scope .corner,.stage.scope #dmeter,.stage.scope #front,.stage.scope #turn,.stage.scope #stick{display:none!important}
+@media(max-width:700px){#sopts{display:none!important}.sbar button{padding:0 9px;font-size:15px}}
+#ovmap.mini small,#ovmap.mini .yaw{display:none}
+#ovmap{z-index:2}
+.stage.mapbig .slab,.stage.mapbig #bezel b{display:none!important}
