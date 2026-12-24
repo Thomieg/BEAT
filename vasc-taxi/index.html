@@ -15,12 +15,15 @@
 <div class="mon" id="mon">
   <div class="stage" id="stage">
     <canvas id="view"></canvas>
+    <div id="bezel" aria-hidden="true"></div>
     <div class="top">
       <small id="destK">Drop O₂ at</small>
       <div id="dest">Press Drive</div>
       <div id="where">Ascending aorta</div>
     </div>
+    <div id="ovmap" title="Drag to turn the map"><small>Arterial tree · drag to turn</small><div class="yaw"><button data-yaw="0">Front</button><button data-yaw="1">Left</button><button data-yaw="2">Back</button><button data-yaw="3">Right</button></div></div>
     <div id="signs"></div>
+    <div id="sctl"><div id="sopts"></div><div class="sbar"><button id="sTqL" aria-label="Torque left">⟲</button><button id="sPrev" aria-label="Previous opening">‹</button><button id="sBack">▼ Withdraw</button><button id="sAdv" class="go">▲ Advance</button><button id="sNext" aria-label="Next opening">›</button><button id="sTqR" aria-label="Torque right">⟳</button></div></div>
     <div id="turn">↺ Fare is behind you · hold ↓ to U-turn</div>
     <div id="front" title="Patient's front"><i>▲</i><small>front</small></div>
     <div class="corner"><span id="time">90</span><span id="cash">$0</span><button id="bDrift" aria-label="Hold to drift">DRIFT</button><button id="bTurn" aria-label="U-turn">↺</button><button id="bPause2" aria-label="Pause">❚❚</button></div>
@@ -33,6 +36,8 @@
   <div class="foot">
     <button id="bPause">Pause</button>
     <button id="bMute">Sound: on</button>
+    <button id="bNames" class="sco">Names: on</button>
+    <button id="bSpeed" class="sco">Speed: normal</button>
     <span class="sp"></span><small id="best">Best: $0</small>
   </div>
   <section class="logw" aria-label="Trip log"><div class="logh"><b>Trip log</b><small>Tap a bold name for its card</small></div><ol id="log"><li class="empty">Drop-offs and wrong stops land here.</li></ol></section>
@@ -51,7 +56,8 @@
       <label><input type="radio" name="gps" value="miss"> After a wrong organ or 30 s lost</label>
       <label><input type="radio" name="gps" value="off"> Off</label>
     </fieldset>
-    <div class="row"><button class="btn go" id="bStart">Drive (Space)</button></div>
+    <div class="row"><button class="btn go" id="bStart">Drive (Space)</button><button class="btn" id="bScope">Scope tour (no clock)</button></div>
+    <p class="keys"><b>Scope tour:</b> a virtual angioscope. Ride the center line of the arteries and stop at every branch point: pick an opening, advance into it, withdraw, torque the scope. Letters on the rim show the patient's directions and a map of the whole arterial tree shows where you are. Turn names off to quiz yourself.</p>
     <div class="how">
       <div><b>Tier 1</b>Kidneys, spleen, liver, small bowel, MCA/ACA cortex, LAD and PDA walls, gonads, bladder, thigh</div>
       <div><b>Tier 2 · after 5 drop-offs</b>Coronary nodes and RV, colon and rectum, gallbladder, stomach, adrenals, retina, thyroid, PCA/PICA, dura, uterus</div>
