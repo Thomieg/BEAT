@@ -16,6 +16,7 @@ Play: keys 1, 2, 3 or tap. P or Esc pauses. On a phone, "Add to Home Screen" ins
 All medical content is in plain data files, separate from the game code:
 
 - `src/data/sinus-surfer/drugs.ts` and `patients.ts`
+- `src/data/sinus-surfer/flips.ts` ("which strip is this drug for?" rounds)
 - `src/data/strip-shredder/diagnoses.ts` (tag text and wrong tags per rhythm)
 - `src/data/spark-runner/cards.ts` and `scenarios.ts`
 - `src/data/murmur-hero/murmurs.ts` and `maneuvers.ts`

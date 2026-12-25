@@ -3,64 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f8f2e7">
+<meta name="theme-color" content="#fbf3e4">
 <title>Sinus Surfer · BEAT</title>
-<meta name="description" content="An ECG strip scrolls by and you pick the right antiarrhythmic, rescue drug or shock before the patient crashes.">
+<meta name="description" content="An ECG strip rolls in like a wave and you throw the right antiarrhythmic, rescue drug or shock before the patient crashes.">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 </head>
-<body>
-<main>
-<header><a class="home" href="../index.html" aria-label="Back to BEAT">‹ BEAT</a><h1>Sinus <b>Surfer</b></h1></header>
-<div class="mon" id="mon">
-  <div class="vit">
-    <div class="v" id="vhr"><small>HR</small><span id="hrbox"><svg id="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg><b id="hr">75</b></span></div>
-    <div class="v" id="vbp"><small>BP</small><span id="bp">122/78</span></div>
-    <div class="v hide"><small>SpO₂</small><span id="sp">98</span></div>
-    <div class="v"><small>Saves</small><span id="score">0</span></div>
-    <div class="v"><small>Lives</small><span id="lives">♥♥♥</span></div>
-  </div>
-  <div class="screen"><canvas id="cv"></canvas><div id="tag"></div><div id="combo"></div><div id="flash"></div><div id="ovPause"><b>Paused</b><span>Tap the strip to resume</span></div></div>
-  <div class="bed">
-    <div class="ctx" id="ctx">Normal sinus rhythm. Waiting for the next patient…</div>
-  </div>
-  <div class="barw"><small>Stability</small><div class="bar"><i id="timer"></i></div></div>
-  <div class="drugs" id="drugs"></div>
-  <div class="foot">
-    <button id="bDeck">Drug deck</button>
-    <button id="bPause">Pause</button>
-    <button id="bMute">Sound: on</button>
-    <span class="sp"></span><small id="best">Best: 0</small>
-  </div>
-  <section class="logw" aria-label="Shift log"><div class="logh"><b>Shift log</b><small>Tap a bold drug or rhythm for its card</small></div><ol id="log"><li class="empty">Saves and misses land here. Tap the strip anytime to pause.</li></ol></section>
-
-  <div class="ov on" id="ovMenu">
-    <div class="menu"><div>
-    <h2>Patients are coming. Stock your cart.</h2>
-    <p>Each patient's rhythm scrolls onto the monitor with a one-line story. Three options appear at the bottom. Press <b>1</b>, <b>2</b> or <b>3</b> (or click or tap) before the stability bar runs out. Right drug, the rhythm converts and the next patient comes faster. Wrong drug or too slow, you lose a life and get the explanation. Three lives, endless patients. <b>P</b> or a tap on the strip pauses.</p></div>
-    <div class="art"><svg viewBox="0 0 240 200" aria-hidden="true"><defs><radialGradient id="hg" cx="40%" cy="35%"><stop offset="0" stop-color="#ff8a95"/><stop offset="1" stop-color="#c3233a"/></radialGradient></defs><path d="M120 180s-80-46-80-104a44 44 0 0 1 80-26 44 44 0 0 1 80 26c0 58-80 104-80 104z" fill="url(#hg)"/><path d="M84 60c6-14 22-20 34-12" fill="none" stroke="#ffd0d5" stroke-width="6" stroke-linecap="round" opacity=".6"/><path d="M0 110h70l10-18 12 48 16-90 14 74 10-14h108" fill="none" stroke="#fffdf8" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/><path d="M0 110h70l10-18 12 48 16-90 14 74 10-14h108" fill="none" stroke="#1d1a18" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg></div></div>
-    <div class="how">
-      <div><b>Tier 1 · ACLS core</b>SVT, AF with RVR, VT, VF, torsades, bradycardia, asystole, unstable tachycardia</div>
-      <div><b>Tier 2 · after 5 saves</b>WPW, AF in heart failure, hyperkalemia, flutter, post-MI VT, heart block, thyroid storm, MAT, post-op AF</div>
-      <div><b>Tier 3 · after 14 saves</b>Digoxin toxicity, overdoses, rhythm control, oral suppression, ivabradine, HCM, Brugada, long QT</div>
+<body class="menu">
+<canvas id="cv" aria-hidden="true"></canvas>
+<main id="play">
+  <div class="hud">
+    <div class="vit">
+      <div id="vhr"><svg id="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg><b id="hr">75</b></div>
+      <div id="vbp"><small>BP</small><b id="bp">122/78</b></div>
+      <div id="vsp"><small>SpO₂</small><b id="sp">98</b></div>
     </div>
-    <label class="chk"><input type="checkbox" id="optNames" checked> Name the rhythm for me (turn off to practice reading strips)</label>
-    <div class="row"><button class="btn go" id="bStart">Play (Space)</button><button class="btn" id="bDeck2">Study the drug deck</button></div>
+    <div class="tally">
+      <div class="saves"><b id="score">0</b><small>saves</small></div>
+      <div class="life"><span id="lives" role="img" aria-label="3 lives"></span><span class="pips" id="pips" title="Collect 10 hearts on a ride to win back a life"></span></div>
+    </div>
+    <button id="bPause" class="ib" aria-label="Pause">❚❚</button>
   </div>
-  <div class="ov" id="ovPick">
-    <h2>Pick your antiarrhythmics</h2>
-    <p>Choose at least 7. A patient only shows up if the drug that saves them is on your cart, so pick the ones you want to drill. Wrong options can still come from anywhere.</p>
-    <div class="pickbar"><button class="btn" id="pAll" aria-pressed="true">All drugs</button><button class="btn" id="pNone">Clear</button><span id="pCount"></span><span class="sp" style="flex:1"></span><button class="btn go" id="bGo">Start shift (Space)</button></div>
-    <div id="pGrid"></div>
-    <div class="row"><button class="btn" id="pBack">Back</button></div>
+  <div class="screen" id="screen"><div id="tag"></div><div id="combo"></div></div>
+  <div class="deckarea">
+    <div class="bed"><div class="ctx" id="ctx" aria-live="polite"></div><div class="bar" role="presentation"><i id="timer"></i></div></div>
+    <div class="drugs" id="drugs"></div>
+    <section class="logw" aria-label="Shift log"><ol id="log"></ol></section>
   </div>
-  <div class="ov" id="ovOver"></div>
-  <div class="ov" id="ovDeck"></div>
-
-</div>
 </main>
-<div id="sheet" hidden><div class="sb" id="sheetBg"></div><div class="sc" role="dialog" aria-modal="true" aria-labelledby="shT"><div id="shBody"></div><div class="row"><button class="btn go" id="shClose">Back to the shift</button></div></div></div>
 
+<div class="ov hero on" id="ovMenu">
+  <a class="home" href="../index.html" aria-label="Back to BEAT">‹ BEAT</a>
+  <h1>Sinus<br>Surfer</h1>
+  <div class="dock">
+    <p>A rhythm rolls in. Throw the right drug before the sun goes down. Three saves in a row and you surf the strip.</p>
+    <div class="row"><button class="btn go" id="bStart">Play</button><button class="btn" id="bDeck2">Drug deck</button><span class="bestline" id="best"></span></div>
+    <label class="chk"><input type="checkbox" id="optNames" checked> Name the rhythm for me (turn off to practice reading strips)</label>
+    <p class="keys">Keys <b>1</b> <b>2</b> <b>3</b> throw. <b>P</b> pauses. On a ride, tap or press Space to jump and hold to float.</p>
+  </div>
+</div>
+<div class="ov paper" id="ovPick"><div class="page">
+  <h2>Stock your cart</h2>
+  <p>Choose at least 7. A patient only shows up if the drug that saves them is on your cart, so pick the ones you want to drill. Wrong options can still come from anywhere.</p>
+  <div class="pickbar"><button class="btn go" id="bGo">Start shift</button><button class="btn" id="pAll" aria-pressed="true">All drugs</button><button class="btn" id="pNone">Clear</button><span id="pCount"></span></div>
+  <div id="pGrid"></div>
+  <div class="row"><button class="btn" id="pBack">Back</button></div>
+</div></div>
+<div class="ov paper" id="ovOver"></div>
+<div class="ov paper" id="ovDeck"></div>
+<div class="ov veil" id="ovPause"><div class="mid"><h2>Paused</h2>
+  <div class="row"><button class="btn go" id="bResume">Resume</button><button class="btn" id="bDeck">Drug deck</button></div>
+  <div class="row"><button class="btn" id="bMute"></button><button class="btn" id="bMusic"></button><a class="btn" href="../index.html">Quit to BEAT</a></div>
+</div></div>
 <script type="module" src="../src/games/sinus-surfer/game.ts"></script>
 </body>
 </html>

@@ -101,3 +101,26 @@ export function drawRhythmStrip(c: HTMLCanvasElement, key: string) {
   x.stroke();
   x.fillStyle = '#c41e2c'; x.font = '600 13px Barlow, sans-serif'; x.fillText(r.lead || 'II', 8, 18);
 }
+
+/** A small bold strip for answer cards: big boxes only, a few seconds squeezed in. */
+export function drawStripThumb(c: HTMLCanvasElement, key: StripRhythm, dur = 2.8) {
+  const r: Rhythm = RHYTHMS[key], W = c.clientWidth || 200, H = c.clientHeight || 70, dpr = Math.min(3, devicePixelRatio || 1);
+  c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  const x = c.getContext('2d')!; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const pxs = W / dur, bx = pxs / 5, mid = H * .62, sc = Math.min(H * .42, pxs * .8);
+  x.fillStyle = '#fffaf0'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#f0b7ad'; x.lineWidth = 1; x.beginPath();
+  for (let i = 0; i < W; i += bx) { x.moveTo(i, 0); x.lineTo(i, H); }
+  for (let i = mid % bx; i < H; i += bx) { x.moveTo(0, i); x.lineTo(W, i); }
+  x.stroke();
+  const bs: Beat[] = [];
+  (r.g || []).forEach((f, j) => { let t = .3 + (j ? .15 : 0), i = 0; while (t < dur + .8) { const o = f(i++); bs.push({ t, m: o.m }); t += o.rr; } });
+  x.strokeStyle = '#1d1216'; x.lineWidth = 2; x.lineJoin = 'round'; x.beginPath();
+  for (let px = 0; px <= W; px += .5) {
+    const t = px / pxs; let y = 0;
+    for (const b of bs) y += beatY(b, t);
+    if (r.base) y += r.base(t); if (r.cont) y += r.cont(t);
+    const Y = Math.max(2, Math.min(H - 2, mid - y * sc)); px ? x.lineTo(px, Y) : x.moveTo(px, Y);
+  }
+  x.stroke();
+}
