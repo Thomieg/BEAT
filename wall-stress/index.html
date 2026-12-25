@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wall Stress</title>
+<meta name="claude:search" content="A resource game about how the heart remodels. You collect ATP from every beat and spend it on a beating cross-section of the heart: tap a wall to stack sarcomeres and thicken it, or grab it and pull to widen the chamber. High pressure, leaky valves, a heart attack or a VSD push it toward HFpEF, HFrEF, aneurysm, mural thrombus or Eisenmenger syndrome. Coral heart on marigold, with finished hearts kept in jars.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Dela+Gothic+One&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<canvas id="cv" aria-label="A beating heart in cross-section"></canvas>
+
+<header id="hud">
+  <div id="money"><svg viewBox="0 0 34 24" aria-hidden="true"><circle cx="7" cy="16" r="6"/><circle cx="17" cy="8" r="6"/><circle cx="27" cy="16" r="6"/></svg><b id="atp">0</b><span>ATP</span></div>
+  <div id="who"><b id="age"></b><span id="cname"></span></div>
+  <button id="pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+  <div id="gauges"></div>
+</header>
+<div id="toast" aria-live="polite" hidden><b></b><span></span></div>
+
+<section id="read">
+  <h2 id="geo"></h2>
+  <p id="nums"></p>
+  <p id="law" aria-label="Laplace: wall stress equals pressure times radius over two times wall thickness"><span>stress =</span> <i id="lp">pressure</i> <span>×</span> <i id="lr">radius</i> <span>÷ 2 ×</span> <i id="lh">wall</i></p>
+  <p id="advice"></p>
+</section>
+<div id="shop"></div>
+
+<main id="menu">
+  <div class="top"><h1>Wall<br>Stress</h1><p>Every beat makes ATP. Spend it to build a heart that can survive its owner.</p></div>
+  <div id="cases"></div>
+  <section id="shelf"><h2>Your jars</h2><p>Every heart you finish goes on the shelf.</p><div id="jars"></div></section>
+  <label><input type="checkbox" id="sound" checked> Sound</label>
+</main>
+
+<section id="panel" hidden><div id="box"></div></section>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="draw.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
