@@ -59,12 +59,12 @@
 
   // ---- Face
   both('eca', 'bif', 1020, -2140, 'external carotid artery', 'm', 'face', { f: 'External carotid = outside the skull: face, scalp, neck, dura.' });
-  both('fac', 'eca', 1420, -2050, 'facial artery', 's', 'face', { n: 'side of the face', ic: 'face', f: 'Hooks over the mandible in front of the masseter. You can feel its pulse there.', c: 'Deep cut across the {s} cheek. Find the artery that hooks over the jaw.' });
+  both('fac', 'eca', 1420, -2050, 'facial artery', 's', 'face', { n: 'cheek', ic: 'face', f: 'Hooks over the mandible in front of the masseter. You can feel its pulse there.', c: 'Deep cut across the {s} cheek. Find the artery that hooks over the jaw.' });
   both('eca2', 'eca', 1130, -2560, 'external carotid artery', 'm', 'face', { f: 'Its two end branches: maxillary (deep) and superficial temporal (up).' });
   both('sta', 'eca2', 1180, -2990, 'superficial temporal artery', 's', 'face', { n: 'temple', ic: 'face', f: 'Giant cell arteritis: headache, jaw claudication, vision loss. Start steroids, then biopsy here.', c: 'Age 74, new headache, jaw claudication, tender {s} temple.' });
   both('max', 'eca2', 1500, -2500, 'maxillary artery', 's', 'face', { f: 'Runs deep to the jaw. Gives the middle meningeal and ends as the sphenopalatine.' });
   both('mma', 'max', 1640, -2890, 'middle meningeal artery', 's', 'face', { n: 'temporal dura', ic: 'skull', ob: 'clot', f: 'Through the foramen spinosum, under the pterion. Torn: epidural hematoma, lens-shaped, with a lucid interval.', c: 'Hit on the {s} side of the head. Wakes up, talks, then passes out. Lens-shaped bleed.' });
-  both('sph', 'max', 1800, -2260, 'sphenopalatine artery', 's', 'face', { n: 'back of the nose', ic: 'nose', f: 'The source of most serious posterior nosebleeds.', c: 'Posterior nosebleed that packing will not stop, {s} side.' });
+  both('sph', 'max', 1800, -2260, 'sphenopalatine artery', 's', 'face', { n: 'nasal cavity', ic: 'nose', f: 'The source of most serious posterior nosebleeds.', c: 'Posterior nosebleed that packing will not stop, {s} side.' });
 
   // ---- Brain
   both('ica', 'bif', 650, -2560, 'internal carotid artery', 'm', 'brain', { f: 'No branches in the neck.', mv: 90 });
@@ -165,9 +165,9 @@
   both('pop', 'sfa', 1620, 7330, 'popliteal artery', 'm', 'leg', { f: 'Through the adductor hiatus. The deepest thing in the popliteal fossa.' });
   both('knee', 'pop', 1270, 7440, 'genicular arteries', 's', 'leg', { n: 'knee', ic: 'bone', f: 'Knee dislocation can tear the popliteal artery. Check foot pulses every time.', c: 'Dislocated {s} knee, then no pulses in the foot.' });
   both('ata', 'pop', 2030, 7840, 'anterior tibial artery', 's', 'leg', { fuse: 1 });
-  both('dp', 'ata', 2380, 8700, 'dorsalis pedis artery', 's', 'leg', { n: 'top of the foot', ic: 'foot', f: 'Anterior tibial becomes dorsalis pedis. Feel it lateral to the big toe extensor tendon.', c: 'Claudication. Check the pulse on top of the {s} foot.' });
+  both('dp', 'ata', 2380, 8700, 'dorsalis pedis artery', 's', 'leg', { n: 'foot (top)', ic: 'foot', f: 'Anterior tibial becomes dorsalis pedis. Feel it lateral to the big toe extensor tendon.', c: 'Claudication. Check the pulse on top of the {s} foot.' });
   both('tpt', 'pop', 1660, 7950, 'tibioperoneal trunk', 'm', 'leg', { type: 'spin', f: 'Splits into the posterior tibial and fibular arteries.' });
-  both('sole', 'tpt', 1680, 8780, 'posterior tibial artery', 's', 'leg', { n: 'sole', ic: 'foot', ob: 'plaque', f: 'Pulse behind the medial malleolus. Tom, Dick And Very Nervous Harry.', c: 'Diabetic ulcer on the {s} sole. Check the pulse behind the medial malleolus.' });
+  both('sole', 'tpt', 1680, 8780, 'posterior tibial artery', 's', 'leg', { n: 'foot (sole)', ic: 'foot', ob: 'plaque', f: 'Pulse behind the medial malleolus. Tom, Dick And Very Nervous Harry.', c: 'Diabetic ulcer on the {s} sole. Check the pulse behind the medial malleolus.' });
   both('fib', 'tpt', 2010, 8480, 'fibular artery', 's', 'leg', { n: 'outer leg', ic: 'muscle', f: 'Runs beside the fibula and feeds the lateral compartment.', c: 'Raising a {s} free fibula flap. Take the artery that comes with it.' });
 
   const WORLDS = [
@@ -178,5 +178,9 @@
     { id: 'leg', name: 'Pelvis and legs', sub: 'Iliacs to the feet', groups: ['pelvis', 'leg'], first: ['uter', 'l-hip', 'l-dp'], n: 3 },
     { id: 'all', name: 'Whole body', sub: 'Anywhere, any order', groups: null, first: null, n: 5 },
   ];
-  window.BODYMAP = { NODES, EXTRA, WORLDS };
+  // Long stretches you ride as a rocket and steer, first cannon to last. The aorta ride is worked out in engine.js.
+  const RIDES = [['arch2', 'l-cca', 'l-bif'], ['bct', 'r-cca', 'r-bif']]; for (const p of ['l-', 'r-']) RIDES.push([p + 'br', p + 'cub'], [p + 'cfa', p + 'sfa', p + 'pop'], [p + 'gon', p + 'gona']);
+  // The surprise that can hit a region: svt (everything speeds up), dark (blackout), chase (an embolus follows you).
+  const EVENTS = { heart: ['svt'], arm: ['svt', 'chase'], head: ['dark', 'svt'], belly: ['chase', 'dark'], leg: ['chase', 'svt'], all: ['svt', 'dark', 'chase'] };
+  window.BODYMAP = { NODES, EXTRA, WORLDS, RIDES, EVENTS };
 })();

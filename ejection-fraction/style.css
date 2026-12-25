@@ -17,6 +17,9 @@ body:not(.menu) #menu{display:none}
 #kind{font-size:15px;color:#bfe0d8}
 #goal{font:400 clamp(22px,3.4vw,38px)/1.08 var(--round)}
 #goal.case{font:700 clamp(16px,2vw,21px)/1.3 'Nunito Sans',sans-serif;max-width:34em}
+#clock{height:9px;width:min(260px,60vw);margin-top:7px;border-radius:5px;background:rgba(5,20,24,.7);overflow:hidden}
+#clock i{display:block;height:100%;border-radius:5px;background:#ff8d7d;transform-origin:left}
+#clock.low i{background:#8f7ad6}
 #stats{display:flex;gap:16px;align-items:center}
 #stats p{display:grid;justify-items:center;line-height:1.05}
 #stats b{font:400 24px/1 var(--round);font-variant-numeric:tabular-nums}
@@ -62,6 +65,8 @@ input{accent-color:var(--gold);width:21px;height:21px;margin:0}
 .nums{display:flex;flex-wrap:wrap;gap:6px 22px}.nums b{font:400 22px/1.1 var(--round);margin-right:5px}
 #pbody ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
 #pbody li b{font:400 18px/1.2 var(--round)}#pbody li span{display:block;font-size:15px}
+.stars{font:400 17px/1 system-ui,sans-serif;color:#e09a12;letter-spacing:1px}.stars.off{color:#d9cbb8}
+@media(min-width:800px){#card{left:16px;bottom:56px;width:330px;transform:translateY(24px)}#card.on{transform:none}}
 @media(max-width:640px){
   #hud{grid-template-columns:1fr auto;padding:10px 12px}#order{grid-column:1}#pause{grid-column:2;grid-row:1}#stats{grid-column:1/-1;gap:14px}#stats p{display:flex;gap:4px;align-items:baseline}#stats b{font-size:20px}
   #worlds{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#worlds button{font-size:20px;padding:11px 13px}#here{font-size:14px;left:12px}#tools{right:12px;gap:8px}#tools button{padding:10px 14px}
