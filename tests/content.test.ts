@@ -33,6 +33,20 @@ describe('Sinus Surfer', () => {
   });
 });
 
+describe('Sinus Surfer flip rounds', () => {
+  it('never lists a strip the drug could also be right for', async () => {
+    const { FLIPS } = await import('../src/data/sinus-surfer/flips');
+    expect(unique(FLIPS.map((f) => f.drug))).toBe(true);
+    for (const f of FLIPS) {
+      expect(DRUGS).toHaveProperty(f.drug);
+      expect(f.wrong.length, f.drug).toBeGreaterThanOrEqual(2);
+      expect(f.wrong, f.drug).not.toContain(f.right);
+      for (const p of PATIENTS) if (f.wrong.includes(p.rhythm)) expect(p.answer, `${f.drug} is right for ${p.id}`).not.toBe(f.drug);
+      expect(PATIENTS.some((p) => p.rhythm === f.right && p.answer === f.drug), `${f.drug} should match a ${f.right} patient`).toBe(true);
+    }
+  });
+});
+
 describe('Spark Runner', () => {
   const links = (s: string) => [...s.matchAll(/\[\[([^|\]]+)\|[^\]]+\]\]/g)].map((m) => m[1]);
 
