@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ejection Fraction</title>
+<meta name="claude:search" content="An arcade game for learning the arteries. You play a red blood cell shot from cannon to cannon through the vessels of the whole body, timing some shots and choosing the direction of others, to deliver oxygen to a named organ or a short patient case. Glossy red vessels and brass cannons over a deep teal body with bones. Similar to barrel cannon levels in classic platformers.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<canvas id="cv" aria-label="Game view"></canvas>
+
+<header id="hud">
+  <div id="order"><p id="kind">Deliver oxygen to</p><h1 id="goal"></h1></div>
+  <div id="stats"><p><b id="ef">–</b><span>EF</span></p><p><b id="o2">0</b><span>O₂</span></p><p id="letters" aria-label="Letters found"><i>B</i><i>E</i><i>A</i><i>T</i></p></div>
+  <button id="pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+</header>
+<div id="tools"><button id="hint" type="button">Show the way</button><button id="map" type="button">Map</button></div>
+<p id="here"></p>
+<div id="card" aria-live="polite"><b></b><span></span></div>
+<p id="tip"></p>
+
+<main id="menu">
+  <h1 class="logo">Ejection<br>Fraction</h1>
+  <p class="lead">You are one red blood cell. The arteries are full of cannons.</p>
+  <div id="worlds"></div>
+  <div class="row">
+    <button id="roam" type="button" class="alt">Free roam <small id="lit"></small></button>
+    <label class="tick"><input type="checkbox" id="cases"> Orders as patient cases</label>
+    <label class="tick"><input type="checkbox" id="names" checked> Vessel names</label>
+    <label class="tick"><input type="checkbox" id="sound" checked> Sound</label>
+  </div>
+  <p class="how"><b>Brass</b> cannons swing: tap when they line up. <b>White</b> cannons point where you aim: drag or use the mouse, then let go or click. <b>Red</b> ones fire on their own. Name tags with a ♥ lead back toward the heart. Keyboard: arrows aim, Space fires.</p>
+</main>
+
+<section id="panel" hidden><div>
+  <h2 id="ptitle"></h2><p id="psub"></p><div id="pbody"></div>
+  <div class="row"><button id="go" type="button"></button><button id="retry" type="button" class="alt">Start over</button><button id="quit" type="button" class="alt">All levels</button></div>
+</div></section>
+
+<script src="vessels.js"></script>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="draw.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
