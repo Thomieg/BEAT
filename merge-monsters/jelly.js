@@ -7,11 +7,11 @@ export function makeBody(kind, R, x, y) {
   return { id: uid++, kind, R0: R, R, x, y, px: x, py: y, vx: 0, vy: 0, a: 0, w: 0, im: 1 / (R ** 1.7), s: new Float32Array(N).fill(1), v: new Float32Array(N), gap: new Float32Array(N).fill(1), con: new Float32Array(N), near: [], press: 0, age: 0, grow: 1, gv: 0, merging: null, landed: false, over: 0, zs: 1 };
 }
 export class Jar {
-  constructor(on) { this.b = []; this.merges = []; this.on = on; this.t = 0; }
+  constructor(on) { this.b = []; this.merges = []; this.on = on; this.t = 0; this.gx = 0; this.gy = 1; this.pow = null; this.calm = 0; }
   add(b) { this.b.push(b); return b; }
   poke(b, dx, dy, j) { const a = Math.atan2(dy, dx); for (let i = 0; i < N; i++) b.v[i] -= j * Math.cos(2 * (i / N * TAU - a)); }
   step(dt) {
-    this.t += dt; const B = this.b, h = dt / SUB;
+    this.t += dt; this.calm = Math.max(0, this.calm - dt); if (this.pow) this.runPower(dt); const B = this.b, h = dt / SUB;
     for (const b of B) {
       b.age += dt; b.near.length = 0; b.press *= .8;
       b.gv += ((1 - b.grow) * 420 - b.gv * 17) * dt; b.grow = Math.max(.4, b.grow + b.gv * dt); b.R = b.R0 * b.grow;
@@ -20,7 +20,7 @@ export class Jar {
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j], r = (a.R + b.R) * 1.36, dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy < r * r) pairs.push([a, b]); }
     for (const m of this.merges) m.t += dt;
     for (let s = 0; s < SUB; s++) {
-      for (const b of B) { b.vy -= G * h; b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; }
+      for (const b of B) { b.vy -= G * this.gy * h; b.vx += G * this.gx * h; b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; }
       for (const m of this.merges) { // drawn together, faster and faster
         const { a, b } = m, k = 1 - Math.exp(-h * (5 + m.t * 75)), dx = b.x - a.x, dy = b.y - a.y, wa = a.im / (a.im + b.im); a.x += dx * k * wa; a.y += dy * k * wa; b.x -= dx * k * (1 - wa); b.y -= dy * k * (1 - wa);
       }
@@ -31,16 +31,16 @@ export class Jar {
         this.push(a, b, dx / d, dy / d, o, Math.min(a.R, b.R), h, hits);
       }
       for (const b of B) this.walls(b, h, hits);
-      for (const b of B) { b.vx = (b.x - b.px) / h; b.vy = (b.y - b.py) / h; }
+      for (const b of B) { if (b.y > 9 && b.y > b.py) b.y = b.py; const m = W - b.R * .7; b.x = Math.max(-m, Math.min(m, b.x)); b.y = Math.max(b.R * .7, b.y); b.vx = (b.x - b.px) / h; b.vy = (b.y - b.py) / h; }
       for (const c of hits) this.rub(c, h);
       const f = Math.exp(-h * 1.6), fv = Math.exp(-h * .25);
-      for (const b of B) { b.w = (b.w - Math.sin(b.a) * 9 * h) * f; b.vx *= fv; b.vy *= fv; const v = Math.hypot(b.vx, b.vy); if (v > 26) { b.vx *= 26 / v; b.vy *= 26 / v; } }
+      for (const b of B) { b.w = (b.w - Math.sin(b.a) * 9 * h) * f; b.vx *= fv; b.vy *= fv; if (b.vy > 0 && b.y + b.R > 7.7) b.vy = b.y > 8.2 ? 0 : b.vy * Math.exp(-h * 30); /* nobody leaves the jar */ const v = Math.hypot(b.vx, b.vy); if (v > 26) { b.vx *= 26 / v; b.vy *= 26 / v; } }
     }
     for (const [a, b] of pairs) {
       if (a.merging && a.merging === b.merging) continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-4, p = (d * d + a.R * a.R - b.R * b.R) / (2 * d);
       a.near.push(dx / d, dy / d, p / a.R); b.near.push(-dx / d, -dy / d, (d - p) / b.R);
-      if (a.kind === b.kind && !a.merging && !b.merging && !a.held && !b.held && d < (a.R + b.R) * 1.005 && a.age > .06 && b.age > .06) { const m = { a, b, t: 0 }; a.merging = b.merging = m; this.merges.push(m); this.on.start?.(m); }
+      if ((a.kind === b.kind || a.wild || b.wild) && !a.merging && !b.merging && !a.held && !b.held && d < (a.R + b.R) * (a.wild || b.wild ? .985 : 1.005) && a.age > .06 && b.age > .06) { const m = { a, b, t: 0, kind: a.wild ? (b.wild ? 3 : b.kind) : a.kind }; a.merging = b.merging = m; this.merges.push(m); this.on.start?.(m); }
     }
     for (const b of B) { this.wallsNear(b); this.shape(b, dt); }
     for (const m of [...this.merges]) { const d = Math.hypot(m.a.x - m.b.x, m.a.y - m.b.y); if ((m.t > .19 && d < m.a.R * .5) || m.t > .4) { this.merges.splice(this.merges.indexOf(m), 1); this.fuse(m); } }
@@ -96,9 +96,21 @@ export class Jar {
   }
   fuse(m) {
     const { a, b } = m, wa = b.im / (a.im + b.im), x = a.x * wa + b.x * (1 - wa), y = a.y * wa + b.y * (1 - wa); this.b = this.b.filter(q => q !== a && q !== b);
-    const nb = this.on.fuse(a.kind, x, y, m);
+    const nb = this.on.fuse(m.kind, x, y, m);
     if (nb) { nb.grow = .7; nb.R = nb.R0 * .7; nb.vx = (a.vx + b.vx) * .25; nb.vy = (a.vy + b.vy) * .25 + 1.5; nb.a = (a.a + b.a) / 2; nb.landed = true; this.add(nb); const an = Math.atan2(b.y - a.y, b.x - a.x); this.poke(nb, Math.cos(an), Math.sin(an), -4); }
     this.blast(x, y, (nb ? nb.R0 : 3) * 2.1, nb ? 3.4 : 9, nb);
+  }
+  // Powers: each one is a short push on gravity or on the monsters, never a teleport, so the jelly stays believable.
+  power(b) { if (this.pow || b.merging) return false; this.pow = { b, k: b.kind, t: 0, x: b.x, y: b.y, n: 0 }; this.calm = 3.2; if (b.kind === 3) { b.vy = 12; this.poke(b, 0, 1, -6); } return true; }
+  runPower(dt) {
+    const p = this.pow, k = p.k, B = this.b, t = p.t += dt; if (B.includes(p.b)) { p.x = p.b.x; p.y = p.b.y; } this.gx = 0; this.gy = 1; let end = 1;
+    if (k === 3) { end = 1.3; if (!p.n && ((t > .3 && p.b.vy > -1 && p.b.vy < 1.5 && t > .55) || t > .85)) { p.n = 1; for (const o of B) { const j = 6.5 + Math.random() * 3; o.vy += j; o.vx += (Math.random() - .5) * 5; this.poke(o, 0, 1, 4); } this.on.power?.('slam', p); } }
+    if (k === 4) { end = 1.7; const e = Math.sin(Math.min(1, t / end) * Math.PI); this.gx = Math.sin(t * 7.4) * 1.5 * e; this.gy = 1 - .35 * e; }
+    if (k === 5) { end = 1.35; if (t < 1.05) { p.b.vx *= Math.exp(-dt * 14); p.b.vy *= Math.exp(-dt * 14); p.y = Math.min(p.y, 5); for (const o of B) if (o !== p.b) { const dx = p.x - o.x, dy = p.y + .4 - o.y, d = Math.hypot(dx, dy) || 1, a = 46 * dt; o.vx += dx / d * a + -dy / d * a * .45; o.vy += dy / d * a + dx / d * a * .45; } this.gy = .25; } else if (!p.n) { p.n = 1; this.blast(p.x, p.y, 4.5, 8, p.b); this.on.power?.('sneeze', p); } }
+    if (k === 6) { end = 1.5; const q = p.q || (p.q = B.filter(o => !o.merging && !o.wild && o !== p.b && o.kind < 3).sort((a, b) => a.kind - b.kind || a.y - b.y).slice(0, 7)); if (t > .3 + p.n * .13 && p.n < q.length) { const o = q[p.n++]; if (B.includes(o) && !o.merging) this.on.grow?.(o, p); } }
+    if (k === 7) { end = 2.7; const e = Math.min(1, t * 4, (end - t) * 2.5); this.gy = 1 - e; for (const o of B) { const c = Math.cos(o.x / W * Math.PI * .95), up = o.y > 6.6 ? -1 : c, a = dt * 15 * e; o.vy += (up * 3.6 - o.vy) * dt * 3.4 * e; o.vx += (Math.sin(t * 2.6 + o.id * 1.7) * 2.6 * (o.y > 4 ? 1 : .7) - o.vx) * dt * 3 * e; o.w += Math.sin(t * 3 + o.id) * a * .3; } }
+    if (k === 8) { end = 2.4; this.gy = .12; for (const o of B) { let m = null, bd = 1e9; for (const r of B) if (r !== o && r.kind === o.kind && !o.merging) { const d = Math.hypot(r.x - o.x, r.y - o.y); if (d < bd) { bd = d; m = r; } } if (m) { const a = 58 * dt; o.vx += (m.x - o.x) / bd * a; o.vy += (m.y - o.y) / bd * a; } else { o.vx *= Math.exp(-dt * 3); o.vy *= Math.exp(-dt * 3); } o.vx += Math.sin(t * 9 + o.id * 2) * dt * 16; } }
+    if (t >= end) { this.pow = null; this.gx = 0; this.gy = 1; this.calm = 1.6; }
   }
   blast(x, y, r, f, skip) { for (const o of this.b) if (o !== skip) { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy) || .01; if (d < r + o.R) { const k = f * Math.max(.15, 1 - d / (r + o.R)); o.vx += dx / d * k * .8; o.vy += dy / d * k * .8; this.poke(o, dx / d, dy / d, k * 1.4); } } }
 }

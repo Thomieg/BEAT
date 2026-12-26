@@ -1,7 +1,7 @@
 // Renderer. The room, shelf and jar are pre-rendered in Blender (art/scene.py) from the same camera; everything that moves is shaded live.
 import { KINDS, buildMesh, ZS } from './monsters.js';
 import { N as RAYS, place } from './jelly.js';
-const EYE = [0, 10, 40], TGT = [0, 5.5, 0], DIST = Math.hypot(40, 4.5), ROWS = 96;
+const EYE = [0, 10, 40], TGT = [0, 5.5, 0], DIST = Math.hypot(40, 4.5), ROWS = 128;
 const COMMON = `#version 300 es
 precision highp float; precision highp sampler2D;
 #define TAU 6.2831853
@@ -24,16 +24,26 @@ vec3 gummy(vec3 N,vec3 V,vec3 op,vec3 rfo,vec3 T,vec3 H,float R,float ao,float s
   vec3 back=lin(textureLod(uPlate,pl(s)+vec2(-N.x,N.y)*R*.035,4.6).rgb);
   vec3 nb=texture(uGlow,s+N.xy*R*uCrop.xy*0.+N.xy*R*.045).rgb;
   vec3 sig=-log(clamp(T,.02,.97)); 
-  if(glit>0.){vec3 q=op+rfo*.55;float n=ns(q*2.3+vec3(0,uTime*.05,0))*.65+ns(q*5.)*.35;sig=mix(sig,vec3(1.9,1.7,.12),smoothstep(.42,.62,n));sig=mix(sig,vec3(.05,1.4,.5),smoothstep(.6,.75,ns(q*2.+9.)));}
+  float tq=uTime;
+  if(glit>3.5)sig=mix(sig,-log(.55+.42*cos(TAU*(op.y*.35+op.x*.2+tq*.13+vec3(0,.33,.67)))),.55)*.8;
+  else if(glit>.5&&glit<1.5){vec3 q=op+rfo*.55;float n=ns(q*2.3+vec3(0,uTime*.05,0))*.65+ns(q*5.)*.35;sig=mix(sig,vec3(1.9,1.7,.12),smoothstep(.42,.62,n));sig=mix(sig,vec3(.05,1.4,.5),smoothstep(.6,.75,ns(q*2.+9.)));}
   vec3 ab=exp(-sig*(.55+tt*.75)), body=exp(-sig*1.35);
   float wr=.5+.5*dot(N,LW), foc=pow(max(dot(ex,-LW),0.),5.)*.9+pow(max(dot(N,normalize(vec3(.55,-.62,.42))),0.),3.)*.55;
   float lo=.5+.5*dot(N,normalize(vec3(.3,-.85,.25))), co=pow(nv,1.6); vec3 c=ab*back*(.28+1.15*lo*lo)*mix(1.,.72,co)+body*(.035+.66*wr*wr*wr*wr)*vec3(1.06,1.,.95)+body*max(dot(N,LAMP),0.)*vec3(.34,.18,.08)+mix(H,T,.35)*(body*.85+.12)*foc*1.7+nb*(ab*.22+.015);
   c+=mix(H,T,.5)*pow(1.-nv,2.2)*(.05+.2*wr);
+  if(glit>1.5&&glit<2.5){ // cooling crust over a molten middle
+    vec3 q=op*vec3(1.,.85,1.);float w=ns(q*1.7+vec3(0,-tq*.10,0)),n=ns(q*3.1+w*1.6+vec3(0,-tq*.12,tq*.03)),v=abs(n-.5),pu=.8+.2*sin(tq*2.1+w*9.);
+    float cr=smoothstep(.085,.0,v),ha=smoothstep(.24,.0,v),low=smoothstep(.5,-1.1,op.y);
+    vec3 rk=vec3(.05,.022,.026)*(.35+1.5*wr*wr)+vec3(.05,.015,.01)*ns(op*14.);
+    c=rk+vec3(1.,.16,.015)*ha*ha*(.35+.45*low)*pu+vec3(1.9,.72,.1)*cr*(.55+.5*low)*pu+vec3(.7,.12,.01)*pow(1.-nv,2.5)*.35+nb*.05;}
+  if(glit>2.5&&glit<3.5){ // mother of pearl
+    float f=ns(op*2.2+vec3(0,tq*.05,0))*.55+nv*.85+dot(N,LW)*.25;vec3 ir=.5+.5*cos(TAU*(f*1.35+vec3(0.,.33,.62)));
+    vec3 p=mix(vec3(.86,.8,.88),ir,.34+.3*pow(1.-nv,1.2));c=p*(.16+.72*wr*wr)+foc*vec3(.5,.36,.55)*.55+back*.10+nb*.12+ir*pow(1.-nv,2.)*.25;}
   // tiny air bubbles held inside
-  if(sug<.5)for(int i=0;i<7;i++){vec3 q=(h3(vec3(float(i)*7.3,T.g*31.,T.b*17.))-.5)*1.25;q.z*=.5;float r=.022+.035*h3(q*91.).x;vec3 d=q-op;float t=dot(d,rfo);vec3 e=d-rfo*t;float l=length(e)/r;if(t>0.&&l<1.){float rim=smoothstep(.55,.95,l)*smoothstep(1.,.93,l);c=mix(c,c*1.12+rim*H*.35,.8);c+=smoothstep(.35,.1,length(e/r-vec3(-.35,.4,0.)))*.55;}}
-  if(glit>0.)for(int L=0;L<3;L++){vec3 q=(op+rfo*(.12+.3*float(L)))*(5.+2.5*float(L));vec3 ce=floor(q),r=h3(ce+float(L)*17.);vec2 e=(q-ce).xy-.2-.6*r.xy;float tw=.35+.65*pow(.5+.5*sin(uTime*2.4+r.z*40.),3.);float st=max(0.,1.-length(e)*7.)+max(0.,1.-abs(e.x*e.y)*900.)*max(0.,1.-length(e)*4.)*.7;c+=st*tw*step(.5,r.z)*vec3(1.,.93,.8)*1.3;}
+  if(sug<.5&&(glit<1.5||glit>3.5))for(int i=0;i<7;i++){vec3 q=(h3(vec3(float(i)*7.3,T.g*31.,T.b*17.))-.5)*1.25;q.z*=.5;float r=.022+.035*h3(q*91.).x;vec3 d=q-op;float t=dot(d,rfo);vec3 e=d-rfo*t;float l=length(e)/r;if(t>0.&&l<1.){float rim=smoothstep(.55,.95,l)*smoothstep(1.,.93,l);c=mix(c,c*1.12+rim*H*.35,.8);c+=smoothstep(.35,.1,length(e/r-vec3(-.35,.4,0.)))*.55;}}
+  if(glit>.5&&(glit<1.5||glit>2.5&&glit<3.5))for(int L=0;L<(glit>2.?1:3);L++){vec3 q=(op+rfo*(.12+.3*float(L)))*(5.+2.5*float(L));vec3 ce=floor(q),r=h3(ce+float(L)*17.);vec2 e=(q-ce).xy-.2-.6*r.xy;float tw=.35+.65*pow(.5+.5*sin(uTime*2.4+r.z*40.),3.);float st=max(0.,1.-length(e)*7.)+max(0.,1.-abs(e.x*e.y)*900.)*max(0.,1.-length(e)*4.)*.7;c+=st*tw*step(.5,r.z)*vec3(1.,.93,.8)*1.3;}
   float fr=.055+.14*pow(1.-nv,4.); vec3 rr=reflect(-V,S);
-  vec3 sp=env(rr,sug>0.?2.2:.4)*fr*1.75+env(reflect(-V,N),4.2)*.035;
+  vec3 sp=env(rr,sug>0.?2.2:glit>1.5&&glit<2.5?3.:.4)*fr*1.75+env(reflect(-V,N),4.2)*.035;
   if(sug>0.){float g=smoothstep(.34,.12,gr),w2=max(dot(S,LW),0.);c=mix(c,c*.6+vec3(.2,.2,.3)*(.15+w2),g*(.5+.3*pow(1.-nv,2.)));c*=.82+.18*g;sp=sp*.4+vec3(1.,.97,.92)*pow(max(dot(S,normalize(LW+V)),0.),40.)*1.2*g*step(.5,fract(gh*31.));}
   return c*ao+sp*mix(.45,1.,ao);
 }
@@ -51,13 +61,13 @@ void main(){
   vN=vec3(nn,n.z/uA.z); vP=uPos.xyz+vec3(er*k,q.z*uA.z)*uPos.w; vO=aP; vC=vec2(g.w*w,r); gl_Position=uVP*vec4(vP,1.);
 }`;
 const BODYF = LIB + `
-uniform vec3 uTint,uHot; uniform vec4 uM,uM2,uFx,uE[3]; uniform vec4 uA; uniform vec4 uPos; // uM: mouth x,y,width,open  uM2: smile,teeth,blush,wobble  uFx: sugar,glitter,flash,hidden
+uniform vec3 uTint,uHot; uniform vec4 uM,uM2,uFx,uE[4]; uniform vec4 uA; uniform vec4 uPos; // uM: mouth x,y,width,open  uM2: smile,teeth,blush,wobble  uFx: sugar,glitter,flash,hidden
 in vec3 vP,vN,vO; in vec2 vC; out vec4 o;
 void main(){
   vec3 N=normalize(vN),V=normalize(uEye-vP); if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
   vec3 rf=refract(-V,N,.74),rfo=vec3(rf.x*uA.x+rf.y*uA.y,-rf.x*uA.y+rf.y*uA.x,rf.z);
   float ao=1.-.72*vC.x*smoothstep(.62,1.02,vC.y)*(1.-.55*max(N.z,0.));
-  float ey=0.; if(vO.z>0.)for(int i=0;i<3;i++)if(uE[i].z>0.){float d=length(vO.xy-uE[i].xy)-uE[i].z*uE[i].w;ey=max(ey,smoothstep(.13,-.02,d));} ao*=1.-.42*ey;
+  float ey=0.; if(vO.z>0.)for(int i=0;i<4;i++)if(uE[i].z>0.){float d=length(vO.xy-uE[i].xy)-uE[i].z*uE[i].w;ey=max(ey,smoothstep(.13,-.02,d));} ao*=1.-.42*ey;
   if(uFx.w>.5){vec3 c=vec3(.055,.03,.03)+env(reflect(-V,N),1.5)*(.03+.3*pow(1.-max(dot(N,V),0.),4.));o=vec4(outc(c),1);return;}
   vec3 c=gummy(N,V,vO,rfo,uTint,uHot,uPos.w,ao,uFx.x,uFx.y);
   if(vO.z>.05){
@@ -142,7 +152,7 @@ export async function createRenderer(cv, onProgress = () => { }) {
   // unit ball for eyes
   const bp = [], bi = []; for (let j = 0; j <= 16; j++) for (let i = 0; i <= 28; i++) { const a = j / 16 * Math.PI, b = i / 28 * Math.PI * 2; bp.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); if (j < 16 && i < 28) { const q = j * 29 + i; bi.push(q, q + 1, q + 29, q + 1, q + 30, q + 29); } }
   const inst = (max, floats) => ({ d: new Float32Array(max * floats), n: 0, max, f: floats, b: null });
-  const eyeI = inst(300, 16), glowI = inst(80, 8), spI = inst(400, 12), drI = inst(260, 12);
+  const eyeI = inst(330, 16), glowI = inst(130, 8), spI = inst(400, 12), drI = inst(260, 12);
   const eyeV = gl.createVertexArray(); gl.bindVertexArray(eyeV); buf(new Float32Array(bp)); attr(0, 3); buf(new Uint16Array(bi), gl.ELEMENT_ARRAY_BUFFER); eyeI.b = buf(eyeI.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) attr(1 + i, 4, 64, i * 16, 1);
   const Q = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), quadV = gl.createVertexArray(); gl.bindVertexArray(quadV); buf(Q); attr(0, 2);
   const qi = (I, n) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); buf(Q); attr(0, 2); I.b = buf(I.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < n; i++) attr(1 + i, 4, n * 16, i * 16, 1); return v; };
@@ -165,7 +175,7 @@ export async function createRenderer(cv, onProgress = () => { }) {
     eyeI.n = 0;
     list.forEach((b, r) => { const o = (row0 + r) * RAYS * 4; for (let i = 0; i < RAYS; i++) { const s = b.s, j = o + i * 4; ringD[j] = s[i]; ringD[j + 1] = (s[(i + 1) % RAYS] - s[(i + RAYS - 1) % RAYS]) / (2 * Math.PI * 2 / RAYS); ringD[j + 2] = b.gap[i]; ringD[j + 3] = b.con[i]; } });
     if (!list.length) return; gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row0, RAYS, list.length, gl.RGBA, gl.FLOAT, ringD, row0 * RAYS * 4);
-    const u = use(P.body), E = new Float32Array(12);
+    const u = use(P.body), E = new Float32Array(16);
     list.forEach((b, r) => {
       const k = KINDS[b.kind], F = b.face, z = b.z || 0, ca = Math.cos(b.a), sa = Math.sin(b.a), sc = b.shrink ?? 1; E.fill(0);
       mesh[b.kind].eyes.forEach((e, i) => {
@@ -186,7 +196,7 @@ export async function createRenderer(cv, onProgress = () => { }) {
       time = t; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, glowF); gl.viewport(0, 0, gw, gh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-      glowI.n = 0; for (const b of jar) push(glowI, b.x, b.y, 0, b.R, ...KINDS[b.kind].tint.map(v => v * v), .7); for (const l of lights) push(glowI, ...l); quads(P.glow, glowV, glowI);
+      glowI.n = 0; for (const b of jar) push(glowI, b.x, b.y, 0, b.R, ...(KINDS[b.kind].glow || KINDS[b.kind].tint).map(v => v * v), .7); for (const l of lights) push(glowI, ...l); quads(P.glow, glowV, glowI);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowT); gl.disable(gl.BLEND);
       gl.clear(gl.DEPTH_BUFFER_BIT); full(P.plate); gl.enable(gl.DEPTH_TEST);
       bodies(jar, 0);
@@ -194,7 +204,7 @@ export async function createRenderer(cv, onProgress = () => { }) {
       gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); drI.n = 0; for (const d of drops) push(drI, ...d); gl.disable(gl.DEPTH_TEST); quads(P.drop, drVa, drI);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); full(P.front);
       gl.blendFunc(gl.ONE, gl.ONE); spI.n = 0; for (const d of sprites) push(spI, ...d); quads(P.sp, spVa, spI);
-      if (top.length) { for (const d of topSprites) push(spI, ...d); quads(P.sp, spVa, spI); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); bodies(top, 60); }
+      if (top.length) { for (const d of topSprites) push(spI, ...d); quads(P.sp, spVa, spI); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); bodies(top, 108); }
       gl.depthMask(true);
     },
   };
