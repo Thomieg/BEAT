@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Surfer Up</title>
+<meta name="claude:search" content="Surfer Up is an endless 3D arcade game about a penguin riding a saucer. You steer across rainy rooftops, a snow farm and an acid castle, hit yellow launch pads, smash through windows, flip for tricks, grab fish and dive into a giant toilet to reach the next world. It plays like an endless runner or a sledding game, on a phone or a computer.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="Surfer Up game view"></canvas>
+<div id="lines"></div>
+<div id="hud" hidden>
+  <div id="score"><b id="sc">0</b><span id="mult"></span></div>
+  <div id="right"><span id="fish"><svg viewBox="0 0 32 20"><path d="M2 10C8 0 19 0 24 8l7-6v16l-7-6C19 20 8 20 2 10Z" fill="#ffb52e"/><circle cx="8.5" cy="8.5" r="1.8" fill="#23262e"/></svg><b id="fi">0</b></span><span id="lives"></span></div>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg></button>
+  <div id="pops"></div><div id="world"></div><div id="hint"></div>
+</div>
+<div id="swirl"></div><div id="iris"></div>
+<main id="menu">
+  <h1><span>Surfer</span> <span>Up</span></h1>
+  <div class="foot">
+    <p id="best"></p>
+    <button id="play" class="big">Play</button>
+    <div class="row" id="worlds" role="group" aria-label="Start in"></div>
+    <div class="row" id="shop" role="group" aria-label="Saucer"></div>
+    <p class="how"><span class="t">Drag to steer. Tap to hop, tap again in the air to flip.</span><span class="k">Arrow keys or A and D steer. Space hops, and flips in the air. P pauses.</span></p>
+  </div>
+</main>
+<section id="over" class="panel" hidden><h2 id="ot">Wiped out</h2><div id="os">0</div><p id="ob"></p><dl id="ol"></dl><button id="again" class="big">Go again</button><button id="home" class="alt">Menu</button></section>
+<section id="paused" class="panel" hidden><h2>Paused</h2><button id="resume" class="big">Keep surfing</button><div class="row"><button id="mus" class="alt"></button><button id="snd" class="alt"></button></div><button id="quit" class="alt">Quit to menu</button></section>
+<p id="load">Filling the bathtub…</p>
+<script type="module" src="game.js"></script>
+</body>
+</html>
