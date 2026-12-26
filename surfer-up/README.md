@@ -10,3 +10,13 @@ Play it by serving this folder (`npx serve surfer-up`) and opening `index.html`.
 - `game.js`: movement, camera, trail, scoring, menus, controls.
 - `sound.js`: synthesized effects and the surf-rock loop.
 - `three.module.min.js`: three.js r170 (MIT).
+
+## Gut Run and Kidney Run
+
+Two study runs on the same engine. One patient per lap: surf the organ, spot the finding, dive into one of three toilets for the diagnosis, then steer into one of three pills for the treatment.
+
+- `gut.js` and `kid.js` build each segment. `b.cs.find` (from the patient) decides which lesion is drawn.
+- `cases.js` and `kidcases.js` hold all the medicine: patients, clues, answers, explanations, segment facts, and what each segment absorbs. `dx[0]` and `rx[0]` are correct; the game shuffles them. **Written from memory. Check every line against UWorld.**
+- A wrong diagnosis costs one saucer and never stops the ride. A right one wins one back. A wrong treatment only drops the combo. Missed patients come back after two others and carry over between games.
+- Correct nutrients, fish and tricks fill the bar for a rainbow rush. Tap as a peristalsis wave lifts you to catch it.
+- Keys 1, 2, 3 (or the buttons) steer to an answer.

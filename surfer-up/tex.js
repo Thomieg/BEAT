@@ -140,6 +140,12 @@ const P = {
   },
   hay(x, S) { x.fillStyle = '#c79a4a'; x.fillRect(0, 0, S, S); for (let i = 0; i < 2200; i++) { x.strokeStyle = pick(['#e7c26e', '#a87a30', '#f4dc94', '#8a6226']); x.lineWidth = 1.5; const a = R() * S, b = R() * S; x.beginPath(); x.moveTo(a, b); x.lineTo(a + rr(-14, 14), b + rr(4, 20)); x.stroke(); } },
   darkwood(x, S) { x.fillStyle = '#5a3a28'; x.fillRect(0, 0, S, S); for (let i = 0; i < 60; i++) { x.fillStyle = rgb(rr(40, 130), rr(26, 80), rr(18, 50), .25); x.fillRect(R() * S, 0, rr(2, 12), S); } grain(x, S, S, 18); },
+  muc(x, S) { // wet lining, tinted per organ
+    x.fillStyle = '#efe3e0'; x.fillRect(0, 0, S, S);
+    blotch(x, S, S, 110, 14, 80, [[255, 250, 246], [214, 186, 184], [236, 206, 202], [255, 236, 230]], .4);
+    for (let i = 0; i < 16; i++) { let a = R() * S, b = R() * S, q = R() * 6.28, w = rr(1.5, 4); for (let k = 0; k < 16; k++) { q += rr(-.6, .6); const c = a + Math.cos(q) * 17, d = b + Math.sin(q) * 17; x.strokeStyle = `rgba(176,60,80,${.34 - k * .018})`; x.lineWidth = w * (1 - k / 18); for (const o of [-S, 0, S]) for (const e of [-S, 0, S]) { x.beginPath(); x.moveTo(a + o, b + e); x.lineTo(c + o, d + e); x.stroke(); } a = c; b = d; } }
+    for (let i = 0; i < 240; i++) { x.fillStyle = 'rgba(255,255,255,.3)'; x.beginPath(); x.ellipse(R() * S, R() * S, rr(1, 5), rr(1, 2.5), R() * 3, 0, 7); x.fill(); }
+  },
   water(x, S) {
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, S, S);
     blotch(x, S, S, 60, 20, 90, [[200, 220, 240]], .35);
@@ -152,7 +158,7 @@ const P = {
 };
 
 // metres covered by one repeat of each texture
-export const SCALE = { metal: 7, stone: 5, brick: 4, roof: 5, facade: 7, glassb: 12, wood: 5, barnin: 5, barn: 5, barnred: 5, snow: 9, ice: 13, rock: 7, castle: 7, tile: 3.4, plaster: 7, concrete: 6, hay: 3, darkwood: 4, water: 16, pad: 1, white: 1 };
+export const SCALE = { metal: 7, stone: 5, brick: 4, roof: 5, facade: 7, glassb: 12, wood: 5, barnin: 5, barn: 5, barnred: 5, snow: 9, ice: 13, rock: 7, castle: 7, tile: 3.4, plaster: 7, concrete: 6, hay: 3, darkwood: 4, water: 16, muc: 11, pad: 1, white: 1 };
 
 export function makeTextures(aniso) {
   srand(4242); const out = {};
@@ -208,6 +214,8 @@ export const SKY = {
     const g = x.createLinearGradient(0, hz - 70, 0, hz + 60); g.addColorStop(0, 'rgba(236,214,222,0)'); g.addColorStop(1, 'rgba(120,150,170,1)'); x.fillStyle = g; x.fillRect(0, hz - 70, W, 400);
   },
 };
+SKY.gut = (x, W, H) => { grad(x, W, H, [[0, '#3a0f1b'], [.6, '#6d2434'], [.76, '#8a3344'], [1, '#4a1522']]); };
+SKY.kidney = (x, W, H) => { grad(x, W, H, [[0, '#2e1230'], [.6, '#5a2844'], [.76, '#7a3a58'], [1, '#3a1830']]); };
 export function makeSky(kind) {
   srand(99 + kind.length); const [c, x] = cv(2048, 1024); SKY[kind](x, 2048, 1024);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); return t;

@@ -6,14 +6,14 @@ import { R, rr, pick } from './tex.js';
 const flat = () => 0;
 const clear = (b, x, s, half) => Math.abs(x - b.path(s)) > half;
 // scatter things while keeping the clear path open
-function scatter(b, s0, s1, gap, put, half = 1.2, tries = 2, w = 11) {
+export function scatter(b, s0, s1, gap, put, half = 1.2, tries = 2, w = 11) {
   for (let s = s0; s < s1; s += gap * rr(.8, 1.2)) for (let i = 0; i < tries; i++) { const x = rr(-w, w); if (clear(b, x, s, half + 2.3)) { put(x, s); break; } }
 }
 // something close to the path so you have to look
-function pinch(b, s, put, half = 1.2) { const p = b.path(s), side = p > 0 ? -1 : 1; put(p + side * (half + 2.2), s); }
+export function pinch(b, s, put, half = 1.2) { const p = b.path(s), side = p > 0 ? -1 : 1; put(p + side * (half + 2.2), s); }
 
 // ================= rooms shared by every world =================
-function room(b, s0, s1, hw, h, wall, floor, lampS = 9, tint = '#e8e2d0') {
+export function room(b, s0, s1, hw, h, wall, floor, lampS = 9, tint = '#e8e2d0') {
   b.ground(-hw, hw, s0, s1, flat, floor, floor === 'wood' ? 'wood' : 'tile', { ns: 4, tint });
   const c = (s0 + s1) / 2, L = s1 - s0;
   for (const s of [-1, 1]) b.box(wall, s * (hw + .5), 0, c, 1, h, L, { tint });
@@ -48,7 +48,7 @@ export function toilet(b) {
   b.pad(0, 0, 53, { s: 69.5, y: 3, H: 4.4, n: 5, spin: 1 }, 6); b.put(PF.toilet, 0, 0, 70); b.warp = 66; b.boss = 1;
 }
 export function pipe(b) { // half-pipe: ride up the walls
-  const RAD = 6.6, L = 112, O = 72; b.begin(L, 0, 5.4, 15); b.xmax = 5.9; b.pipe = 1;
+  const RAD = 6.6, L = b.long ? 150 : 112, O = b.long ? 110 : 72; b.begin(L, 0, 5.4, 15); b.xmax = 5.9; b.pipe = 1;
   const f = x => { const q = Math.min(Math.abs(x), 6.3); return RAD - Math.sqrt(RAD * RAD - q * q); };
   const lean = s => Math.sin(s / 17) * 0; b.ground(-6.3, 6.3, 0, L, f, 'concrete', 'stone', { nx: 18, ns: 14, tint: '#d6c6b2', shade: (x, s) => s < O ? .85 + .5 * (s / O) : 1.35 });
   const seg = 20, N = 16; for (let j = 0; j < O / 6; j++) for (let i = 0; i < N; i++) { // closed roof, with skylights
@@ -58,13 +58,13 @@ export function pipe(b) { // half-pipe: ride up the walls
   b.box('stone', -11, -12, O + 1, 9, 26, 2, { hit: 0 }); b.box('stone', 11, -12, O + 1, 9, 26, 2, { hit: 0 }); b.box('stone', 0, 13.1, O + 1, 14, 6, 2, { hit: 0 });
   for (let s = O + 8; s < L; s += 14) for (const x of [-6.4, 6.4]) b.box('darkwood', x, -14, s, .7, 20.5, .7, { hit: 0 });
   // a fish line that swings up both walls
-  for (let i = 0; i < 26; i++) { const s = 12 + i * 3.5, x = Math.sin(s / 11) * 4.6; b.fish.push([x, f(x) + .8, s]); }
+  for (let i = 0; i < (b.long ? 14 : 26); i++) { const s = 12 + i * 3.5, x = Math.sin(s / 11) * 4.6; b.fish.push([x, f(x) + .8, s]); }
   b.exitY = -7; b.px = 0; b.box('concrete', 0, -9, L - .4, 12.4, 9, .8, { hit: 0, dark: .3 });
 }
 
 // ================= 1. rainy rooftops =================
 const roofs = {
-  id: 'roofs', name: 'Rainy Rooftops', wall: 'stone', surf: 'wet', fog: '#b4bcc4', near: 60, far: 330, sunC: '#ffe2b8', sunI: 2.3, hemi: ['#c3d3e6', '#5d5450', 1.55], sunD: [-.55, .8, .35], top: '#7f97b4',
+  id: 'roofs', name: 'Rainy Rooftops', short: 'Rooftops', wall: 'stone', surf: 'wet', fog: '#b4bcc4', near: 60, far: 330, sunC: '#ffe2b8', sunI: 2.3, hemi: ['#c3d3e6', '#5d5450', 1.55], sunD: [-.55, .8, .35], top: '#7f97b4',
   floor(b, a, z) { b.ground(-26, 26, a, z, flat, 'metal', 'wet', { nx: 6, ns: Math.ceil((z - a) / 12) }); },
   ledge(b) { b.box('stone', 0, b.exitY - 3, b.len - .4, 52, -b.exitY + 3.02, .8, { hit: 0 }); },
   sides(b, a, z) {
@@ -104,7 +104,7 @@ const roofs = {
 const hills = (b, L, amp) => { const p = rr(0, 6), q = rr(0, 6); return (x, s) => { const e = Math.sin(Math.PI * Math.min(1, Math.max(0, s / L))) ** 2, t = Math.max(0, Math.abs(x) - 13); return amp * e * (Math.sin(s * .13 + p) + .5 * Math.sin(s * .07 + x * .12 + q)) + t * t * .012; }; };
 const snowtint = (x, s) => .93 + .07 * Math.sin(x * .4 + s * .15);
 const farm = {
-  id: 'farm', name: 'Snow Farm', wall: 'barn', surf: 'snow', fog: '#cfe5fa', near: 70, far: 340, sunC: '#fff2dc', sunI: 2.5, hemi: ['#a9cdff', '#c3d2f2', 1.5], sunD: [.6, .75, .3], top: '#2f86dc',
+  id: 'farm', name: 'Snow Farm', short: 'Farm', wall: 'barn', surf: 'snow', fog: '#cfe5fa', near: 70, far: 340, sunC: '#fff2dc', sunI: 2.5, hemi: ['#a9cdff', '#c3d2f2', 1.5], sunD: [.6, .75, .3], top: '#2f86dc',
   floor(b, a, z, f = flat) { b.f = f; b.ground(-42, 42, a, z, f, 'snow', 'snow', { nx: 28, ns: Math.ceil((z - a) / 3), shade: snowtint }); },
   ledge(b) { b.box('snow', 0, b.exitY - 3, b.len - .4, 84, -b.exitY + 2.98, .8, { hit: 0, tint: '#c4d6f4', dark: .9 }); },
   sides(b, a, z) {
@@ -148,7 +148,7 @@ let THREE_; export const setThree = t => { THREE_ = t; };
 
 // ================= 3. acid castle =================
 const tiki = {
-  id: 'tiki', name: 'Acid Castle', wall: 'castle', surf: 'ice', fog: '#8d93ab', near: 55, far: 300, sunC: '#ffd9c4', sunI: 2, hemi: ['#c9c0e6', '#4f7a72', 1.6], sunD: [-.5, .7, .5], top: '#4b4a6b',
+  id: 'tiki', name: 'Acid Castle', short: 'Castle', wall: 'castle', surf: 'ice', fog: '#8d93ab', near: 55, far: 300, sunC: '#ffd9c4', sunI: 2, hemi: ['#c9c0e6', '#4f7a72', 1.6], sunD: [-.5, .7, .5], top: '#4b4a6b',
   floor(b, a, z, f = flat) { b.f = f; b.ground(-15, 15, a, z, f, 'ice', 'ice', { nx: 10, ns: Math.ceil((z - a) / 4), tint: '#dbe9f8' }); for (const s of [-1, 1]) { const g = (x, q) => f(x, q) + (Math.abs(x) - 13) * .16; s < 0 ? b.ground(-44, -13, a, z, g, 'snow', 'snow', { nx: 6, ns: 6, tint: '#dfe6f6' }) : b.ground(13, 44, a, z, g, 'snow', 'snow', { nx: 6, ns: 6, tint: '#dfe6f6' }); } },
   ledge(b) { b.box('rock', 0, b.exitY - 3, b.len - .4, 88, -b.exitY + 2.98, .8, { hit: 0 }); },
   sides(b, a, z, y0 = 0) { for (const sd of [-1, 1]) for (let s = a + 3; s < z; s += rr(5, 9)) { const x = sd * rr(15, 21), k = R(), y = y0 + (Math.abs(x) - 13) * .16 - .1; if (k < .5) b.put(pick(PF.palms), x, y, s, rr(0, 6), rr(.85, 1.25)); else if (k < .75) b.put(pick(PF.rocks), x, y - .4, s, rr(0, 6), rr(1.8, 3.4)); else b.put(PF.fern, x, y, s, rr(0, 6), 1.4); if (R() < .35) b.put(PF.tower, sd * rr(31, 40), y0 - 1, s, 0, rr(.9, 1.5)); if (R() < .4) b.put(pick(PF.rocks), sd * rr(25, 32), y0, s, rr(0, 6), rr(5, 8)); } },
