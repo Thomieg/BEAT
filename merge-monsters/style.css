@@ -10,6 +10,9 @@ h1,h2,#score,#oScore,#chain,#rName,#floats b,strong{font-family:'Titan One',Nuni
 #score{font-size:clamp(38px,11vw,52px);line-height:1;text-shadow:var(--sh);text-align:left;font-variant-numeric:tabular-nums}
 #best{font-weight:900;text-align:left;text-shadow:0 1px 8px rgba(20,12,20,.9)}
 #nextWrap{position:absolute;display:flex;align-items:center;gap:7px;}#next{display:block;width:var(--nx,54px);height:var(--nx,54px);border-radius:50%;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.5),rgba(255,255,255,.1) 42%,rgba(255,255,255,.2));box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),inset 0 -8px 16px rgba(255,210,150,.25),0 6px 18px rgba(20,12,20,.35)}
+#sign{position:absolute;pointer-events:none;overflow:visible;transform:rotate(-3deg);transform-origin:20% 60%;filter:drop-shadow(0 4px 7px rgba(20,8,4,.5))}#sign.go{animation:sg .9s}
+#sign .tw{transform-box:fill-box;transform-origin:center;animation:tw 2.6s infinite}#sign .b{animation-delay:1.3s}
+@keyframes sg{20%{transform:rotate(7deg) scale(1.14)}45%{transform:rotate(-9deg) scale(1.08)}70%{transform:rotate(2deg)}}@keyframes tw{0%,60%,100%{transform:scale(0)}78%{transform:scale(1) rotate(35deg)}}
 #nextWrap small{font-size:14px;font-weight:900;text-shadow:0 1px 8px rgba(20,12,20,.9)}
 #mute{position:absolute;right:max(66px,calc(50% - 254px));top:calc(10px + var(--st));width:48px;height:48px;border:0;border-radius:50%;background:rgba(42,23,18,.3);cursor:pointer}
 body:not(.play) #mute,body:not(.play) #home{display:none}
@@ -38,4 +41,4 @@ body:not(.play) #mute,body:not(.play) #home{display:none}
 button:focus-visible{outline:4px solid #ffd34d;outline-offset:3px}
 #load{position:absolute;inset:0;background:#2b4a5c}#load div{width:200px;height:12px;border-radius:6px;background:rgba(0,0,0,.3);margin:32px auto;overflow:hidden}#bar{display:block;height:100%;background:#ffd34d;transform:scaleX(0);transform-origin:left;transition:transform .2s}
 #err{position:absolute;inset:40% 24px auto;background:var(--ink);border-radius:16px;padding:16px}
-@media(prefers-reduced-motion:reduce){#tip{animation:none}}
+@media(prefers-reduced-motion:reduce){#tip,#sign.go,#sign .tw{animation:none}}
