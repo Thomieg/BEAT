@@ -1,0 +1,43 @@
+// Everything is synthesised: wet blorps for merges, soft thuds for landings, a slow music-box loop underneath.
+let ac, out, mus, sfx, noise, on = true, next = 0, step = 0, lastHit = 0, hush = 1;
+const P = [0, 2, 4, 7, 9], hz = n => 261.63 * 2 ** (n / 12), deg = n => P[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5);
+function osc(type, f0, f1, glide, len, vol, t, dest = sfx, att = .005) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + glide); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0006, t + len); o.connect(g); g.connect(dest); o.start(t); o.stop(t + len + .02); }
+function nz(t, len, f0, f1, vol, type = 'lowpass', q = 1, dest = sfx) { const s = ac.createBufferSource(), g = ac.createGain(), b = ac.createBiquadFilter(); s.buffer = noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0006, t + len); s.connect(b); b.connect(g); g.connect(dest); s.start(t, Math.random() * .5); s.stop(t + len + .02); }
+const bell = (n, v, t, d = mus) => { osc('sine', hz(n), hz(n), 0, 1.1, v, t, d); osc('sine', hz(n) * 4, hz(n) * 4, 0, .16, v * .22, t, d); };
+const ready = () => ac && ac.state === 'running';
+export const Sound = {
+  get on() { return on; }, set(v) { on = v; if (ac) out.gain.setTargetAtTime(v ? .85 : 0, ac.currentTime, .03); },
+  unlock() {
+    if (!ac) {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { }
+      ac = new A(); out = ac.createGain(); out.gain.value = on ? .85 : 0; const c = ac.createDynamicsCompressor(); c.threshold.value = -15; c.ratio.value = 5; mus = ac.createGain(); mus.gain.value = .55; sfx = ac.createGain(); mus.connect(c); sfx.connect(c); c.connect(out); out.connect(ac.destination);
+      noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; next = ac.currentTime + .1; setInterval(sched, 80);
+    }
+    if (ac.state !== 'running') ac.resume().catch(() => { });
+  },
+  pause(p) { if (ac) p ? ac.suspend() : ac.resume(); },
+  danger(v) { hush = 1 - v * .7; if (ac) mus.gain.setTargetAtTime(.55 * hush, ac.currentTime, .2); },
+  drop() { if (!ready()) return; const t = ac.currentTime; osc('sine', 520, 260, .09, .13, .16, t); },
+  hit(size, v) { if (!ready()) return; const t = ac.currentTime; if (t - lastHit < .035) return; lastHit = t; const a = Math.min(1, v / 14); osc('sine', 260 - size * 85, 90 - size * 22, .07, .12 + size * .05, .05 + a * .28, t); nz(t, .06 + size * .02, 900 - size * 200, 200, .05 + a * .16); },
+  stretch(k) { if (!ready()) return; const t = ac.currentTime; osc('sine', 150 - k * 9, 420 - k * 30, .16, .18, .13, t); nz(t, .17, 300, 1500, .09, 'bandpass', 5); },
+  merge(k, combo) {
+    if (!ready()) return; const t = ac.currentTime, n = deg(k + Math.min(combo, 9) * 1 - 1);
+    osc('sine', 420 - k * 38, 110 - k * 9, .11, .2 + k * .03, .4, t); osc('sine', 130, 640 - k * 40, .06, .09, .2, t + .05); nz(t, .14, 2400, 300, .16, 'bandpass', 2);
+    [0, 2, 4].slice(0, k > 2 ? 3 : 2).forEach((o, i) => bell(deg(k + Math.min(combo, 9) - 1 + o), .15 - i * .03, t + .05 + i * .06, sfx)); if (k > 3) { osc('sine', 90, 36, .4, .6, .5, t); }
+  },
+  reveal(k) { if (!ready()) return; const t = ac.currentTime;[0, 2, 4, 5, 7, 9].forEach((o, i) => bell(deg(k + o), .12, t + .12 + i * .075, sfx)); nz(t, .7, 600, 7000, .06, 'bandpass', 2); },
+  pop(i) { if (!ready()) return; const t = ac.currentTime; osc('sine', 300 + i * 26, 700 + i * 40, .05, .09, .22, t); nz(t, .05, 3000, 900, .12, 'bandpass', 1.5); },
+  over() { if (!ready()) return; const t = ac.currentTime;[7, 4, 2, 0].forEach((n, i) => bell(n - 5, .2, t + i * .2, sfx)); },
+  big() { if (!ready()) return; const t = ac.currentTime; osc('sine', 120, 28, .7, 1, .7, t); nz(t, .9, 5000, 200, .3);[0, 2, 4, 5, 7, 9, 10, 12].forEach((o, i) => bell(deg(o), .13, t + i * .06, sfx)); },
+};
+const CH = [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 5], [-5, -1, 2, 7]], MEL = [4, -9, 2, -9, 5, 4, -9, 2, 0, -9, 2, 4, -9, -9, 1, -9];
+function sched() {
+  if (!ready()) return; if (next < ac.currentTime - .3) next = ac.currentTime + .05; const d = 60 / 82 / 2;
+  while (next < ac.currentTime + .25) {
+    const s = step % 8, bar = Math.floor(step / 8) % 4, c = CH[bar], t = next + (s % 2 ? d * .16 : 0);
+    if (s === 0) { c.forEach((n, i) => osc('triangle', hz(n - 12), hz(n - 12), 0, d * 7, .055, t + i * .03, mus, .09)); osc('sine', hz(c[0] - 24), hz(c[0] - 24), 0, d * 3, .26, t, mus, .02); }
+    if (s === 5) osc('sine', hz(c[2] - 24), hz(c[2] - 24), 0, d * 2, .18, t, mus, .02);
+    if (s === 0 || s === 5) osc('sine', 95, 42, .08, .16, .3, t, mus); if (s === 4) nz(t, .1, 1500, 700, .09, 'bandpass', 1, mus); if (s % 2) nz(t, .025, 7000, 6000, .028, 'highpass', 1, mus);
+    const m = MEL[(step + (Math.floor(step / 32) % 2) * 3) % 16]; if (m > -9 && Math.floor(step / 64) % 3 !== 2) bell(deg(m + 5) + (bar === 3 ? -1 : 0) * 0, .085, t); next += d; step++;
+  }
+}

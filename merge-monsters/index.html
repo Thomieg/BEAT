@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Merge Monsters</title>
+<meta name="claude:search" content="A one-thumb physics puzzle game. You drop squishy, glossy gummy monsters into a glass jar on a cozy shelf, and two of the same kind melt together into a bigger, stranger one. Seven monsters with moving eyes and faces, chains, and a jar that must not overflow. Similar in genre to fruit-dropping merge games.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2b4a5c">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Titan+One&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="Glass jar of gummy monsters. Drag to aim, let go to drop."></canvas>
+<div id="floats"></div>
+<div id="hud" hidden>
+  <div><div id="score">0</div><div id="best"></div></div>
+  <div id="nextWrap"><span id="next"></span><small>Next</small></div>
+</div>
+<button id="mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9z"/><path class="w" d="M16 8.500a5 5 0 0 1 0 7M18.500 6a8.500 8.500 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+<div id="chain"></div>
+<div id="reveal"><b id="rName"></b><p id="rNote"></p></div>
+<main id="title" hidden><h1>Merge<br>Monsters</h1><p>Drag to aim, let go to drop.<br>Two of a kind melt into something bigger.</p><strong>Tap to start</strong></main>
+<section id="over" hidden><h2>Jar’s full!</h2><div id="oScore"></div><p id="oBest"></p><button id="again">Fill it again</button></section>
+<div id="load"><h1>Merge<br>Monsters</h1><div><i id="bar"></i></div></div>
+<p id="err" hidden></p>
+<script type="module" src="game.js"></script>
+</body>
+</html>

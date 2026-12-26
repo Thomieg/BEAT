@@ -1,0 +1,33 @@
+:root{--milk:#fff6e6;--ink:#2a1712;--jam:#e8304f;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sh:0 2px 0 rgba(42,23,18,.55),0 6px 22px rgba(20,12,20,.6)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#2b2530;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{position:fixed;inset:0;font:700 16px/1.4 Nunito,system-ui,sans-serif;color:var(--milk);text-align:center}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,#score,#oScore,#chain,#rName,#floats b,strong{font-family:'Titan One',Nunito,system-ui,sans-serif;font-weight:400}
+#hud,#floats,#title,#reveal,#chain{position:absolute;inset:0;pointer-events:none}
+#hud{padding:calc(12px + var(--st)) 16px 0;display:flex;justify-content:space-between;align-items:flex-start;max-width:640px;margin:auto}
+#score{font-size:clamp(38px,11vw,52px);line-height:1;text-shadow:var(--sh);text-align:left;font-variant-numeric:tabular-nums}
+#best{font-weight:900;text-align:left;text-shadow:0 1px 8px rgba(20,12,20,.9)}
+#nextWrap{width:68px}#next{display:block;width:68px;height:68px;border-radius:50%;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.5),rgba(255,255,255,.1) 42%,rgba(255,255,255,.2));box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),inset 0 -8px 16px rgba(255,210,150,.25),0 6px 18px rgba(20,12,20,.35)}
+#nextWrap small{font-size:14px;font-weight:900;text-shadow:0 1px 8px rgba(20,12,20,.9)}
+#mute{position:absolute;left:max(12px,calc(50% - 308px));top:calc(92px + var(--st));width:48px;height:48px;border:0;border-radius:50%;background:rgba(42,23,18,.3);cursor:pointer}
+body:not(.play) #mute{display:none}
+#mute svg{width:24px;fill:var(--milk);stroke:var(--milk);stroke-width:2;stroke-linecap:round}#mute .w,#mute .x{fill:none}#mute .x,#mute.off .w{display:none}#mute.off .x{display:block}
+#floats b{position:absolute;transform:translate(-50%,-50%);font-size:24px;text-shadow:var(--sh);animation:up .95s both cubic-bezier(.2,.8,.3,1)}#floats .hot{font-size:34px;color:#ffd34d}
+@keyframes up{0%{opacity:0;transform:translate(-50%,0) scale(.4)}18%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-240%) scale(.9)}}
+#chain{top:19%;bottom:auto;font-size:34px;color:#ffd34d;text-shadow:var(--sh);opacity:0}#chain.go{animation:ch 1.1s both}
+@keyframes ch{0%{opacity:0;transform:scale(1.8)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
+#title,#load{padding:calc(7vh + var(--st)) 20px 0}
+#title h1,#load h1{font-size:clamp(52px,17vw,88px);line-height:.92;color:var(--milk);text-shadow:0 3px 0 #c9203f,0 6px 0 #8f1430,0 14px 30px rgba(20,12,20,.6)}
+#title p{margin-top:16px;font-size:17px;text-shadow:0 1px 10px rgba(20,12,20,1),0 0 3px rgba(20,12,20,.8)}
+#title strong{position:absolute;left:0;right:0;top:47%;font-size:26px;text-shadow:var(--sh);animation:br 1.8s ease-in-out infinite}@keyframes br{50%{transform:scale(1.07)}}
+#reveal{top:58%;opacity:0}#reveal.go{animation:rv 1.85s both}#rName{font-size:52px;line-height:1;display:block;text-shadow:0 3px 0 rgba(42,23,18,.7),0 8px 26px rgba(20,12,20,.9)}#rNote{font-size:18px;font-weight:900;text-shadow:0 1px 3px #1c0f14,0 0 14px #1c0f14}
+@keyframes rv{0%{opacity:0;transform:translateY(30px) scale(.7)}18%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(40px) scale(.6)}}
+#over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(42,18,24,.72),rgba(42,18,24,.25));animation:fade .4s}@keyframes fade{from{opacity:0}}
+#over h2{font-size:40px;text-shadow:var(--sh)}#oScore{font-size:clamp(64px,22vw,104px);line-height:1;color:#ffd34d;text-shadow:0 4px 0 #a5541a,0 12px 34px rgba(20,12,20,.7)}#oBest{font-size:19px;font-weight:900}
+#again{font:400 26px/1 'Titan One',Nunito,sans-serif;color:var(--milk);background:var(--jam);border:0;border-radius:24px;min-height:72px;padding:0 34px;margin-top:20px;box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -5px 0 rgba(90,5,25,.45),0 10px 26px rgba(20,12,20,.5);cursor:pointer;transition:transform .1s}#again:active{transform:scale(.95)}
+button:focus-visible{outline:4px solid #ffd34d;outline-offset:3px}
+#load{position:absolute;inset:0;background:#2b4a5c}#load div{width:200px;height:12px;border-radius:6px;background:rgba(0,0,0,.3);margin:32px auto;overflow:hidden}#bar{display:block;height:100%;background:#ffd34d;transform:scaleX(0);transform-origin:left;transition:transform .2s}
+#err{position:absolute;inset:40% 24px auto;background:var(--ink);border-radius:16px;padding:16px}
+@media(prefers-reduced-motion:reduce){#title strong{animation:none}}
