@@ -1,7 +1,7 @@
 # Renders the shelf, jar and reflection map for Merge Monsters. Game axes: x right, y up, z to viewer.
 import bpy, math, random, sys, numpy as np
 from mathutils import Vector
-OUT=sys.argv[1]; S=float(sys.argv[2]); SPP=int(sys.argv[3]); WHAT=sys.argv[4] if len(sys.argv)>4 else 'bfe'
+OUT=sys.argv[1]; S=float(sys.argv[2]); SPP=int(sys.argv[3]); WHAT=sys.argv[4] if len(sys.argv)>4 else 'bfe'; XL=len(sys.argv)>5 and sys.argv[5]=='xxl'; K=1.5 if XL else 1.0  # XXL: bigger jar, camera pulled back by K
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.cycles.use_denoising=True
 sc.cycles.max_bounces=14; sc.cycles.transmission_bounces=12; sc.cycles.transparent_max_bounces=16; sc.cycles.sample_clamp_indirect=6
@@ -54,16 +54,17 @@ bp=nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.12
 for a,c in ((tc.outputs['Object'],mp.inputs[0]),(mp.outputs[0],nz.inputs['Vector']),(nz.outputs[0],rp.inputs[0]),(rp.outputs[0],b.inputs['Base Color']),(nz.outputs[0],bp.inputs['Height']),(bp.outputs[0],b.inputs['Normal'])): nt.links.new(a,c)
 # ---- set
 top=-.34
-box(0,top-.55,-1.4,60,1.1,12.6,wood,.22)
-wall=mat('wall','#5f7f86',.9); box(0,8,-13,110,60,.4,wall,0)
-box(0,top-9,-5,60,16,.4,mat('under','#2b2030',.9),0)
+box(0,top-.55*K,(4.9*K-7.7*K)/2,90,1.1*K,12.6*K,wood,.22)
+wall=mat('wall','#7a6488' if XL else '#5f7f86',.9); box(0,8,-13-6*XL,170,90,.4,wall,0)
+box(0,top-9*K,-5*K,90,16,.4,mat('under','#2b2030',.9),0)
 cols=['#e4572e','#f2b134','#2f5d62','#f4ead5','#b23a6e','#5b7db1','#d98324','#7a3b69','#8fb339']
-x=-11.5
-while x<-4.9:
-    w=random.uniform(.55,1.05); h=random.uniform(4.6,7.2); box(x+w/2,top+h/2,-4.6+random.uniform(-.3,.3),w*.94,h,3.4,mat('bk',random.choice(cols),.6),.07); x+=w
-box(-3.5,top+2.5,-4.8,.8,5,3.2,mat('bk','#f2b134',.6),.07,(0,-.16,0))
+x=-17.5 if XL else -11.5; bz=-7.2 if XL else -4.6
+while x<(-7 if XL else -4.9):
+    w=random.uniform(.55,1.05); h=random.uniform(4.6,7.2); box(x+w/2,top+h/2,bz+random.uniform(-.3,.3),w*.94,h,3.4,mat('bk',random.choice(cols),.6),.07); x+=w
+box(-5.5 if XL else -3.5,top+2.5,bz-.2,.8,5,3.2,mat('bk','#f2b134',.6),.07,(0,-.16,0))
 # plant
-pot=mat('pot','#e9dcc6',.45); spin([(0,0),(1.3,0),(1.55,.2),(1.8,2.6),(1.7,2.7),(1.55,2.5),(0,2.4)],pot,6.2,top,-2.6)
+PX,PZ=(8.6,-3.6) if XL else (6.2,-2.6)
+pot=mat('pot','#e9dcc6',.45); spin([(0,0),(1.3,0),(1.55,.2),(1.8,2.6),(1.7,2.7),(1.55,2.5),(0,2.4)],pot,PX,top,PZ)
 leafm=[mat('lf',c,.42,sub=.0) for c in ('#3d8b4f','#5aa85c','#2c6e49')]
 def leaf(p,d,L,m,wd=.2,face=None):
     n=10; vs=[];fs=[]; d=d.normalized(); side=d.cross(face or Vector((0,0,1))).normalized(); up=side.cross(d)
@@ -73,37 +74,37 @@ def leaf(p,d,L,m,wd=.2,face=None):
     for i in range(n): fs+=[(i*3,i*3+1,i*3+4,i*3+3),(i*3+1,i*3+2,i*3+5,i*3+4)]
     me=bpy.data.meshes.new('l'); me.from_pydata(vs,[],fs); o=bpy.data.objects.new('l',me); sc.collection.objects.link(o); add(o,m,True)
 for i in range(46):
-    a=random.uniform(0,6.28); e=random.uniform(.2,1.4); leaf(P(6.2,top+2.4,-2.6),Vector((math.cos(a)*math.cos(e),math.sin(a)*math.cos(e),math.sin(e))),random.uniform(2.6,5),random.choice(leafm))
+    a=random.uniform(0,6.28); e=random.uniform(.2,1.4); leaf(P(PX,top+2.4,PZ),Vector((math.cos(a)*math.cos(e),math.sin(a)*math.cos(e),math.sin(e))),random.uniform(2.6,5),random.choice(leafm))
 # hanging ivy in the top corners
 for sx in (-1,1):
     for k in range(3):
-        x0=sx*(3.0+k*1.5); y=15.5; z=-1.6-k*.7
-        for i in range(random.randint(7,11)):
+        x0=sx*(3.0+k*1.5)*K; y=15.5*K-.3*XL; z=-1.6-k*.7
+        for i in range(random.randint(9,14) if XL else random.randint(7,11)):
             y-=.42; x0+=random.uniform(-.16,.16)
             for s in (-1,1): leaf(P(x0,y,z),Vector((s*random.uniform(.6,1),random.uniform(-.8,.2),random.uniform(-.2,.5))),random.uniform(.7,1.15),random.choice(leafm),.34,Vector((random.uniform(-.5,.5),-1,random.uniform(-.2,.5))))
 # mug and a tin
-spin([(0,0),(1,0),(1.1,.15),(1.1,2),(1.02,2.05),(.96,2),(.96,.3),(0,.3)],mat('mug','#f05d5e',.25),10.2,top,-1)
-spin([(0,0),(1.2,0),(1.25,.1),(1.25,2.7),(1.3,2.75),(1.3,3.1),(1.2,3.2),(0,3.25)],mat('tin','#f2c14e',.3,metal=.5),-6,top,.9)
+spin([(0,0),(1,0),(1.1,.15),(1.1,2),(1.02,2.05),(.96,2),(.96,.3),(0,.3)],mat('mug','#f05d5e',.25),13.2 if XL else 10.2,top,-1)
+spin([(0,0),(1.2,0),(1.25,.1),(1.25,2.7),(1.3,2.75),(1.3,3.1),(1.2,3.2),(0,3.25)],mat('tin','#f2c14e',.3,metal=.5),-8.2 if XL else -6,top,.9)
 # fairy lights, far out of focus
 fl=mat('fl','#ffcf87',.3,emit=26)
-for row,(ya,sag,z) in enumerate(((14.2,1.7,-11),(11.2,1.6,-11.5),(7.6,1.3,-12),(4.4,1.1,-12))):
-    for i in range(-9,10):
-        u=(i+.5*(row%2))*1.9; ball(u,ya-sag*(1-abs(math.sin(u*.42+row))),z,.1,fl)
+for row,(ya,sag,z) in enumerate(((21.5,1.9,-16),(18.4,1.8,-16.5),(15,1.6,-17),(11.6,1.5,-17),(8.2,1.3,-17),(4.8,1.1,-17)) if XL else ((14.2,1.7,-11),(11.2,1.6,-11.5),(7.6,1.3,-12),(4.4,1.1,-12))):
+    for i in range(*((-13,14) if XL else (-9,10))):
+        u=(i+.5*(row%2))*1.9; ball(u,ya-sag*(1-abs(math.sin(u*.42+row))),z,.13 if XL else .1,fl)
 # ---- light
 def emitplane(x,y,z,w,h,c,s,target=(0,5,0)):
     bpy.ops.mesh.primitive_plane_add(size=1,location=P(x,y,z)); o=bpy.context.object; o.scale=(w,h,1); d=P(*target)-P(x,y,z); o.rotation_euler=d.to_track_quat('Z','Y').to_euler(); return add(o,mat('e',c,1,emit=s))
 bars=mat('bar','#20180f',.8)
-wc=P(-13,14,17); wd=(P(0,5,0)-wc).normalized(); wr=wd.cross(Vector((0,0,1))).normalized(); wu=wr.cross(wd)
+wc=P(-13*K,14*K,17*K); wd=(P(0,5*K,0)-wc).normalized(); wr=wd.cross(Vector((0,0,1))).normalized(); wu=wr.cross(wd)
 for i in (-1,1):
     for j in (-1,0,1):
-        c=wc+wr*i*3.3+wu*j*4.4; o=emitplane(0,0,0,6,3.9,'#fff1dc',9); o.location=c; o.rotation_euler=wd.to_track_quat('Z','Y').to_euler()
-emitplane(15,8,9,3.2,5,'#ffb066',13)
-emitplane(0,26,2,14,5,'#cfe6ff',2.2)
+        c=wc+wr*i*3.3*K+wu*j*4.4*K; o=emitplane(0,0,0,6*K,3.9*K,'#fff1dc',9); o.location=c; o.rotation_euler=wd.to_track_quat('Z','Y').to_euler()
+emitplane(15*K,8*K,9*K,3.2*K,5*K,'#ffb066',13)
+emitplane(0,26*K,2,14*K,5*K,'#cfe6ff',2.2)
 def area(x,y,z,s,e,c,t):
     l=bpy.data.lights.new('a','AREA'); l.energy=e; l.size=s; l.color=col(c)[:3]; o=bpy.data.objects.new('a',l); sc.collection.objects.link(o); o.location=P(x,y,z); o.rotation_euler=(P(*t)-P(x,y,z)).to_track_quat('-Z','Y').to_euler(); return o
-pool=area(0,-2,-9.5,5,5200,'#ff9450',(0,7,-13)); pool.visible_camera=False
-area(-14,14,-6,4,1300,'#4fb3d9',(-12,6,-13)).visible_camera=False
-area(14,14,-6,4,1300,'#4fb3d9',(12,6,-13)).visible_camera=False
+pool=area(0,-2,-9.5-4*XL,5*K,11500 if XL else 5200,'#ff9450',(0,7*K,-13-6*XL)); pool.visible_camera=False
+for sx in (-1,1): area(sx*14*K,14*K,-6-5*XL,4*K,2900 if XL else 1300,'#ff5fa8' if XL else '#4fb3d9',(sx*12*K,6*K+4*XL,-13-6*XL)).visible_camera=False
+if XL: area(0,24,-11,5,2600,'#7a6bff',(0,20,-19)).visible_camera=False
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True
 bg=[n for n in w.node_tree.nodes if n.type=='BACKGROUND']; bg=bg[0] if bg else None
 if bg is None:
@@ -111,6 +112,7 @@ if bg is None:
 bg.inputs[0].default_value=col('#8d7a90'); bg.inputs[1].default_value=.8
 # ---- jar: inner half width 3, inner floor y=0, corner radius 1
 IN=3.0; T=.17; RC=1.0; H=8.15
+if XL: IN=4.5; T=.24; RC=1.4; H=12.8
 def prof():
     a=[(0,-T-.1),(IN-RC*.6,-T-.1)]
     for i in range(1,9): t=-math.pi/2+math.pi/2*i/8; a.append((IN+T-RC*.9+RC*.9*math.cos(t),RC*.9-T-.1+RC*.9*math.sin(t)))
@@ -130,13 +132,13 @@ n.links.new(fr.outputs[0],mx.inputs[0]); n.links.new(t.outputs[0],mx.inputs[1]);
 front=spin(prof(),refl,half='front'); front.hide_render=True
 # ---- camera: must match CAM in gl.js
 cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co
-eye=P(0,10,40); tgt=P(0,5.5,0); co.location=eye; co.rotation_euler=(tgt-eye).to_track_quat('-Z','Y').to_euler()
-D=(tgt-eye).length; cam.sensor_fit='HORIZONTAL'; cam.angle=2*math.atan(12/D)
-cam.dof.use_dof=True; cam.dof.focus_distance=D-1.5; cam.dof.aperture_fstop=.0; 
+eye=P(0,10*K,40*K); tgt=P(0,5.5*K,0); co.location=eye; co.rotation_euler=(tgt-eye).to_track_quat('-Z','Y').to_euler()
+D=(tgt-eye).length; cam.sensor_fit='HORIZONTAL'; cam.angle=2*math.atan(12*K/D)
+cam.dof.use_dof=True; cam.dof.focus_distance=D-1.5*K; cam.dof.aperture_fstop=.0; 
 r=sc.render; r.resolution_x=int(2400*S); r.resolution_y=int(1800*S); r.resolution_percentage=100
 sc.view_settings.view_transform='Khronos PBR Neutral'; sc.view_settings.exposure=.0
 r.image_settings.file_format='PNG'
-cam.dof.aperture_fstop=(cam.lens/1000)/(2*1.0)   # lens radius .62 units
+cam.dof.aperture_fstop=(cam.lens/1000)/(2*1.0*K)   # lens radius .62 units
 def shoot(name): r.filepath=f'{OUT}/{name}.png'; bpy.ops.render.render(write_still=True)
 if 'b' in WHAT: shoot('back')
 if 'f' in WHAT:
@@ -150,7 +152,7 @@ if 'e' in WHAT:
     cam.type='PANO'
     try: cam.panorama_type='EQUIRECTANGULAR'
     except Exception: cam.cycles.panorama_type='EQUIRECTANGULAR'
-    co.location=P(0,5,0); co.rotation_euler=(math.pi/2,0,0); r.resolution_x=512; r.resolution_y=256
+    co.location=P(0,5*K,0); co.rotation_euler=(math.pi/2,0,0); r.resolution_x=512; r.resolution_y=256
     r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_mode='RGB'; r.filepath=f'{OUT}/env.exr'; bpy.ops.render.render(write_still=True)
     im=bpy.data.images.load(f'{OUT}/env.exr'); a=np.array(im.pixels[:]).reshape(256,512,-1)[::-1,:,:3]; print('env max',a.max(),'mean',a.mean())
     from PIL import Image

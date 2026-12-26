@@ -31,15 +31,42 @@ export const KINDS = [
   { name: 'Opal', R: 2.02, tint: [.9, .84, .95], hot: [1, .9, 1], glow: [.85, .75, 1], res: 68, pts: 1500, glitter: 3, note: 'The jar was always theirs.',
     parts: [cone([0, .86, 0], [.06, 1.5, 0], .22, .05, .12), ...both(s => cone([s * .7, .6, 0], [s * 1.12, .98, 0], .3, .12, .12)), ...both(s => cone([s * .92, .2, 0], [s * 1.36, .34, 0], .24, .1, .12)), ...both(s => orb([s * .3, .98, 0], .16, .08))],
     eyes: [[-.42, .08, .28], [.42, .08, .28], [-.2, .56, .13], [.2, .56, .13]], iris: [.2, .62, .72], mouth: [0, -.32, .4], teeth: 1, blush: .8, lid: .12 },
-  { name: 'Whoops', R: .62, tint: [.8, .95, .98], hot: [1, 1, 1], res: 44, pts: 20, glitter: 4, wild: 1, note: 'Wild card. Melts with anyone.',
+  { name: 'Whoops', R: .62, tint: [.8, .95, .98], hot: [1, 1, 1], res: 44, pts: 20, glitter: 4, special: 'wild', note: 'Wild card. Melts with anyone.',
     parts: [orb([0, 1.08, 0], .24, .12), orb([.06, 1.38, 0], .13, .06), ...both(s => orb([s * 1.0, .1, 0], .16, .12))],
     eyes: [[-.27, .16, .37], [.36, .2, .22]], iris: [.55, .25, .9], mouth: [.03, -.38, .32], teeth: 1, blush: .5, lid: 0 },
+  // XXL jar only
+  { name: 'Splosh', R: 2.3, tint: [.08, .45, .95], hot: [.5, .9, 1], glow: [.1, .6, 1], res: 66, pts: 3400, glitter: 5, note: 'Has fish. Will not discuss the fish.',
+    parts: [cone([0, .8, 0], [.16, 1.22, 0], .34, .2, .16), orb([.36, 1.3, 0], .16, .1), ...both(s => cone([s * .85, -.1, 0], [s * 1.26, .16, 0], .26, .1, .14)), ...both(s => orb([s * .5, -.86, .25], .22, .12))],
+    eyes: [[-.38, .3, .27], [.38, .3, .27]], iris: [.08, .5, .6], mouth: [0, -.14, .4], teeth: 1, blush: .4, lid: .1 },
+  { name: 'Rumble', R: 2.6, tint: [.36, .33, .62], hot: [.85, .75, 1], glow: [.5, .4, 1], res: 66, pts: 7500, glitter: 6, note: 'Under a lot of pressure.',
+    parts: [orb([0, .88, 0], .42, .08), ...both(s => orb([s * .56, .72, 0], .38, .08)), ...both(s => orb([s * .92, .24, 0], .32, .08)), ...both(s => orb([s * .88, -.42, 0], .28, .1))],
+    eyes: [[-.36, .16, .25], [.36, .16, .25]], iris: [.95, .85, .2], mouth: [0, -.26, .46], teeth: 3, blush: 0, lid: .34 },
+  { name: 'Goldwin', R: 2.95, tint: [1, .7, .16], hot: [1, .9, .5], glow: [1, .7, .15], res: 68, pts: 16000, glitter: 7, note: 'Solid gold. Knows it.',
+    parts: [cone([0, .84, 0], [0, 1.34, 0], .19, .07, .06), ...both(s => cone([s * .36, .8, 0], [s * .46, 1.24, 0], .18, .06, .06)), ...both(s => cone([s * .68, .6, 0], [s * .92, 1.0, 0], .18, .06, .06)), orb([0, 1.42, 0], .13, .03), ...both(s => orb([s * .48, 1.31, 0], .11, .03)), ...both(s => orb([s * .96, 1.06, 0], .11, .03)), ...both(s => orb([s * 1.0, -.1, 0], .2, .1))],
+    eyes: [[-.36, .16, .27], [.36, .16, .27]], iris: [.1, .5, .35], mouth: [0, -.24, .5], teeth: 1, blush: .4, lid: .3 },
+  // More rule breakers, in both jars
+  { name: 'Fizzbang', R: .66, tint: [.55, .05, .16], hot: [1, .6, .2], glow: [1, .25, .08], res: 46, pts: 30, glitter: 8, special: 'bomb', note: 'Lands, giggles, goes off.',
+    parts: [cone([0, .84, 0], [.1, 1.24, 0], .17, .08, .1), orb([.16, 1.36, 0], .11, .06), ...both(s => orb([s * .98, 0, 0], .16, .1))],
+    eyes: [[-.34, .16, .32], [.34, .16, .32]], iris: [.9, .4, .05], mouth: [0, -.32, .46], teeth: 2, blush: .5, lid: 0 },
+  { name: 'Gulp', R: .82, tint: [.16, .86, .6], hot: [.7, 1, .9], res: 50, pts: 40, glitter: 9, special: 'eat', note: 'Eats the small ones, then burps.',
+    parts: [...both(s => orb([s * .4, .84, .1], .32, .1)), ...both(s => orb([s * .94, -.3, .1], .24, .14))],
+    eyes: [[-.41, .9, .26, .3], [.41, .9, .26, .3]], iris: [.55, .1, .5], mouth: [0, .22, .74], teeth: 2, blush: .5, lid: .1 },
+  { name: 'Boogie', R: .74, tint: [.72, .72, .86], hot: [1, .8, 1], glow: [.8, .5, 1], res: 48, pts: 40, glitter: 10, special: 'disco', note: 'Everybody dances. No exceptions.',
+    parts: [orb([0, 1.02, 0], .22, .08), orb([0, 1.3, 0], .1, .06), ...both(s => orb([s * 1.0, .12, 0], .2, .08))],
+    eyes: [[-.32, .14, .28], [.32, .14, .28]], iris: [.9, .15, .55], mouth: [0, -.3, .42], teeth: 1, blush: .4, lid: .38 },
 ];
-export const TOP = 8, WILD = 9; // Opal is the biggest; Whoops sits outside the ladder
+export const LADDER = { classic: [0, 1, 2, 3, 4, 5, 6, 7, 8], xxl: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12] }, SPECIAL = [9, 13, 14, 15];
+// Sizes of the two jars. K is how far the camera pulls back; it must match art/scene.py.
+export const MODES = {
+  classic: { id: 'classic', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1, dir: 'art/', cool: .42 },
+  xxl: { id: 'xxl', W: 4.5, RC: 1.4, LINE: 11.9, DROP: 14, K: 1.5, dir: 'art/xxl/', cool: .3 },
+};
+export const WILD = 9; // Whoops
 // What a glowing monster does when tapped.
 export const POWERS = {
   3: ['Big hop', 'and the whole jar jumps'], 4: ['Headbutt', 'and the jar rocks side to side'], 5: ['Huge yawn', 'and everyone gets sucked in'],
   6: ['Starlight', 'and the small ones grow'], 7: ['Lava lamp', 'and everything floats'], 8: ['Matchmaker', 'and twins fly together'],
+  10: ['Tidal wave', 'and a wave rolls through the jar'], 11: ['Lightning', 'and the most crowded kind gets zapped'], 12: ['Golden touch', 'and three monsters become wild cards'],
 };
 export const ZS = .86; // bodies are a little flatter than balls, front to back
 

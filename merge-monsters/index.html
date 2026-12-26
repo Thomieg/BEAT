@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Merge Monsters</title>
-<meta name="claude:search" content="A one-thumb physics puzzle game. You drop squishy, glossy gummy monsters into a glass jar on a cozy shelf, and two of the same kind melt together into a bigger, stranger one. Nine monsters with moving eyes and faces, a wild card, tap powers that shake the jar, chains, and a jar that must not overflow. Similar in genre to fruit-dropping merge games.">
+<meta name="claude:search" content="A one-thumb physics puzzle game. You drop squishy, glossy gummy monsters into a glass jar on a cozy shelf, and two of the same kind melt together into a bigger, stranger one. Sixteen monsters with moving eyes and faces, a normal jar and a giant XXL jar, tap powers that shake the jar, rule-breaking specials such as a bomb and a disco ball, and a jar that must not overflow. Similar in genre to fruit-dropping merge games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2b4a5c">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,11 +18,16 @@
   <div id="nextWrap"><span id="next"></span><small>Next</small></div>
 </div>
 <button id="mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9z"/><path class="w" d="M16 8.500a5 5 0 0 1 0 7M18.500 6a8.500 8.500 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+<button id="home" aria-label="Back to the menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></button>
 <div id="chain"></div>
 <div id="tip" hidden>Tap me!</div>
 <div id="reveal"><b id="rName"></b><p id="rNote"></p></div>
-<main id="title" hidden><h1>Merge<br>Monsters</h1><p>Drag to aim, let go to drop.<br>Two of a kind melt into something bigger.<br>Tap a glowing monster to use its power.</p><strong>Tap to start</strong></main>
-<section id="over" hidden><h2>Jar’s full!</h2><div id="oScore"></div><p id="oBest"></p><button id="again">Fill it again</button></section>
+<main id="title" hidden><h1>Merge<br>Monsters</h1><p>Drag to aim, let go to drop.<br>Two of a kind melt into one bigger friend.</p><nav>
+  <div><button id="b-classic"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M19 24h22v20a6 6 0 0 1-6 6H25a6 6 0 0 1-6-6z"/><path d="M17 21h26" /><circle cx="26" cy="43" r="4"/><circle cx="35" cy="42" r="5"/></svg><b>Jar</b><small></small></button><button id="n-classic" class="quiet" hidden>Start over</button></div>
+  <div><button id="b-xxl"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M9 10h42v38a8 8 0 0 1-8 8H17a8 8 0 0 1-8-8z"/><path d="M6 6h48"/><circle cx="20" cy="45" r="8"/><circle cx="39" cy="46" r="7"/><circle cx="31" cy="32" r="6"/><circle cx="16" cy="31" r="4"/><circle cx="43" cy="33" r="4"/></svg><b>XXL jar</b><small></small></button><button id="n-xxl" class="quiet" hidden>Start over</button></div>
+</nav></main>
+<section id="over" hidden><h2>Jar’s full!</h2><div id="oScore"></div><p id="oBest"></p><button id="again">Fill it again</button><button id="toMenu" class="quiet">Pick a jar</button></section>
+<div id="wipe"></div>
 <div id="load"><h1>Merge<br>Monsters</h1><div><i id="bar"></i></div></div>
 <p id="err" hidden></p>
 <script type="module" src="game.js"></script>
