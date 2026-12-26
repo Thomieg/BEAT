@@ -3,11 +3,11 @@
 import * as THREE from './three.module.min.js';
 import { SCALE, R, rr, pick } from './tex.js';
 
-export const U = { bend: { value: 0 }, p00: { value: 1 }, wave: { value: new THREE.Vector4(-999, 0, 5, 0) }, pl: { value: new THREE.Vector3() }, refl: { value: null }, reflM: { value: new THREE.Matrix4() }, reflOn: { value: 1 }, time: { value: 0 } };
+export const U = { bend: { value: new THREE.Vector2() }, p00: { value: 1 }, wave: { value: new THREE.Vector4(-999, 0, 5, 0) }, pl: { value: new THREE.Vector3() }, refl: { value: null }, reflM: { value: new THREE.Matrix4() }, reflOn: { value: 1 }, time: { value: 0 } };
 export const M = {};
 // Everything bends sideways with distance, so a straight course looks like it curves.
-THREE.ShaderChunk.common += '\nuniform float uBend;\n';
-THREE.ShaderChunk.project_vertex += '\nif(projectionMatrix[2][3]==-1.){mvPosition.x+=uBend*min(mvPosition.z*mvPosition.z,6e4);gl_Position=projectionMatrix*mvPosition;}\n';
+THREE.ShaderChunk.common += '\nuniform vec2 uBend;\n';
+THREE.ShaderChunk.project_vertex += '\nif(projectionMatrix[2][3]==-1.){mvPosition.xy+=uBend*min(mvPosition.z*mvPosition.z,6e4);gl_Position=projectionMatrix*mvPosition;}\n';
 const bend = sh => { sh.uniforms.uBend = U.bend; };
 THREE.Material.prototype.onBeforeCompile = bend;
 const LIFT = 'float wz=-(modelMatrix*vec4(transformed,1.)).z;transformed+=objectNormal*uWave.y*exp(-pow((wz-uWave.x)/uWave.z,2.));';
@@ -32,7 +32,7 @@ export function makeMaterials(T) {
           float fr=pow(1.-clamp(vd.y,0.,1.),${k === 'metal' ? '1.6' : '2.2'});
           vec2 wob=vec2(sin(vWP.x*2.7+vWP.z*1.3${k === 'water' ? '+uTime*2.2' : ''})+sin(vWP.z*4.1${k === 'water' ? '-uTime*3.' : ''}),cos(vWP.z*3.3+vWP.x*1.9${k === 'water' ? '+uTime*1.7' : ''}))*${rip.toFixed(3)}*min(1.,7./distance(cameraPosition,vWP));
           vec4 rp=uReflM*vec4(vWP,1.);
-          rp.x+=uBend*min(rp.w*rp.w,6e4)*uP00*.5;
+          rp.x+=uBend.x*min(rp.w*rp.w,6e4)*uP00*.5;
           vec3 rc=texture2D(uRefl,rp.xy/rp.w+wob).rgb;
           float ra=clamp(${amt.toFixed(2)}*(.35+.9*fr)*(.45+.75*pud),0.,.85)*uReflOn;
           outgoingLight=mix(outgoingLight,rc,ra);
@@ -53,7 +53,7 @@ export function makeMaterials(T) {
       #include <opaque_fragment>`);
   };
   M.acid = new THREE.ShaderMaterial({
-    uniforms: { uTime: U.time, uBend: U.bend, tint: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: 'uniform float uBend;varying vec3 w;varying float z;void main(){w=(modelMatrix*vec4(position,1.)).xyz;vec4 m=viewMatrix*vec4(w,1.);z=m.z;m.x+=uBend*min(m.z*m.z,6e4);gl_Position=projectionMatrix*m;}',
+    uniforms: { uTime: U.time, uBend: U.bend, tint: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: 'uniform vec2 uBend;varying vec3 w;varying float z;void main(){w=(modelMatrix*vec4(position,1.)).xyz;vec4 m=viewMatrix*vec4(w,1.);z=m.z;m.xy+=uBend*min(m.z*m.z,6e4);gl_Position=projectionMatrix*m;}',
     fragmentShader: `uniform float uTime;uniform vec3 tint;varying vec3 w;varying float z;void main(){vec2 p=w.xz*.35;float t=uTime*.7;p+=vec2(sin(p.y*1.3+t),cos(p.x*1.1-t))*.7;float n=sin(p.x*1.7+t)+sin(p.y*2.1-t*1.2)+sin((p.x+p.y)*1.3+t*.6);float b=smoothstep(1.4,2.2,n);vec3 c=mix(vec3(.02,.55,.03),vec3(.12,1.,.05),smoothstep(-2.,1.6,n));gl_FragColor=vec4(mix((c+b*vec3(.5,.35,.2))*tint,vec3(.30,.09,.12),tint.x>1.01||tint.z>1.01?smoothstep(60.,190.,-z):0.),1.);}` });
   M.lampg = new THREE.MeshBasicMaterial({ color: '#4dff8a' }); M.lampb = new THREE.MeshBasicMaterial({ color: '#58c8ff' });
   // the wet lining: glossy, rises with each wave
@@ -68,7 +68,7 @@ export function makeMaterials(T) {
   M.villi = new THREE.MeshLambertMaterial({ vertexColors: true });
   M.villi.onBeforeCompile = sh => {
     bend(sh); sh.uniforms.uWave = U.wave; sh.uniforms.uTime = U.time; sh.uniforms.uPl = U.pl; sh.vertexShader = 'uniform vec4 uWave;uniform float uTime;uniform vec3 uPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vec3 vw=(modelMatrix*vec4(transformed,1.)).xyz;float sw=uv.y*uv.y;vec2 dp=vw.xz-uPl.xz;float dl=length(dp);transformed.xz+=sw*(vec2(sin(uTime*2.+vw.z*.5+vw.x),cos(uTime*1.6+vw.x*.7))*.22+dp/max(dl,.3)*smoothstep(3.4,.4,dl)*1.3);transformed.y-=sw*smoothstep(2.6,.3,dl)*.7;transformed.y+=uWave.y*exp(-pow((-vw.z-uWave.x)/uWave.z,2.));`);
+      vec3 vw=(modelMatrix*vec4(transformed,1.)).xyz;float sw=uv.y*uv.y;vec3 dp=vw-uPl;float dl=length(dp);transformed+=sw*(vec3(sin(uTime*2.+vw.z*.5+vw.x),cos(uTime*1.8+vw.z*.6),cos(uTime*1.6+vw.y*.7))*.2+dp/max(dl,.3)*smoothstep(3.4,.4,dl)*1.2);transformed+=objectNormal*uWave.y*exp(-pow((-vw.z-uWave.x)/uWave.z,2.));`);
   };
   M.glass = new THREE.MeshBasicMaterial({ color: 0xcfeaf5, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide });
   M.lamp = new THREE.MeshBasicMaterial({ color: 0xfff6dc });

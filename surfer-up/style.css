@@ -64,3 +64,4 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #lanes button.long{font-size:12.5px}#world small,#verdict span,#verdict b{text-wrap:balance}
 #lanes button{padding:6px 3px}#lanes button.xl{font-size:11.5px;letter-spacing:-.2px}
 #worlds i{flex-basis:100%}
+#world,#world.org{bottom:26%}

@@ -1,17 +1,6 @@
 // All medical content for Gut Run. Written from memory: check against UWorld before trusting it.
 // find = what the ride looks like (see gut.js). dx[0] and rx[0] are the right answers; the game shuffles them.
-export const SEG = {
-  mouth: ['Mouth', 'Salivary amylase starts on starch'],
-  eso: ['Esophagus', 'Upper third skeletal muscle, lower third smooth'],
-  stomach: ['Stomach', 'Parietal cells make acid and intrinsic factor'],
-  duo: ['Duodenum', 'Iron is absorbed here'],
-  jej: ['Jejunum', 'Folate is absorbed here'],
-  ile: ['Ileum', 'B12 and bile salts are absorbed here'],
-  colon: ['Colon', 'Absorbs water. Its bacteria make vitamin K'],
-};
-// where each nutrient counts
-export const ABSORB = { duo: 'fe', jej: 'fol', ile: 'b12' };
-export const WHERE = { fe: 'Iron goes in the duodenum', fol: 'Folate goes in the jejunum', b12: 'B12 goes in the ileum' };
+export const SEG = { mouth: 'Mouth', eso: 'Esophagus', stomach: 'Stomach', duo: 'Duodenum', jej: 'Jejunum', ile: 'Ileum', colon: 'Colon' };
 
 export const CASES = [
   { id: 'celiac', who: '29 F', clues: ['Bloating and weight loss', 'Iron deficiency anemia', 'Itchy blisters on the elbows'], find: 'flat', seen: 'Flat villi', at: 'duo',
