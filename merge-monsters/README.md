@@ -2,6 +2,8 @@
 
 A one-thumb physics puzzle: drop gummy monsters into a jar, two of a kind melt into the next one up. Monsters from Snork up glow when made; tap one to use its power (hop, headbutt, yawn, starlight, lava lamp, matchmaker). Two jars: classic (nine sizes) and XXL (twelve, with Splosh, Rumble and Goldwin), each with its own best score and saved game. Specials break the rules: Whoops merges with anyone, Fizzbang blows up, Gulp eats small neighbours, Boogie makes everyone dance.
 
+Playground (button on the title): drag any monster from the shelf into either jar. No score, no game over, powers recharge, and nothing is written to best scores, saved games or discoveries (`free` in `game.js`).
+
 Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder with any static server and open `index.html`.
 
 - `monsters.js`: `MODES` (the two jars), `LADDER` (merge order per jar), the monsters and specials, the power names (size, colour, shape, eyes, mouth, name) and the code that turns shapes into meshes. Add or restyle monsters here.
