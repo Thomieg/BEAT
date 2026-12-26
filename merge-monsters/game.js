@@ -98,7 +98,7 @@ function shout(s) { const c = $('chain'); c.textContent = s; c.className = ''; v
 function fire(b) { if (!b.charge || !jar.power(b)) return false; b.charge = 0; b.flash = 1; if (!store.used.includes(b.kind)) { store.used.push(b.kind); save(); } shout(POWERS[b.kind][0] + '!'); Sound.power(b.kind); spark(1, b.x, b.y, b.R * 2.6, KINDS[b.kind].hot, .45, { a: .5 }); return true; }
 const charged = (x, y) => jar.b.find(b => b.charge && !b.merging && Math.hypot(b.x - x, b.y - y) < b.R * 1.08);
 function meet(k) { if (state !== 'play' || store.seen.includes(k)) return; store.seen.push(k); save(); reveals.push(k); }
-const slot = k => { const L = LADDER[M.id], i = L.indexOf(k), q = M.K; return i >= 0 ? [(i - (L.length - 1) / 2) * (L.length > 10 ? .5 : .64) * q, -.12 * q, 4.5 * q] : [(SPECIAL.indexOf(k) - 1.5) * .64 * q, -.7 * q, 5 * q]; };
+const slot = k => { const L = LADDER[M.id], i = L.indexOf(k), q = M.K, w = L.length > 10 ? .5 : .64; return i >= 0 ? [(i - (L.length - 1) / 2) * w * q, -.05 * q, 4.5 * q] : [((L.length - 1) / 2 * w - (3 - SPECIAL.indexOf(k)) * .6) * .97 * q, -.7 * q, 5 * q]; };
 function build() { SR = (M.id === 'xxl' ? .18 : .215) * M.K; shelf = [...LADDER[M.id], ...SPECIAL].map(k => { const [x, y, z] = slot(k), b = makeBody(k, SR, x, y); b.z = z; b.face = newFace(); b.at = 0; return b; }); }
 const PALS = { classic: [[4, -1.3, 1.5], [3, 1.6, 1.2], [2, .35, 3], [1, 2.2, 3.2], [0, -.1, .5], [1, -1.4, 4], [0, .2, 5]], xxl: [[10, -2, 2.4], [7, 2.4, 1.9], [6, 1.8, 5.2], [5, -2.9, 6], [15, -.5, 5.6], [2, 3.7, 4], [13, .3, .7], [1, -1.2, 7.4], [14, 3.4, 7.2], [0, 1, 7.4]] };
 const pack = () => ({ score, b: jar.b.filter(b => !b.special || b.wild).map(b => [b.kind, +b.x.toFixed(2), +b.y.toFixed(2), b.charge || 0]) });
@@ -115,7 +115,7 @@ function drop() { if (!held || cool > 0 || state !== 'play') return; const b = h
 function play() { state = 'play'; document.body.className = 'play'; $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('best').textContent = 'Best ' + best(M.id).toLocaleString(); }
 async function begin(mode = M.id) {
   if (state !== 'title') return; state = 'loading'; const old = jar.b, run = store.run[mode];
-  if (mode !== M.id) { $('wipe').className = 'on'; try { await Promise.all([R.setScene(MODES[mode]), new Promise(r => setTimeout(r, 260))]); } catch (e) { state = 'title'; $('wipe').className = ''; $('err').hidden = false; $('err').textContent = 'That jar did not load. Check your connection and tap it again.'; setTimeout(() => $('err').hidden = true, 3500); return; } M = MODES[mode]; old.length = 0; size(); build(); setTimeout(() => $('wipe').className = '', 60); }
+  if (mode !== M.id) { $('wipe').className = 'on'; try { await Promise.all([R.setScene(MODES[mode]), new Promise(r => setTimeout(r, 260))]); } catch (e) { state = 'title'; $('wipe').className = ''; $('err').hidden = false; $('err').textContent = 'That jar did not load. Check your connection and tap it again.'; setTimeout(() => $('err').hidden = true, 3500); return; } M = MODES[mode]; old.length = 0; build(); size(); setTimeout(() => $('wipe').className = '', 60); }
   if (run) unpack(run); else reset(false); for (const b of old) { splash(b.x, b.y, b.kind, 8 + b.kind * 3, 6); spark(1, b.x, b.y, b.R * 2, KINDS[b.kind].hot, .35, { a: .5 }); } Sound.pop(4); cool = .2; play(); }
 function menu() { keep(); state = 'title'; document.body.className = ''; reset(true); show = null; $('reveal').className = ''; $('tip').hidden = true; $('hud').hidden = true; $('over').hidden = true; $('title').hidden = false; paintMenu(); }
 function paintMenu() { for (const m of ['classic', 'xxl']) { const r = store.run[m]; $('b-' + m).querySelector('small').textContent = r ? 'Carry on: ' + r.score.toLocaleString() : best(m) ? 'Best ' + best(m).toLocaleString() : m === 'xxl' ? '3 extra monsters' : 'The original'; $('n-' + m).hidden = !r; } }
@@ -166,7 +166,8 @@ function draw(dt) {
   cv.style.transform = shake > .02 || Math.abs(tilt) > .02 ? `translate(${Math.sin(t * 71) * shake * 7}px,${Math.cos(t * 83) * shake * 7}px) rotate(${tilt}deg) scale(${zoom})` : '';
 }
 let last = 0; function loop(now) { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (document.hidden || window.mm.manual) return; const dt = clamp(raw, .001, .034); step(dt); draw(dt); if (raw < .2) { slowFrames = raw > .024 ? slowFrames + 1 : Math.max(0, slowFrames - .5); if (slowFrames > 50 && dpr > 1) { dpr = Math.max(1, dpr - .3); slowFrames = 0; size(); } } }
-function size() { vw = innerWidth; vh = innerHeight; R.resize(vw, vh, dpr); }
+function size() { vw = innerWidth; vh = innerHeight; R.resize(vw, vh, dpr); const [x, y, z] = slot(0), [px, py] = R.project(x, y - SR * 1.15, z), top = py * vh + 3, d = clamp(vh - 5 - top, 38, 62), w = $('nextWrap').style; // Next sits in the bottom left corner, under the collection
+  w.setProperty('--nx', d + 'px'); w.left = Math.max(16, px * vw - 14) - Math.max(0, (vw - 640) / 2) + 'px'; w.top = Math.min(top, vh - 5 - d) + 'px'; }
 const aimAt = e => { aim = R.unproject(e.clientX / vw, R.project(0, M.DROP)[1])[0]; };
 cv.addEventListener('pointerdown', e => { Sound.unlock();  if (state !== 'play') return; down = true; try { cv.setPointerCapture(e.pointerId); } catch { } const p = R.unproject(e.clientX / vw, e.clientY / vh), b = charged(p[0], p[1]); press = b ? { b, x: e.clientX, y: e.clientY, t } : null; if (!b) aimAt(e); });
 cv.addEventListener('pointermove', e => { if (press) { if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 14) return; press = null; } if (state === 'play' && (down || e.pointerType === 'mouse')) aimAt(e); });
@@ -180,7 +181,7 @@ $('home').onclick = $('toMenu').onclick = menu;
 window.mm = { step, draw, manual: false, get s() { return { M, jar, held, score, state, danger, next, dpr }; }, setAim: v => { aim = v; if (held) held.x = v; }, drop, play, reset, spawn, store, events, finish, fire, begin, menu, keep, project: (...a) => R.project(...a) };
 (async () => {
   try {
-    R = await createRenderer(cv, M, p => $('bar').style.transform = `scaleX(${p})`); size(); build(); reset(true); for (let i = 0; i < 90; i++) jar.step(1 / 60);
+    R = await createRenderer(cv, M, p => $('bar').style.transform = `scaleX(${p})`); build(); size(); reset(true); for (let i = 0; i < 90; i++) jar.step(1 / 60);
     if (!store.seen.length) store.seen.push(0, 1, 2);
     const hot = window.claude?.hot; hot?.snapshot(() => { keep(); return state === 'play' ? { m: M.id } : {}; }); hot?.ready?.(d => { if (d?.m && MODES[d.m] && state === 'title') begin(d.m); });
     $('load').hidden = true; $('title').hidden = state !== 'title'; paintMenu(); setTimeout(() => R.preload(MODES.xxl), 1500); last = performance.now(); requestAnimationFrame(loop);

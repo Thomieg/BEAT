@@ -9,11 +9,11 @@ h1,h2,#score,#oScore,#chain,#rName,#floats b,strong{font-family:'Titan One',Nuni
 #hud{padding:calc(12px + var(--st)) 16px 0;display:flex;justify-content:space-between;align-items:flex-start;max-width:640px;margin:auto}
 #score{font-size:clamp(38px,11vw,52px);line-height:1;text-shadow:var(--sh);text-align:left;font-variant-numeric:tabular-nums}
 #best{font-weight:900;text-align:left;text-shadow:0 1px 8px rgba(20,12,20,.9)}
-#nextWrap{width:68px}#next{display:block;width:68px;height:68px;border-radius:50%;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.5),rgba(255,255,255,.1) 42%,rgba(255,255,255,.2));box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),inset 0 -8px 16px rgba(255,210,150,.25),0 6px 18px rgba(20,12,20,.35)}
+#nextWrap{position:absolute;display:flex;align-items:center;gap:7px;}#next{display:block;width:var(--nx,54px);height:var(--nx,54px);border-radius:50%;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.5),rgba(255,255,255,.1) 42%,rgba(255,255,255,.2));box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),inset 0 -8px 16px rgba(255,210,150,.25),0 6px 18px rgba(20,12,20,.35)}
 #nextWrap small{font-size:14px;font-weight:900;text-shadow:0 1px 8px rgba(20,12,20,.9)}
-#mute{position:absolute;left:max(12px,calc(50% - 308px));top:calc(92px + var(--st));width:48px;height:48px;border:0;border-radius:50%;background:rgba(42,23,18,.3);cursor:pointer}
+#mute{position:absolute;right:max(66px,calc(50% - 254px));top:calc(10px + var(--st));width:48px;height:48px;border:0;border-radius:50%;background:rgba(42,23,18,.3);cursor:pointer}
 body:not(.play) #mute,body:not(.play) #home{display:none}
-#home{position:absolute;left:max(68px,calc(50% - 252px));top:calc(92px + var(--st));width:48px;height:48px;border:0;border-radius:50%;background:rgba(42,23,18,.3);cursor:pointer}#home svg{width:24px;fill:var(--milk)}
+#home{position:absolute;right:max(10px,calc(50% - 310px));top:calc(10px + var(--st));width:48px;height:48px;border:0;border-radius:50%;background:rgba(42,23,18,.3);cursor:pointer}#home svg{width:24px;fill:var(--milk)}
 #wipe{position:absolute;inset:0;background:#3a1d38;opacity:0;pointer-events:none;transition:opacity .25s}#wipe.on{opacity:1}
 #mute svg{width:24px;fill:var(--milk);stroke:var(--milk);stroke-width:2;stroke-linecap:round}#mute .w,#mute .x{fill:none}#mute .x,#mute.off .w{display:none}#mute.off .x{display:block}
 #floats b{position:absolute;transform:translate(-50%,-50%);font-size:24px;text-shadow:var(--sh);animation:up .95s both cubic-bezier(.2,.8,.3,1)}#floats .hot{font-size:34px;color:#ffd34d}
