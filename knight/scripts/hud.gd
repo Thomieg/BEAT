@@ -49,7 +49,11 @@ func _draw() -> void:
 		draw_circle(c, 8.5, Color(0.08, 0.03, 0.1, 0.85))
 		var amt := clampf(alive - i, 0.0, 1.0)
 		if amt > 0.0:
-			var col := Color("e8c25a") if S.guard > 0.0 else (Color("b04070") if S.enraged else Color("8a4fc6"))
+			var c3: Array = S.cfg.get("c3", [0.54, 0.31, 0.78])
+			var bc := Color(c3[0], c3[1], c3[2]).lightened(0.15)
+			var col := Color("e8c25a") if S.guard > 0.0 else (Color("b04070") if S.enraged else bc)
+			if S.mrsa:
+				col = Color("e8643a")
 			draw_circle(c, 8.5 * (0.45 + 0.55 * amt), col)
 			draw_circle(c + Vector2(-3, -3), 2.2, Color(1, 1, 1, 0.7))
 		draw_arc(c, 8.5, 0, TAU, 20, INK, 2.5, true)

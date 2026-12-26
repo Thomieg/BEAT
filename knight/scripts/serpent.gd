@@ -31,12 +31,31 @@ var segs := []
 var lost := []
 var boom := false
 var t := 0.0
+## Boss setup from the page's "boss" entry: body shape ("chain" or "cluster"), guards, penicillinase orbs, MRSA turn.
+var cfg := {"shape": "chain"}
+var orbs := 0
+var mrsa := false
+var offs := []  # cluster: where each bead sits relative to the head
 
 func _ready() -> void:
+	offs.clear()
 	for i in 17:
 		var r := 34.0 if i == 0 else 24.0 - (i - 1) * 0.65
+		if cfg.get("shape", "chain") == "cluster" and i > 0:
+			# a bunch of grapes behind the head, filled from the middle outwards
+			var a := i * 2.39996
+			var rr := 78.0 * sqrt((i - 0.5) / 16.0)
+			offs.append(Vector2(-70.0 + cos(a) * rr, 24.0 + sin(a) * rr * 0.85))
+			r = randf_range(19.0, 25.0)
+		else:
+			offs.append(Vector2.ZERO)
 		var x := hx + i * 34.0
 		segs.append({"x": x, "y": ground_y - r, "px": x, "py": ground_y - r, "r": r})
+
+## Where penicillinase orb i circles, for effects.
+func orb_pos(i: int) -> Vector2:
+	var a := t * 1.8 + i * TAU / maxf(1.0, orbs)
+	return head() + Vector2(cos(a) * 78.0, sin(a) * 52.0)
 
 func head() -> Vector2:
 	return Vector2(segs[0]["x"], segs[0]["y"])
@@ -162,14 +181,22 @@ func _body(dt: float) -> void:
 	h["x"] = hx + (randf_range(-4, 4) if shake > 0.0 else 0.0)
 	h["y"] = hy + (randf_range(-3, 3) if shake > 0.0 else 0.0)
 	var g := 1600.0 * dt * dt
-	for i in range(1, segs.size()):
+	if cfg.get("shape", "chain") == "cluster":
+		for i in range(1, segs.size()):
+			var s = segs[i]
+			var o: Vector2 = offs[i]
+			var tgt := Vector2(h["x"] + o.x * face, h["y"] + o.y) + Vector2(sin(t * 3.0 + i), cos(t * 2.6 + i * 1.7)) * 3.0
+			var k := 1.0 - exp(-(16.0 - i * 0.5) * dt)
+			s["x"] += (tgt.x - s["x"]) * k
+			s["y"] = minf(s["y"] + (tgt.y - s["y"]) * k, ground_y - s["r"])
+	for i in (range(1, segs.size()) if cfg.get("shape", "chain") == "chain" else []):
 		var s = segs[i]
 		var vx: float = (s["x"] - s["px"]) * 0.9
 		var vy: float = (s["y"] - s["py"]) * 0.9
 		s["px"] = s["x"]; s["py"] = s["y"]
 		s["x"] += vx - face * 35.0 * dt
 		s["y"] += vy + g
-	for it in 3:
+	for it in (3 if cfg.get("shape", "chain") == "chain" else 0):
 		for i in range(1, segs.size()):
 			var a = segs[i - 1]
 			var s = segs[i]

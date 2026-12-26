@@ -59,6 +59,9 @@ var theme_: Theme
 
 var state := "title"
 var page: Dictionary = Data.PAGES[0]
+var page_i := 0
+var save := ConfigFile.new()
+const SAVE_PATH := "user://bestiary.cfg"
 var clue_i := 0
 var examined := false
 var choice := {"id": -1, "shield": "plain", "tabard": "plain"}
@@ -94,6 +97,7 @@ func _ready() -> void:
 	light_tex = Ink.radial_tex(256)
 	touch_mode = DisplayServer.is_touchscreen_available()
 	autotest = "--autotest" in OS.get_cmdline_user_args()
+	save.load(SAVE_PATH)
 	_setup_input()
 	_setup_pad()
 	sfx = SFX_SCRIPT.new()
@@ -157,6 +161,8 @@ func _ready() -> void:
 	if autotest:
 		_run_autotest()
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--page="):
+			set_page(int(a.substr(7)))
 		if a.begins_with("--skip="):
 			_skip_to(a.substr(7))
 
@@ -557,14 +563,42 @@ func show_title() -> void:
 	touch_layer.visible = false
 	var vb := open_panel(640)
 	add_label(vb, "A Knight's Bestiary", 52, f_black)
-	add_label(vb, "Book I · The Chain Serpent", 18, f_ital, Color("7a5a3a"))
+	add_label(vb, "Monsters made of microbiology", 18, f_ital, Color("7a5a3a"))
 	add_rich(vb, "[center]A villager tells you who is sick. Follow the trail and read the clues, name the beast, choose your gear, then fight it with the right drug. Every hit tells you if your drug was the right call.[/center]", 580)
 	var row := centered_row(vb)
-	add_button(row, "Begin the hunt", show_quest)
+	add_button(row, "Open the bestiary", show_book)
 	var hint := "Tap the pad to move, and the buttons to strike, roll and parry." if touch_mode else "A D move · W jump · Space roll · J or click strike · K parry · F flask · 1–6 drugs · Q E R spells"
 	add_label(vb, hint, 14, f_roman, Color("5a3a22"))
-	if best > 0:
-		add_label(vb, "Best score %d" % best, 14, f_roman, Color("7a5a3a"))
+
+## The book of pages: pick a beast to hunt. Grades are saved on this device.
+func show_book() -> void:
+	state = "book"
+	var vb := open_panel(700)
+	add_label(vb, "The Bestiary", 44, f_black)
+	add_label(vb, "Choose a page. Each one is a patient, a trail of clues and a beast.", 16, f_ital, Color("7a5a3a"))
+	var roman := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+	for i in Data.PAGES.size():
+		var P: Dictionary = Data.PAGES[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		vb.add_child(row)
+		var lab := add_label(row, "Page %s · %s" % [roman[i], P["title"]], 22, f_roman, INK, HORIZONTAL_ALIGNMENT_LEFT)
+		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var gd: String = save.get_value(P["key"], "grade", "")
+		var st := add_label(row, ("Grade " + gd) if gd != "" else "Not yet hunted", 16, f_ital, RED if gd != "" else Color("7a5a3a"), HORIZONTAL_ALIGNMENT_RIGHT)
+		st.custom_minimum_size = Vector2(150, 0)
+		var idx := i
+		var b := add_button(row, "Hunt", func(): set_page(idx); show_quest(), i == _next_page())
+		b.custom_minimum_size = Vector2(110, 42)
+	add_label(vb, "More pages are being written.", 14, f_ital, Color("7a5a3a"))
+	var br := centered_row(vb)
+	add_button(br, "Back", show_title, false)
+
+func _next_page() -> int:
+	for i in Data.PAGES.size():
+		if save.get_value(Data.PAGES[i]["key"], "grade", "") == "":
+			return i
+	return 0
 
 func show_quest() -> void:
 	state = "quest"
@@ -573,6 +607,7 @@ func show_quest() -> void:
 	set_scene("road", 1400.0)
 	clue.visible = true
 	clue.kind = "npc"
+	clue.variant = ""
 	clue.npc_col = Color(page["npc"])
 	clue.position = Vector2(620, GY)
 	knight.position = Vector2(150, GY)
@@ -595,6 +630,7 @@ func start_trail(i: int) -> void:
 		set_scene("cavern", VW)
 		clue.visible = true
 		clue.kind = "tunnels"
+		clue.variant = ""
 		clue.found_tunnel = -1
 		clue.position = Vector2(520, GY)
 		knight.position = Vector2(110, GY)
@@ -609,6 +645,7 @@ func start_trail(i: int) -> void:
 	set_scene(c["bg"], 1300.0)
 	clue.visible = true
 	clue.kind = c["kind"]
+	clue.variant = c.get("v", "")
 	clue.position = Vector2(760, GY)
 	clue.glow = 0.0
 	knight.position = Vector2(80, GY)
@@ -639,6 +676,7 @@ func examine() -> void:
 	var lens := Control.new()
 	lens.set_script(LENS_SCRIPT)
 	lens.kind = c["kind"]
+	lens.opt = {"v": c.get("v", "")}
 	lens.custom_minimum_size = Vector2(250, 250)
 	row.add_child(lens)
 	var col := VBoxContainer.new()
@@ -678,10 +716,10 @@ func _open_tunnels() -> void:
 
 func _pick_tunnel(i: int) -> void:
 	var c: Dictionary = page["clues"][clue_i]
-	if page["tunnels"][i] != "ms":
+	if page["tunnels"][i] != page.get("tunnel_right", "ms"):
 		sfx.play("blocked", -6.0)
 		add_trauma(0.3)
-		hud.show_banner("Wrong tunnel", "That heartbeat is not the one. Listen again: you want a loud first sound, a snap after the second, then a low rumble.", 4.0)
+		hud.show_banner("Wrong tunnel", page.get("tunnel_hint", "That heartbeat is not the one."), 4.0)
 		return
 	sfx.loop("")
 	clue.found_tunnel = i
@@ -793,12 +831,17 @@ func start_fight() -> void:
 	knight.weapon = Data.WEAPONS[0]
 	knight.form = slot_form(0)
 	serpent.visible = true
+	serpent.cfg = page.get("boss", {"shape": "chain"})
+	serpent.orbs = int(serpent.cfg.get("orbs", 0))
+	serpent.mrsa = false
+	serpent.max_hp = float(serpent.cfg.get("hp", 300.0))
 	serpent.hp = serpent.max_hp
 	serpent.state = "lurk"
 	serpent.enraged = false
 	serpent.boom = false
 	serpent.guard = 0.0
-	serpent.guards_left = [0.7, 0.35]
+	serpent.guards_left = serpent.cfg.get("guards", []).duplicate()
+	w3d.set_boss_look(serpent.cfg)
 	serpent.hx = 1500.0
 	serpent.hy = GY - 40.0
 	serpent.segs.clear()
@@ -835,6 +878,21 @@ func rumble(weak: float, strong: float, sec: float) -> void:
 
 func hitstop(sec: float) -> void:
 	hs_until = maxi(hs_until, Time.get_ticks_msec() + int(sec * 1000.0))
+
+## The page's own wording for a lesson, or the fallback.
+func ptext(key: String, fallback: Array) -> Array:
+	return page.get("teach", {}).get(key, fallback)
+
+func teach_p(key: String) -> void:
+	var tx: Array = ptext(key, [])
+	if tx.size() == 2:
+		teach(key, tx[0], tx[1])
+
+func set_page(i: int) -> void:
+	page_i = i
+	page = Data.PAGES[i]
+	found.clear()
+	choice = {"id": -1, "shield": "plain", "tabard": "plain"}
 
 func teach(key: String, title: String, body: String) -> void:
 	if taught.has(key):
@@ -938,6 +996,15 @@ func cast_hands() -> void:
 		orb.queue_free()
 		if not serpent.alive():
 			return
+		if page.has("hands_block"):
+			var hb: Array = page["hands_block"]
+			serpent.stun(0.4)
+			var hp2: Vector2 = serpent.head()
+			fx.sparks(hp2, GOLD, 10, 0.0, 120.0)
+			fx.text(hp2 + Vector2(0, -70), "SLIPPED", Color("cdbfa0"), 28)
+			sfx.play("weak")
+			teach("hands_block", hb[0], hb[1])
+			return
 		var had: bool = serpent.guard > 0.0
 		serpent.guard = 0.0
 		serpent.stun(2.6 if had else 1.3)
@@ -950,9 +1017,10 @@ func cast_hands() -> void:
 		fx.flash(h, Color(1.0, 0.85, 0.5), 1.6, 2.5, 0.3)
 		fx.text(h + Vector2(0, -70), "OPSONIZED" if had else "GRASPED", GOLD, 30)
 		if had:
-			teach("ops", "Opsonized", "Antibody against M protein lets phagocytes grab it. Strikes deal double while it is held. That same antibody can attack heart valves: rheumatic fever.")
+			teach_p("ops")
 		else:
-			teach("ops0", "Grasping hands", "Opsonizing marks the beast for phagocytes: a short stun and double damage. Save it for the gold collar to strip the M protein."))
+			var t0: Array = ptext("ops0", ["Grasping hands", "Opsonizing marks the beast for phagocytes: a short stun and double damage."])
+			teach("ops0", t0[0], t0[1]))
 
 func cast_mac() -> void:
 	var k = knight
@@ -1078,9 +1146,9 @@ func hurt(d: float, src: String) -> void:
 	fx.burst(k.position + Vector2(0, -60), Color("c0303a"), 14, 260.0)
 	if src == "toxin":
 		k.rash = 3.0
-		teach("toxin", "Erythrogenic toxin", "The green spit is scarlet fever toxin: sandpaper rash, strawberry tongue. Raise the antibody ward (R) to neutralize it.")
+		teach_p("toxin")
 	elif src == "lysin":
-		teach("lysin", "Streptolysin rain", "Streptolysins O and S burst red cells. The clear rings they leave are beta-hemolysis. Ward (R) or step aside.")
+		teach_p("lysin")
 	elif src == "bite":
 		teach("bite", "The lunge", "When the jaws pull back and the eyes flash, roll (Space) through it, or parry (K) right as it lands.")
 	if k.hp <= 0.0:
@@ -1092,13 +1160,20 @@ func hurt(d: float, src: String) -> void:
 
 func on_guard() -> void:
 	sfx.play("ward", -2.0, 0.8)
-	hud.show_banner("The collar blazes gold", "M protein is up. Blows glance off. Opsonize (Q) to strip it.", 3.5)
+	var og: Array = ptext("on_guard", ["The collar blazes gold", "Blows glance off. Opsonize (Q) to strip it."])
+	hud.show_banner(og[0], og[1], 3.5)
 
 func strike(form_id: String, pos: Vector2, si: int, heavy: bool, base_dmg: float) -> void:
 	var S = serpent
 	if not S.alive():
 		return
-	var e: Array = page["eff"].get(form_id, [0.5, ""])
+	var table: Dictionary = page["eff2"] if S.mrsa and page.has("eff2") else page["eff"]
+	var e: Array = table.get(form_id, [0.5, ""])
+	if S.orbs > 0:
+		if form_id in S.cfg.get("orb_forms", []):
+			_orb_clang(pos)
+		elif form_id == "ptz":
+			_orb_break()
 	var m: float = e[0]
 	var key := "strong" if m >= 0.95 else ("fair" if m >= 0.55 else ("weak" if m > 0.0 else "blocked"))
 	var first := not found.has(form_id)
@@ -1157,17 +1232,50 @@ func strike(form_id: String, pos: Vector2, si: int, heavy: bool, base_dmg: float
 	fx.text(pos + Vector2(randf_range(-10, 10), -36), word, Color("ffe39a") if rip else E["col"], 34 if big else 26)
 	fx.text(pos + Vector2(randf_range(-20, 20), -6), str(dmg), Color.WHITE, 18, f_roman, 0.7)
 	if shown == "guarded":
-		teach("guard", "M protein", "The gold collar is M protein: it fights off phagocytes and blunts every blow. Cast Opsonize (Q) to strip it.")
+		teach_p("guard")
 	elif first:
 		var lead: String = {"strong": "Strong: ", "fair": "Fair: ", "weak": "Weak: "}[key]
 		hud.show_banner(lead + fname, e[1], 6.0)
+	if S.hp > 0.0 and S.cfg.get("mrsa_at", 0.0) > 0.0 and not S.mrsa and S.hp < S.max_hp * S.cfg["mrsa_at"]:
+		_turn_mrsa()
 	if S.hp <= 0.0:
 		_kill()
 	elif not S.enraged and S.hp < S.max_hp * 0.4:
 		S.enraged = true
 		sfx.play("roar")
 		add_trauma(0.6)
-		hud.show_banner("The serpent thrashes", "Its eyes burn red. Attacks come faster now.", 3.5)
+		var en: Array = ptext("enrage", ["The beast thrashes", "Its eyes burn red. Attacks come faster now."])
+		hud.show_banner(en[0], en[1], 3.5)
+
+func _orb_clang(pos: Vector2) -> void:
+	var S = serpent
+	var op: Vector2 = S.orb_pos(randi() % maxi(1, S.orbs))
+	fx.sparks(op, GOLD, 12, 0.0, 140.0)
+	fx.ring(op, GOLD, 12.0)
+	teach_p("orb")
+
+func _orb_break() -> void:
+	var S = serpent
+	var op: Vector2 = S.orb_pos(S.orbs - 1)
+	S.orbs -= 1
+	sfx.play("pop", 0.0, 1.3)
+	fx.burst(op, GOLD, 18, 320.0)
+	fx.flash(op, Color(1.0, 0.85, 0.4), 1.4, 2.0, 0.25)
+	fx.text(op + Vector2(0, -30), "ORB SHATTERED", GOLD, 24)
+	teach_p("orb")
+
+func _turn_mrsa() -> void:
+	var S = serpent
+	S.mrsa = true
+	found.clear()
+	sfx.play("roar", 0.0, 0.8)
+	add_trauma(0.7)
+	hitstop(0.2)
+	fx.flash(S.head(), Color(1.0, 0.8, 0.3), 3.0, 5.0, 0.6)
+	fx.text(S.head() + Vector2(0, -90), "MRSA", Color("ffd76a"), 44)
+	var tx: Array = ptext("mrsa", ["MRSA", "It now resists beta-lactams."])
+	taught["mrsa"] = true
+	hud.show_banner(tx[0], tx[1], 7.0)
 
 func _kill() -> void:
 	sfx.music(false)
@@ -1344,6 +1452,7 @@ func _process(_dt: float) -> void:
 	zoom_punch = maxf(0.0, zoom_punch - rdt * 0.25)
 	var focus: float = knight.position.x
 	if state == "fight" or state == "dying":
+		_bot_weapon()
 		var hx: float = serpent.head().x
 		focus = knight.position.x * 0.72 + hx * 0.28 if state == "fight" else hx * 0.6 + knight.position.x * 0.4
 	var tx := clampf(focus + knight.face * 40.0, VW / 2.0, maxf(VW / 2.0, world_w - VW / 2.0))
@@ -1376,6 +1485,12 @@ func show_win() -> void:
 	if score > best:
 		best = score
 	var gd := _grade()
+	var key: String = page["key"]
+	var old: String = save.get_value(key, "grade", "")
+	if old == "" or "SABC".find(gd) < "SABC".find(old):
+		save.set_value(key, "grade", gd)
+	save.set_value(key, "best", maxi(int(save.get_value(key, "best", 0)), score))
+	save.save(SAVE_PATH)
 	var vb := open_panel(880)
 	add_label(vb, "Bestiary", 20, f_black, Color("5a3a22"))
 	add_label(vb, page["species"], 38, f_black)
@@ -1404,8 +1519,12 @@ func show_win() -> void:
 	rt.add_theme_font_size_override("normal_font_size", 15)
 	rt.add_theme_font_size_override("italics_font_size", 15)
 	var br := centered_row(vb)
-	add_button(br, "Fight again", show_camp)
-	add_button(br, "Hunt from the start", show_quest, false)
+	if page_i + 1 < Data.PAGES.size():
+		add_button(br, "Next page: " + Data.PAGES[page_i + 1]["title"], func(): set_page(page_i + 1); show_quest())
+		add_button(br, "Fight again", show_camp, false)
+	else:
+		add_button(br, "Fight again", show_camp)
+	add_button(br, "The bestiary", show_book, false)
 	if autotest:
 		print("AUTOTEST WIN grade=%s time=%d taken=%d score=%d" % [gd, int(stats["time"]), int(stats["taken"]), score])
 		get_tree().create_timer(0.5).timeout.connect(func(): get_tree().quit(0))
@@ -1427,6 +1546,22 @@ func show_lose() -> void:
 
 # --- automated play-through for headless checks ----------------------------
 
+## Autotest: hold the drug the page rates highest right now.
+func _bot_weapon() -> void:
+	var table: Dictionary = page["eff2"] if serpent.mrsa and page.has("eff2") else page["eff"]
+	var best_id := ""
+	var bm := -1.0
+	for id in table:
+		if table[id][0] > bm:
+			bm = table[id][0]
+			best_id = id
+	for wi in Data.WEAPONS.size():
+		var W: Dictionary = Data.WEAPONS[wi]
+		for fi in W["forms"].size():
+			if W["forms"][fi]["id"] == best_id and knight.form["id"] != best_id:
+				forms_sel[W["id"]] = fi
+				_select_weapon(wi, false)
+
 func _run_autotest() -> void:
 	var naive := "--naive" in OS.get_cmdline_user_args()
 	await get_tree().create_timer(0.3).timeout
@@ -1440,7 +1575,7 @@ func _run_autotest() -> void:
 	start_trail(page["clues"].size() - 1)
 	await get_tree().create_timer(0.2).timeout
 	_pick_tunnel(0)
-	_pick_tunnel(page["tunnels"].find("ms"))
+	_pick_tunnel(page["tunnels"].find(page.get("tunnel_right", "ms")))
 	await get_tree().create_timer(0.2).timeout
 	show_camp()
 	choice["id"] = page["answer"]

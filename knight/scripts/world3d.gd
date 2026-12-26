@@ -31,6 +31,9 @@ var bead_mat: StandardMaterial3D
 var skull_mat: StandardMaterial3D
 var eye_mat: StandardMaterial3D
 var torches := []  # [light, flame]
+var orb_meshes := []
+var spikes := []  # per bead: Node3D of gold spikes, shown once it turns MRSA
+var base_emis := Color(0.25, 0.05, 0.4)
 var arches := []
 var t := 0.0
 
@@ -404,6 +407,42 @@ func _build_actors() -> void:
 	collar_label.position = Vector3(-0.78, -0.05, 1.02)
 	head.add_child(collar_label)
 	head.visible = false
+	var orb_m := _mat(Color(1.0, 0.85, 0.4), 0.15, 1.0, Color(1.0, 0.75, 0.25), 1.6)
+	for i in 6:
+		var o := MeshInstance3D.new()
+		o.mesh = _sphere(0.11, 14)
+		o.material_override = orb_m
+		o.visible = false
+		add_child(o)
+		orb_meshes.append(o)
+	var spike_m := _mat(Color(1.0, 0.8, 0.3), 0.25, 0.9, Color(1.0, 0.7, 0.2), 1.2)
+	for b in beads:
+		var holder := Node3D.new()
+		b.add_child(holder)
+		for j in 7:
+			var a := j * TAU / 7.0
+			var sp := MeshInstance3D.new()
+			sp.mesh = _cone(0.22, 0.7, 5)
+			sp.material_override = spike_m
+			sp.position = Vector3(cos(a), sin(a), 0.35) * 1.05
+			sp.rotation = Vector3(0, 0, a - PI / 2.0)
+			holder.add_child(sp)
+		holder.visible = false
+		spikes.append(holder)
+
+## Colours and parts for this page's beast.
+func set_boss_look(cfg: Dictionary) -> void:
+	var c3: Array = cfg.get("c3", [0.42, 0.17, 0.66])
+	var col := Color(c3[0], c3[1], c3[2])
+	bead_mat.albedo_color = col
+	skull_mat.albedo_color = col.lightened(0.08)
+	base_emis = col.darkened(0.6)
+	var metal: bool = cfg.get("shape", "chain") == "cluster"
+	bead_mat.metallic = 0.55 if metal else 0.15
+	bead_mat.roughness = 0.28 if metal else 0.32
+	var chain: bool = cfg.get("shape", "chain") == "chain"
+	collar.visible = chain
+	collar_label.visible = chain
 
 func flash(pos2: Vector2, col: Color, energy: float, life: float) -> void:
 	if not active:
@@ -459,7 +498,7 @@ func _sync_serpent() -> void:
 	head.visible = on and sp.segs.size() > 0 and not (sp.boom and sp.segs.size() == 1)
 	var guard: bool = sp.guard > 0.0
 	var fl: float = clampf(sp.flash * 8.0, 0.0, 1.0)
-	var emis := Color(0.25, 0.05, 0.4)
+	var emis := base_emis
 	if guard:
 		emis = emis.lerp(Color(0.8, 0.55, 0.15), 0.5 + sin(sp.t * 10.0) * 0.15)
 	emis = emis.lerp(Color(1.0, 0.9, 1.0), fl * 0.6)
@@ -477,6 +516,15 @@ func _sync_serpent() -> void:
 		b.visible = true
 		b.position = to3(Vector2(s["x"], s["y"] + sin(sp.t * 6.0 - i * 0.7) * 1.5), -0.05 * i)
 		b.scale = Vector3(r, r, r)
+	for i in spikes.size():
+		spikes[i].visible = on and sp.mrsa
+	for i in orb_meshes.size():
+		var om: MeshInstance3D = orb_meshes[i]
+		om.visible = on and head.visible and i < sp.orbs
+		if om.visible:
+			var op: Vector2 = sp.orb_pos(i)
+			var depth := sin(sp.t * 1.8 + i * TAU / maxf(1.0, sp.orbs) + PI / 2.0)
+			om.position = to3(op, depth * 0.6)
 	for i in lost_beads.size():
 		var lb: MeshInstance3D = lost_beads[i]
 		if not on or i >= sp.lost.size():

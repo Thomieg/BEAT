@@ -6,6 +6,7 @@ const INK := Ink.INK
 var kind := "prints"
 var npc_col := Color("a8261b")
 var found_tunnel := -1
+var variant := ""  # a page's twist on a clue: "cluster" prints, "clot" blood, "catalase" potion, "chapel" lair
 var glow := 0.0
 var t := 0.0
 
@@ -17,10 +18,13 @@ func _draw() -> void:
 	if glow > 0.0 and kind != "tunnels" and kind != "npc":
 		var a := 0.25 + 0.15 * sin(t * 4.0)
 		draw_arc(Vector2(0, -20), 70, 0, TAU, 40, Color(1.0, 0.85, 0.45, a * glow), 3.0, true)
-	paint(self, kind, Vector2.ZERO, 1.0, {"npc": npc_col, "found": found_tunnel, "t": t})
+	paint(self, kind, Vector2.ZERO, 1.0, {"npc": npc_col, "found": found_tunnel, "t": t, "v": variant})
 
 static func paint(ci: CanvasItem, k: String, o: Vector2, s: float, opt := {}) -> void:
 	var tt: float = opt.get("t", 0.0)
+	var v: String = opt.get("v", "")
+	if v != "" and _paint_variant(ci, k, v, o, s, tt):
+		return
 	match k:
 		"npc":
 			var col: Color = opt.get("npc", Color("a8261b"))
@@ -74,7 +78,7 @@ static func paint(ci: CanvasItem, k: String, o: Vector2, s: float, opt := {}) ->
 			var tr := Transform2D(1.3, o + Vector2(-20, -8) * s)
 			var bot := PackedVector2Array([Vector2(-16, 22), Vector2(16, 22), Vector2(14, -6), Vector2(6, -14), Vector2(6, -26), Vector2(-6, -26), Vector2(-6, -14), Vector2(-14, -6)])
 			for i in bot.size():
-				bot[i] = tr * (bot[i] * s)
+				bot[i] = tr * (bot[i] * 1.7 * s)
 			Ink.poly(ci, bot, Color(0.75, 0.85, 0.9, 0.7), 2.5 * s)
 			var lab := PackedVector2Array([Vector2(-10, 0), Vector2(10, 0), Vector2(10, 14), Vector2(-10, 14)])
 			for i in lab.size():
@@ -114,3 +118,70 @@ static func paint(ci: CanvasItem, k: String, o: Vector2, s: float, opt := {}) ->
 					heart.append_array(Ink.cubic(hc + Vector2(0, -8) * s, hc + Vector2(12, -22) * s, hc + Vector2(26, -4) * s, hc + Vector2(0, 14) * s, 8))
 					Ink.poly(ci, heart, Color("c0303a"), 2.5 * s)
 					ci.draw_polyline(PackedVector2Array([hc + Vector2(0, -8) * s, hc + Vector2(-4, 0) * s, hc + Vector2(4, 4) * s, hc + Vector2(0, 12) * s]), Ink.INK, 2.0 * s, true)
+
+## Page variants of the clues. Returns true if it drew the clue.
+static func _paint_variant(ci: CanvasItem, k: String, v: String, o: Vector2, s: float, tt: float) -> bool:
+	match v:
+		"cluster":
+			Ink.ellipse(ci, o + Vector2(0, 8) * s, 150 * s, 26 * s, Color("4a3524"), 2.5 * s)
+			for cx in [-95.0, -20.0, 60.0, 115.0]:
+				var n := 7 if cx < 100.0 else 4
+				for j in n:
+					var a := j * 2.4
+					var rr := 15.0 * sqrt(j + 0.3)
+					var p := Vector2(cx + cos(a) * rr, 6.0 + sin(a) * rr * 0.45)
+					Ink.circle(ci, o + p * s, 9.0 * s, Color("2c1d12"), 1.8 * s, Color("6b5236"))
+			return true
+		"clot":
+			for i in 7:
+				var c := o + Vector2(-110 + i * 36, 4 + (i % 2) * 6) * s
+				Ink.ellipse(ci, c, 18 * s, 8 * s, Color("8c7f73"), 1.5 * s)
+			for p in [Vector2(-70, 0), Vector2(10, 6), Vector2(80, -2)]:
+				var c2: Vector2 = o + p * s
+				Ink.ellipse(ci, c2, 46 * s, 14 * s, Color("8a1620"), 2.0 * s)
+				for j in 5:
+					var lc := c2 + Vector2(-26 + j * 13, -4 - (j % 2) * 4) * s
+					Ink.circle(ci, lc, (9 - (j % 3)) * s, Color("3a0408"), 2.0 * s, Color("5a0a10"))
+				ci.draw_circle(c2 + Vector2(-8, -10) * s, 2.5 * s, Color(1, 1, 1, 0.3))
+			return true
+		"catalase":
+			Ink.ellipse(ci, o + Vector2(0, 6) * s, 140 * s, 22 * s, Color("4a3524"), 2.0 * s)
+			Ink.ellipse(ci, o + Vector2(40, 6) * s, 70 * s, 12 * s, Color(0.55, 0.65, 0.7, 0.8), 1.5 * s)
+			for i in 14:
+				var bx := 40.0 + sin(i * 2.7) * 58.0
+				var by := 2.0 - fmod(tt * 30.0 + i * 13.0, 40.0)
+				var br := 3.0 + (i % 3) * 2.0
+				ci.draw_arc(o + Vector2(bx, by) * s, br * s, 0.0, TAU, 12, Color(1, 1, 1, 0.8), 1.5 * s, true)
+			var tr := Transform2D(1.5, o + Vector2(-70, -6) * s)
+			var bot := PackedVector2Array([Vector2(-16, 22), Vector2(16, 22), Vector2(14, -6), Vector2(6, -14), Vector2(6, -26), Vector2(-6, -26), Vector2(-6, -14), Vector2(-14, -6)])
+			for i in bot.size():
+				bot[i] = tr * (bot[i] * 1.7 * s)
+			Ink.poly(ci, bot, Color(0.7, 0.8, 0.95, 0.7), 2.5 * s)
+			ci.draw_string(ThemeDB.fallback_font, tr * (Vector2(-19, 18) * s), "H2O2", HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Ink.RED)
+			return true
+		"chapel":
+			var hill := PackedVector2Array([Vector2(-260, 10)])
+			hill.append_array(Ink.cubic(Vector2(-260, 10), Vector2(-200, -120), Vector2(200, -130), Vector2(260, 10), 20))
+			for i in hill.size():
+				hill[i] = o + hill[i] * s
+			Ink.poly(ci, hill, Color("5a6a3a"), 3.0 * s)
+			var body := PackedVector2Array([Vector2(-120, 10), Vector2(-120, -150), Vector2(0, -230), Vector2(120, -150), Vector2(120, 10)])
+			for i in body.size():
+				body[i] = o + body[i] * s
+			Ink.poly(ci, body, Color("b8a890"), 3.0 * s)
+			Ink.poly(ci, PackedVector2Array([o + Vector2(-10, -230) * s, o + Vector2(10, -230) * s, o + Vector2(10, -290) * s, o + Vector2(-10, -290) * s]), Color("8a7a66"), 2.0 * s)
+			ci.draw_line(o + Vector2(-18, -275) * s, o + Vector2(18, -275) * s, Ink.INK, 4.0 * s)
+			# left door shut, right door hanging open and crusted
+			Ink.poly(ci, PackedVector2Array([o + Vector2(-70, 10) * s, o + Vector2(-70, -80) * s, o + Vector2(-20, -80) * s, o + Vector2(-20, 10) * s]), Color("5a3a22"), 2.5 * s)
+			Ink.poly(ci, PackedVector2Array([o + Vector2(20, 10) * s, o + Vector2(20, -80) * s, o + Vector2(70, -80) * s, o + Vector2(70, 10) * s]), Color("140808"), 2.5 * s)
+			var dr := Transform2D(0.5, o + Vector2(72, -78) * s)
+			var door := PackedVector2Array([Vector2(0, 0), Vector2(46, 0), Vector2(46, 86), Vector2(0, 86)])
+			for i in door.size():
+				door[i] = dr * (door[i] * s)
+			Ink.poly(ci, door, Color("5a3a22"), 2.5 * s)
+			for j in 6:
+				Ink.circle(ci, dr * (Vector2(6 + (j % 3) * 16, 10 + j * 13) * s), (7 + (j % 2) * 3) * s, Color("8a9a6a"), 2.0 * s, Color("c8d0a0"))
+			for j in 5:
+				Ink.circle(ci, o + Vector2(140 + j * 22, 4 - (j % 2) * 3) * s, 5 * s, Color("5a3a22"), 1.5 * s)
+			return true
+	return false
