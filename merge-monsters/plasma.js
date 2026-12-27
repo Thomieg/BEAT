@@ -3,11 +3,13 @@ const h = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - M
 const n1 = x => { const i = Math.floor(x), f = x - i, w = f * f * (3 - 2 * f); return (h(i) * (1 - w) + h(i + 1) * w) * 2 - 1; };
 const MAX = 26000, F = 9; export const verts = { d: new Float32Array(MAX * F), n: 0 };
 const put = (x, y, z, v, e, r, g, b) => { const d = verts.d, o = verts.n++ * F; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = v; d[o + 4] = e; d[o + 5] = r; d[o + 6] = g; d[o + 7] = b; };
+// A shiny Rumble throws foil lightning: the colour runs through the whole rainbow along every thread. foil is the clock, or -1 for everyone else.
+let foil = -1; const hue = q => [0, .33, .67].map(o => { const v = .5 + .5 * Math.cos(6.2832 * (q + o)); return v * v * 1.15 + .04; });
 // One ribbon of light along a path. e sets how sharply it fades towards its edges.
-function ribbon(P, w, e, c, a, taper) {
+function ribbon(P, w, e, c, a, taper, sh = 0) {
   const n = P.length; if (verts.n + n * 2 + 2 > MAX) return;
   for (let i = 0; i < n; i++) {
-    const p = P[i], q = P[Math.min(n - 1, i + 1)], o = P[Math.max(0, i - 1)], dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1, u = i / (n - 1), k = w * (1 - taper * u), nx = -dy / l * k, ny = dx / l * k, s = a * Math.min(1, u * 9);
+    const p = P[i], q = P[Math.min(n - 1, i + 1)], o = P[Math.max(0, i - 1)], dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1, u = i / (n - 1), k = w * (1 - taper * u), nx = -dy / l * k, ny = dx / l * k, s = a * Math.min(1, u * 9); if (foil >= 0) { const r = hue(p[0] * .13 + p[1] * .17 + u * .55 - foil * .7 + sh), m = w < .11 ? .5 : 0; c = r.map(v => (v * (1 - m) + m) * (w < .11 ? 1.1 : 1.05)); }
     if (!i) put(p[0] + nx, p[1] + ny, 1.7, 1, e, 0, 0, 0);
     put(p[0] + nx, p[1] + ny, 1.7, 1, e, c[0] * s, c[1] * s, c[2] * s); put(p[0] - nx, p[1] - ny, 1.7, -1, e, c[0] * s, c[1] * s, c[2] * s);
     if (i === n - 1) put(p[0] - nx, p[1] - ny, 1.7, -1, e, 0, 0, 0);
@@ -22,10 +24,10 @@ function path(x0, y0, x1, y1, seed, t, wild, W, free) {
   return P;
 }
 const PINK = [1, .34, .74], BLUE = [.34, .36, 1], CORE = [.95, .86, 1];
-function thread(P, k, a, hot) { ribbon(P, .62 * k, 3.2, hot ? [.62, .5, 1] : BLUE, .26 * a, .25); ribbon(P, .17 * k, 1.7, hot ? [.8, .7, 1] : PINK, .6 * a, .45); ribbon(P, .05 * k, .8, CORE, 1.25 * a, .5); }
+function thread(P, k, a, hot) { ribbon(P, .62 * k, 3.2, hot ? [.62, .5, 1] : BLUE, .26 * a, .25, .18); ribbon(P, .17 * k, 1.7, hot ? [.8, .7, 1] : PINK, .6 * a, .45); ribbon(P, .05 * k, .8, CORE, 1.25 * a, .5); }
 // src: the cloud. grow 0..1: how far the threads reach. bolts: who is being zapped right now. Returns the bright spots, for glow and sprites.
 export function plasma(t, src, W, top, grow, bolts) {
-  verts.n = 0; const spots = [], N = W > 4 ? 15 : 12, X = src.x, Y = src.y, big = W > 4 ? 1.35 : 1;
+  foil = src.shiny ? t : -1; verts.n = 0; const spots = [], N = W > 4 ? 15 : 12, X = src.x, Y = src.y, big = W > 4 ? 1.35 : 1;
   for (let i = 0; i < N; i++) {
     const s = i + 1, a = (i + .5) / N * 6.2832 + n1(t * .42 + s * 7.3) * .42 + Math.floor(t * 1.7 + h(s) * 5) * 2.4 * (h(s * 3) > .7 ? 1 : 0), cx = Math.cos(a), sy = Math.sin(a), d = Math.min(cx ? (Math.sign(cx) * W - X) / cx : 1e9, sy ? ((sy > 0 ? top : 0) - Y) / sy : 1e9, 40), open = Y + sy * d > top - .1, g = d * grow * (open ? .8 : 1);
     const al = (.62 + .38 * n1(t * 7 + s * 3.7)) * Math.min(1, grow * 2) * (open ? .7 : 1), P = path(X + cx * src.R * .55, Y + sy * src.R * .55, X + cx * g, Y + sy * g, s, t, 1, W, grow < .97 || open);
@@ -38,5 +40,7 @@ export function plasma(t, src, W, top, grow, bolts) {
     const m = P[P.length >> 1]; spots.push([m[0], m[1], 1.1 * big, .3, .28, .9, .16 * al, 1]);
   }
   for (const b of bolts) { const q = Math.max(0, 1 - b.a / .34); if (!q) continue; for (let j = 0; j < 3; j++) thread(path(X, Y, b.x, b.y, b.s + j * 7, t * 2.2 + j, .8 - .2 * j, W, false), big * (j ? .8 : 1.7), q * (j ? .7 : 1.3), true); for (let j = 0; j < 6; j++) { const c = j * 1.047 + b.s, r = b.r * (1.5 + .5 * h(b.s + j)); thread(path(b.x, b.y, b.x + Math.cos(c) * r, Math.max(.05, b.y + Math.sin(c) * r), b.s + j * 3, t * 3, .7, W, true), big * .5, q, true); } spots.push([b.x, b.y, b.r * 2.4, .7, .6, 1, .6 * q]); }
-  spots.push([X, Y, src.R * 1.7, .6, .35, 1, .22 * grow]); return spots;
+  spots.push([X, Y, src.R * 1.7, .6, .35, 1, .22 * grow]);
+  if (foil >= 0) spots.forEach((s, i) => { const c = hue(s[0] * .13 + s[1] * .17 - t * .7 + i * .05); s[3] = c[0]; s[4] = c[1]; s[5] = c[2]; s[6] *= 1.25; });
+  return spots;
 }

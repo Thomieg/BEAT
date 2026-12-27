@@ -91,7 +91,7 @@ const events = {
     if (what === 'sneeze') { shake = .8; Sound.sneeze(); spark(0, p.x, p.y, 4, KINDS[5].hot, .3, { a: .6 }); splash(p.x, p.y, 5, 22, 9); }
   },
   zap(o, p) {
-    (p.bolts ??= []).push({ x: o.x, y: o.y, r: o.R, a: 0, s: rnd(99) }); buzz(22); spark(0, o.x, o.y, o.R * 3, [.8, .75, 1], .25); shake = .5; Sound.zap(p.n); pop(o, 2);
+    (p.bolts ??= []).push({ x: o.x, y: o.y, r: o.R, a: 0, s: rnd(99) }); buzz(22); spark(0, o.x, o.y, o.R * 3, p.b.shiny ? [1, .8, .95] : [.8, .75, 1], .25); shake = .5; Sound.zap(p.n); pop(o, 2);
   },
   gild(o, p) {
     const i = jar.b.indexOf(o), n = spawn(9, o.x, o.y); n.vx = o.vx; n.vy = o.vy + 2; n.landed = true; n.gilt = true; n.grow = 1.25; n.R = n.R0 * 1.25; n.flash = 1; n.age = -.35; jar.b[i] = n; meet(9); splash(o.x, o.y, 12, 14, 6); spark(1, o.x, o.y, o.R * 2.4, KINDS[12].hot, .4, { a: .6 }); Sound.pop(4 + p.n * 3);
