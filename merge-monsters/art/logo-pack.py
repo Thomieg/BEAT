@@ -1,13 +1,14 @@
 # Packs the letters from logo.py: python logo-pack.py DIR WIDTH -> logo.webp (sheet), logo-all.webp (whole title), logo-shade.webp, and writes the letters into ../index.html
 import sys, json, re, os
 from PIL import Image, ImageFilter, ImageChops
-D,W=sys.argv[1],int(sys.argv[2]); H=round(W*.46); A=os.path.dirname(os.path.abspath(__file__)); wh=json.load(open(D+'/where.json'))
+D,W=sys.argv[1],int(sys.argv[2]); FROST=.5; H=round(W*.54); A=os.path.dirname(os.path.abspath(__file__)); wh=json.load(open(D+'/where.json'))
 P={k:(Image.open(f'{D}/{k}.png').convert('RGBA'),round(b[0]*W),round((1-b[3])*H)) for k,b in wh.items()}
 for k,(im,x,y) in list(P.items()):
     if k in('10','left','right','shut'): continue
     b=im.getbbox(); im=im.crop(b); x+=b[0]; y+=b[1]
-    if int(k)<5:  # glass letters: a dark line all round so they read on any background, and a little see-through
-        o=9; c=Image.new('RGBA',(im.width+2*o,im.height+2*o)); c.paste(im,(o,o)); a=c.getchannel('A'); big=a.resize((c.width*2,c.height*2),3).filter(ImageFilter.GaussianBlur(9)).point(lambda v:max(0,min(255,(v-14)*9))).resize(c.size,3); line=Image.new('RGBA',c.size,(14,10,22,255)); line.putalpha(ImageChops.subtract(big,a.point(lambda v:round(v*.86)))); c.putalpha(a.point(lambda v:round(v*.9))); im=Image.alpha_composite(line,c); x-=o; y-=o
+    if int(k)<5:  # glass letters: a dark line all round and a breath of white inside, so they read on any background
+        o=9; c=Image.new('RGBA',(im.width+2*o,im.height+2*o)); c.paste(im,(o,o)); a=c.getchannel('A').point(lambda v:255 if v>20 else 0).filter(ImageFilter.GaussianBlur(.8)); big=a.resize((c.width*2,c.height*2),3).filter(ImageFilter.GaussianBlur(9)).point(lambda v:max(0,min(255,(v-14)*9))).resize(c.size,3)
+        line=Image.new('RGBA',c.size,(12,14,22,255)); line.putalpha(ImageChops.subtract(big,a)); mist=Image.new('RGBA',c.size,(226,246,242,255)); mist.putalpha(a.point(lambda v:round(v*FROST))); im=Image.alpha_composite(Image.alpha_composite(line,mist),c); x-=o; y-=o
     P[k]=(im,x,y)
 b=[P[k][0].getbbox() for k in ('10','left','right','shut')]; b=(min(q[0] for q in b),min(q[1] for q in b),max(q[2] for q in b),max(q[3] for q in b))
 for k in ('10','left','right','shut'): im,x,y=P[k]; P[k]=(im.crop(b),x+b[0],y+b[1])
