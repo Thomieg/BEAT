@@ -32,6 +32,8 @@ export const Sound = {
   fuse(q) { if (!ready()) return; const t = ac.currentTime; nz(t, .07, 5200, 3000, .06 + q * .06, 'bandpass', 2); osc('sine', 420 + q * 700, 460 + q * 760, .04, .06, .08, t); },
   chomp(n) { if (!ready()) return; const t = ac.currentTime; for (let i = 0; i < 2; i++) { nz(t + i * .11, .07, 1700, 300, .4, 'bandpass', 1.4); osc('sine', 210 + n * 22, 90, .05, .09, .34, t + i * .11); } },
   burp() { if (!ready()) return; const t = ac.currentTime; osc('sawtooth', 118, 62, .34, .42, .2, t); osc('sine', 95, 48, .34, .46, .45, t); },
+  spin(q, dir) { if (!ready()) return; const t = ac.currentTime; nz(t, .42, dir > 0 ? 260 : 900, dir > 0 ? 1100 : 240, .3 * q, 'bandpass', 1.1); osc('sine', 62, 88, .2, .34, .3 * q, t); osc('triangle', 190 + 50 * dir, 260 + 40 * dir, .3, .32, .05 * q, t); },
+  ding() { if (!ready()) return; const t = ac.currentTime;[4, 6, 8, 11].forEach((o, i) => bell(deg(o), .13, t + i * .07, sfx)); },
   beat(n) { if (!ready()) return; const t = ac.currentTime; osc('sine', 150, 44, .09, .2, .6, t); nz(t + .183, .04, 8000, 7000, .14, 'highpass'); if (n % 2) nz(t, .12, 1900, 900, .24, 'bandpass', 1); const c = [[0, 3, 7], [0, 3, 7], [5, 8, 12], [3, 7, 10]][(n >> 1) % 4]; c.forEach(o => osc('triangle', hz(o), hz(o), 0, .13, .11, t + .183)); osc('triangle', hz(c[0] - 24), hz(c[0] - 24), 0, .16, .3, t); osc('triangle', hz(c[0] - 12), hz(c[0] - 12), 0, .12, .22, t + .183); },
   sneeze() { if (!ready()) return; const t = ac.currentTime; nz(t, .5, 4500, 400, .5, 'bandpass', .8); osc('sine', 340, 60, .2, .4, .5, t); },
   power(k) {

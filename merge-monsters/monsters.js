@@ -54,8 +54,11 @@ export const KINDS = [
   { name: 'Boogie', R: .74, tint: [.72, .72, .86], hot: [1, .8, 1], glow: [.8, .5, 1], res: 48, pts: 40, glitter: 10, special: 'disco', note: 'Everybody dances. No exceptions.',
     parts: [orb([0, 1.02, 0], .22, .08), orb([0, 1.3, 0], .1, .06), ...both(s => orb([s * 1.0, .12, 0], .2, .08))],
     eyes: [[-.32, .14, .28], [.32, .14, .28]], iris: [.9, .15, .55], mouth: [0, -.3, .42], teeth: 1, blush: .4, lid: .38 },
+  { name: 'Twizz', R: .74, tint: [.2, .62, .95], hot: [.75, .95, 1], res: 50, pts: 40, glitter: 11, special: 'spin', note: 'Puts the whole jar on a spin cycle.',
+    parts: [cone([0, .74, 0], [.22, 1.16, 0], .46, .24, .2), cone([.22, 1.16, 0], [-.04, 1.5, 0], .22, .09, .14), orb([-.16, 1.58, 0], .09, .1), ...both(s => cone([s * .84, .1, 0], [s * 1.2, .3, 0], .2, .08, .12))],
+    eyes: [[-.32, .16, .3], [.34, .12, .24]], iris: [.1, .35, .85], mouth: [0, -.32, .4], teeth: 1, blush: .5, lid: 0 },
 ];
-export const LADDER = { classic: [0, 1, 2, 3, 4, 5, 6, 7, 8], xxl: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12] }, SPECIAL = [9, 13, 14, 15];
+export const LADDER = { classic: [0, 1, 2, 3, 4, 5, 6, 7, 8], xxl: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12] }, SPECIAL = [9, 13, 14, 15, 16];
 // Sizes of the two jars. K is how far the camera pulls back; it must match art/scene.py.
 export const MODES = {
   classic: { id: 'classic', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1, dir: 'art/', cool: .42 },

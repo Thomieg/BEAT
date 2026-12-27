@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Merge Monsters</title>
-<meta name="claude:search" content="A one-thumb physics puzzle game. You drop squishy, glossy gummy monsters into a glass jar on a cozy shelf, and two of the same kind melt together into a bigger, stranger one. Sixteen monsters with moving eyes and faces, a normal jar and a giant XXL jar, tap powers that shake the jar, rule-breaking specials such as a bomb and a disco ball, and a jar that must not overflow. Similar in genre to fruit-dropping merge games.">
+<title>Jar of Weirdos</title>
+<meta name="claude:search" content="A one-thumb physics puzzle game. You drop squishy, glossy gummy monsters into a glass jar on a cozy shelf, and two of the same kind melt together into a bigger, stranger one. Seventeen monsters with moving eyes and faces, a normal jar, a giant XXL jar and a daily jar with a new twist and the same monsters for everyone, goals and stars, shiny monsters to collect in a monster book, tap powers that shake the jar, rule-breaking specials such as a bomb, a disco ball and a washing-machine twister, a picture of your full jar to share, and a jar that must not overflow. Similar in genre to fruit-dropping merge games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2b4a5c">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,13 +27,24 @@
 <div id="chain"></div>
 <div id="tip" hidden>Tap me!</div>
 <div id="reveal"><b id="rName"></b><p id="rNote"></p></div>
-<main id="title" hidden><h1>Merge<br>Monsters</h1><p>Drag to aim, let go to drop.<br>Two of a kind melt into one bigger friend.</p><nav>
+<main id="title" hidden><h1>Jar of<br>Weirdos</h1><div class="menu">
+<button id="b-daily"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M10 14h40v36a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5z"/><path d="M10 25h40M20 8v10M40 8v10"/><circle cx="24" cy="40" r="6"/><circle cx="38" cy="42" r="5"/></svg><span><b>Daily jar</b><small></small></span><em hidden><i id="streak"></i>day streak</em></button>
+<nav>
   <div><button id="b-classic"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M19 24h22v20a6 6 0 0 1-6 6H25a6 6 0 0 1-6-6z"/><path d="M17 21h26" /><circle cx="26" cy="43" r="4"/><circle cx="35" cy="42" r="5"/></svg><b>Jar</b><small></small></button><button id="n-classic" class="quiet" hidden>Start over</button></div>
   <div><button id="b-xxl"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M9 10h42v38a8 8 0 0 1-8 8H17a8 8 0 0 1-8-8z"/><path d="M6 6h48"/><circle cx="20" cy="45" r="8"/><circle cx="39" cy="46" r="7"/><circle cx="31" cy="32" r="6"/><circle cx="16" cy="31" r="4"/><circle cx="43" cy="33" r="4"/></svg><b>XXL jar</b><small></small></button><button id="n-xxl" class="quiet" hidden>Start over</button></div>
-</nav></main>
-<section id="over" hidden><h2>Jar’s full!</h2><div id="oScore"></div><p id="oBest"></p><button id="again">Fill it again</button><button id="toMenu" class="quiet">Pick a jar</button></section>
+</nav>
+<div class="chips"><button id="b-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14"/></svg><b>Monsters</b><small></small></button><button id="b-goals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg><b>Goals</b><small></small></button><button id="b-tilt" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="9" height="16" rx="2" transform="rotate(18 12 12)"/><path d="M3 9q-1 4 1 8"/></svg><b>Tilt</b><small></small></button></div>
+</div></main>
+<section id="over" hidden><h2>Jar’s full!</h2><div id="oScore"></div><p id="oBest"></p><button id="again">Fill it again</button><div class="row"><button id="shareB" class="pill">Share your jar</button><button id="toMenu" class="quiet">Pick a jar</button></div></section>
+<div id="toast" role="status"><i></i><span></span></div>
+<section id="book" hidden aria-label="Monster book"><header><span id="bCount"></span><button class="close" aria-label="Close the book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div id="bookStage"><button id="bPrev" aria-label="Monster before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="bNext" aria-label="Next monster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div id="bText"><h2 id="bName"></h2><p id="bPower"></p><p id="bBio"></p><div class="row"><small id="bMade"></small><button id="bShiny" class="pill"></button></div></div><div id="bookRow"></div></section>
+<section id="goals" hidden aria-label="Goals" class="scroll"><header><h2>Goals</h2><span class="stars">★ <b id="gStars"></b></span><button class="close" aria-label="Close goals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <ul id="gList"></ul><h3>Room lights</h3><div id="gLights"></div><h3>Your numbers</h3><div id="gStats"></div><div id="gTops"><div><h3>Best jars</h3><ol id="gTop-classic"></ol></div><div><h3>Best XXL jars</h3><ol id="gTop-xxl"></ol></div></div></section>
+<section id="share" hidden aria-label="Share your jar"><img id="sPic" alt="Picture of your full jar with the score"><p id="sNote"></p><button id="sSend">Send or save</button><button class="close quiet">Close</button></section>
 <div id="wipe"></div>
-<div id="load"><h1>Merge<br>Monsters</h1><div><i id="bar"></i></div></div>
+<div id="load"><h1>Jar of<br>Weirdos</h1><div><i id="bar"></i></div></div>
 <p id="err" hidden></p>
 <script type="module" src="game.js"></script>
 </body>
