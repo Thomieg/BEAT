@@ -4,7 +4,7 @@ const G = 24, SUB = 6, SOFT = .0011;
 const C = new Float32Array(N), S = new Float32Array(N); for (let i = 0; i < N; i++) { C[i] = Math.cos(i / N * TAU); S[i] = Math.sin(i / N * TAU); }
 let uid = 1;
 export function makeBody(kind, R, x, y) {
-  return { id: uid++, kind, R0: R, R, x, y, px: x, py: y, vx: 0, vy: 0, a: 0, w: 0, im: 1 / (R ** 1.7), s: new Float32Array(N).fill(1), v: new Float32Array(N), gap: new Float32Array(N).fill(1), con: new Float32Array(N), near: [], press: 0, age: 0, grow: 1, gv: 0, merging: null, landed: false, over: 0, zs: 1, melt: 0, sq: 0, C: R, bub: 0 };
+  return { id: uid++, kind, R0: R, R, x, y, px: x, py: y, vx: 0, vy: 0, a: 0, w: 0, im: 1 / (R ** 1.7), s: new Float32Array(N).fill(1), v: new Float32Array(N), gap: new Float32Array(N).fill(1), con: new Float32Array(N), near: [], press: 0, age: 0, grow: 1, gv: 0, merging: null, landed: false, over: 0, zs: 1, bub: 0 };
 }
 export class Jar {
   constructor(on, M) { this.M = M; this.b = []; this.merges = []; this.on = on; this.t = 0; this.gx = 0; this.gy = 1; this.pow = null; this.calm = 0; this.g0 = 1; this.sg = 1; }
@@ -15,14 +15,12 @@ export class Jar {
     for (const b of B) {
       b.age += dt; b.near.length = 0; b.press *= .8;
       b.gv += ((1 - b.grow) * 420 - b.gv * 17) * dt; b.grow = Math.max(.4, b.grow + b.gv * dt); b.R = b.R0 * b.grow;
-      // Hot syrup: the solid part shrinks so it can slip through cracks, more and more while it is stuck
-      if (b.melt) { b.sq = Math.max(0, Math.min(1, b.sq + (Math.hypot(b.vx, b.vy) < 1.1 && b.y > b.C + .12 ? dt * 1.5 : -dt * 1.2))); b.C = b.R * (1 - b.melt * (.5 + .38 * b.sq)); } else { b.C = b.R; b.sq = 0; }
     }
     const L = this.M.LINE, pairs = [], up = this.pow || this.calm > 0;
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j], r = (a.R + b.R) * 1.36, dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy < r * r) pairs.push([a, b]); }
     for (const m of this.merges) m.t += dt;
     for (let s = 0; s < SUB; s++) {
-      for (const b of B) { b.ux = b.vx; b.uy = b.vy; if (!b.bub) { b.vy -= G * this.gy * this.g0 * this.sg * h * (1 + b.melt * .5); b.vx += G * this.gx * h + b.melt * Math.sin(this.t * 2.3 + b.id * 2.4) * 5 * h; } b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; }
+      for (const b of B) { b.ux = b.vx; b.uy = b.vy; if (!b.bub) { b.vy -= G * this.gy * this.g0 * this.sg * h; b.vx += G * this.gx * h; } b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; }
       for (const m of this.merges) { // drawn together, faster and faster
         const { a, b } = m, k = 1 - Math.exp(-h * (5 + m.t * 75)), dx = b.x - a.x, dy = b.y - a.y, wa = m.home ? +(m.home === b) : a.im / (a.im + b.im); if (m.home) { const e = Math.exp(-h * 16), g = m.home; m.me.vx = g.vx + (m.me.vx - g.vx) * e; m.me.vy = g.vy + (m.me.vy - g.vy) * e; } a.x += dx * k * wa; a.y += dy * k * wa; b.x -= dx * k * (1 - wa); b.y -= dy * k * (1 - wa);
       }
@@ -30,20 +28,19 @@ export class Jar {
       for (const [a, b] of pairs) {
         if ((a.merging && a.merging === b.merging) || (this.pow?.k === 8 && a.mate !== b && b.mate !== a && (a.mate || b.mate))) continue; // twins slip past the crowd
         if (!a.bub !== !b.bub) continue; // bubbles float past everyone else
-        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-4, r = a.bub ? (a.R + b.R) * 1.16 : a.C + b.C, o = r - d; if (o <= 0) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-4, r = a.bub ? (a.R + b.R) * 1.16 : a.R + b.R, o = r - d; if (o <= 0) continue;
         const hop = this.pow?.k === 3 && this.pow.b; if (hop && (a === hop || b === hop) && this.pair(a, b)) { this.soak(hop, a === hop ? b : a); continue; }
-        this.push(a, b, dx / d, dy / d, o, Math.min(a.C, b.C), h, hits);
+        this.push(a, b, dx / d, dy / d, o, Math.min(a.R, b.R), h, hits);
       }
       for (const b of B) this.walls(b, h, hits);
-      for (const b of B) { if (b.y > L + (up ? 3.25 : 1.65) && b.y > b.py) b.y = b.py; const q = Math.min(b.R * .7, b.C), m = this.M.W - q; b.x = Math.max(-m, Math.min(m, b.x)); b.y = Math.max(q, b.y); b.vx = (b.x - b.px) / h; b.vy = (b.y - b.py) / h; }
+      for (const b of B) { if (b.y > L + (up ? 3.25 : 1.65) && b.y > b.py) b.y = b.py; const q = b.R * .7, m = this.M.W - q; b.x = Math.max(-m, Math.min(m, b.x)); b.y = Math.max(q, b.y); b.vx = (b.x - b.px) / h; b.vy = (b.y - b.py) / h; }
       for (const c of hits) this.rub(c, h);
       const f = Math.exp(-h * 1.6), fv = Math.exp(-h * .25);
       for (const b of B) { b.w = (b.w - Math.sin(b.a) * 9 * h) * f; b.vx *= fv; b.vy *= fv; if (b.vy > 0 && b.y + b.R > L + (up ? 2.85 : .35)) b.vy = b.y > L + (up ? 2.85 : .85) ? 0 : b.vy * Math.exp(-h * 30); /* the lid: lifted while a power runs */ const v = Math.hypot(b.vx, b.vy); if (v > 26) { b.vx *= 26 / v; b.vy *= 26 / v; } }
     }
     for (const [a, b] of pairs) {
       if ((a.merging && a.merging === b.merging) || !a.bub !== !b.bub) continue;
-      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-4, e = a.melt - b.melt, p0 = (d * d + a.R * a.R - b.R * b.R) / (2 * d), p = e > 0 ? p0 + (d - b.R - p0) * e : p0 + (a.R - p0) * -e; // syrup takes the shape of the crack, not the other way round
-     
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-4, p = (d * d + a.R * a.R - b.R * b.R) / (2 * d);
       a.near.push(dx / d, dy / d, p / a.R); b.near.push(-dx / d, -dy / d, (d - p) / b.R);
       if (d < (a.R + b.R) * (a.wild || b.wild ? .985 : 1.005) && this.pair(a, b)) { const hop = this.pow?.k === 3 && this.pow.b; if (hop === a) this.soak(a, b); else if (hop === b) this.soak(b, a); else this.melt(a, b); }
     }
@@ -55,13 +52,13 @@ export class Jar {
   // Snork hops into a match: the one sitting there swallows him whole, and the hop is over.
   soak(me, o) { const m = this.melt(me, o), dx = o.x - me.x, dy = o.y - me.y, d = Math.hypot(dx, dy) || 1; m.home = o; m.me = me; m.nx = dx / d; m.ny = dy / d; me.w *= .2; this.poke(o, m.nx, m.ny, 3.2); this.poke(me, m.nx, m.ny, 3); this.pow = null; this.gx = 0; this.gy = 1; this.calm = 1.6; }
   push(a, b, nx, ny, o, r, h, hits) { // XPBD: springy up to a point, then firm
-    const wa = b && b.melt > a.melt ? a.im * (1 - .92 * b.melt) : a.im, wb = b ? a.melt > b.melt ? b.im * (1 - .92 * a.melt) : b.im : 0, soft = SOFT * Math.max(.35, r) / (h * h), hard = r * .3;
+    const wa = a.im, wb = b ? b.im : 0, soft = SOFT * Math.max(.35, r) / (h * h), hard = r * .3;
     let l = o / (wa + wb + soft * (o > hard ? .12 : 1));
     a.x -= nx * l * wa; a.y -= ny * l * wa; if (b) { b.x += nx * l * wb; b.y += ny * l * wb; b.press += o / b.R / SUB; }
     a.press += o / a.R / SUB; hits.push([a, b, nx, ny, l / h]);
   }
   walls(b, h, hits) {
-    const r = b.C;
+    const r = b.R;
     if (r < this.M.RC && b.y < this.M.RC && Math.abs(b.x) > this.M.W - this.M.RC) {
       const cx = Math.sign(b.x) * (this.M.W - this.M.RC), dx = b.x - cx, dy = b.y - this.M.RC, d = Math.hypot(dx, dy) || 1e-4, o = d + r - this.M.RC; if (o > 0) this.push(b, null, dx / d, dy / d, o, r, h, hits); return;
     }
@@ -88,24 +85,24 @@ export class Jar {
     if (-vn > 2.2) { const j = Math.min(7, -vn * .55); if (!a.hit || this.t - a.hit > .09) { a.hit = this.t; this.poke(a, nx, ny, j * (b ? wa / (wa + wb) : 1)); this.on.hit?.(a, -vn, b); } if (b && (!b.hit || this.t - b.hit > .09)) { b.hit = this.t; this.poke(b, nx, ny, j * wb / (wa + wb)); } }
     const k = -vn * (1 - Math.exp(-h * 34)) / (wa + wb); a.vx -= nx * k * wa; a.vy -= ny * k * wa; if (b) { b.vx += nx * k * wb; b.vy += ny * k * wb; }
     const tx = -ny, ty = nx, vt = ((b ? b.vx : 0) - a.vx) * tx + ((b ? b.vy : 0) - a.vy) * ty - a.w * a.R - (b ? b.w * b.R : 0);
-    let jt = -vt / ((wa + wb) * 3); const m = (a.melt || b?.melt ? .03 : .32) * Math.abs(jn); jt = Math.max(-m, Math.min(m, jt));
+    let jt = -vt / ((wa + wb) * 3); const m = .32 * Math.abs(jn); jt = Math.max(-m, Math.min(m, jt));
     a.vx -= tx * jt * wa; a.vy -= ty * jt * wa; a.w -= jt * 2 * wa / a.R; if (b) { b.vx += tx * jt * wb; b.vy += ty * jt * wb; b.w -= jt * 2 * wb / b.R; }
   }
   shape(b, dt) {
-    const lim = b._l || (b._l = new Float32Array(N)), n = b.near, sp = Math.hypot(b.vx, b.vy), rub = this.pow?.k === 3 && this.pow.b === b, mt = b.melt, st = Math.min(rub ? .3 : .15 + .3 * mt, sp * (rub ? .019 : .009 + .05 * mt)), va = Math.atan2(b.vy, b.vx), ca = Math.cos(2 * va), sa = Math.sin(2 * va);
+    const lim = b._l || (b._l = new Float32Array(N)), n = b.near, sp = Math.hypot(b.vx, b.vy), rub = this.pow?.k === 3 && this.pow.b === b, st = Math.min(rub ? .3 : .15, sp * (rub ? .019 : .009)), va = Math.atan2(b.vy, b.vx), ca = Math.cos(2 * va), sa = Math.sin(2 * va);
     let A = 0;
     for (let i = 0; i < N; i++) {
-      let l = 3; for (let j = 0; j < n.length; j += 3) { const c = C[i] * n[j] + S[i] * n[j + 1]; if (c > .12) { const q = Math.max(.3 - .14 * mt, n[j + 2]) / c; if (q < l) l = q; } }
+      let l = 3; for (let j = 0; j < n.length; j += 3) { const c = C[i] * n[j] + S[i] * n[j + 1]; if (c > .12) { const q = Math.max(.3, n[j + 2]) / c; if (q < l) l = q; } }
       lim[i] = l; const t = Math.min(1, l); A += t * t;
     }
-    const bulge = Math.min(1.16 + .5 * mt, Math.sqrt(N / A)), h = dt / 2;
+    const bulge = Math.min(1.16, Math.sqrt(N / A)), h = dt / 2;
     for (let k = 0; k < 2; k++) {
       let M = 0; const s = b.s, v = b.v;
       for (let i = 0; i < N; i++) {
         const c2 = (2 * C[i] * C[i] - 1) * ca + 2 * S[i] * C[i] * sa, o = bulge * (1 + st * c2), l = lim[i], e = Math.max(.09 - Math.abs(o - l), 0), t = Math.min(o, l) - e * e / .36;
         const lap = s[(i + 1) % N] + s[(i + N - 1) % N] - 2 * s[i]; v[i] += ((t - s[i]) * 760 - v[i] * 8.5 + lap * 900) * h;
       }
-      for (let i = 0; i < N; i++) { s[i] += v[i] * h; if (s[i] > lim[i] + .012) { s[i] = lim[i] + .012; if (v[i] > 0) v[i] = 0; } s[i] = Math.max(.45 - .27 * mt, Math.min(1.45 + .3 * mt, s[i])); M += s[i] * s[i]; }
+      for (let i = 0; i < N; i++) { s[i] += v[i] * h; if (s[i] > lim[i] + .012) { s[i] = lim[i] + .012; if (v[i] > 0) v[i] = 0; } s[i] = Math.max(.45, Math.min(1.45, s[i])); M += s[i] * s[i]; }
       b.zs += (Math.min(1.25, Math.max(.85, N / M)) - b.zs) * .3;
     }
     for (let i = 0; i < N; i++) { const g = Math.max(.04, Math.min(1, (lim[i] - .98) / .42)); b.gap[i] += (g - b.gap[i]) * .3; const c = Math.max(0, 1 - Math.abs(lim[i] - b.s[i]) / .05); b.con[i] += (c - b.con[i]) * .4; }

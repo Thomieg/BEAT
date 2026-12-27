@@ -5,9 +5,9 @@ export const BIO = {
   6: 'Gala swallowed a small galaxy and will tell you its name, its age and its star sign.', 7: 'Molto gives the best hugs in the jar. Bring oven gloves.', 8: 'Opal was here before the jar, before the shelf, and before you. Opal likes you anyway.',
   9: 'Whoops was meant to be somebody else. Nobody has worked out who, so now it is everybody.', 10: 'Splosh is mostly fish by weight. The fish have a small council and they vote on Tuesdays.', 11: 'Rumble is not angry. Rumble is just weather. Please stop asking.', 12: 'Goldwin is pure gold right through. Sinks in the bath. Worth it.',
   13: 'Fizzbang thinks every landing is a birthday, and that all birthdays end the same way.', 14: 'Gulp is on a strict diet of whoever is standing nearby.', 15: 'Boogie has one song and has never once regretted it.', 16: 'Twizz went into the washing machine as a sock. Came out like this. No notes.',
-  17: 'Fondue is a very warm person. Stand too close and you will be a puddle, but a happy one.', 18: 'Spritz was told not to run after lunch. Spritz ran after lunch.',
+  17: 'Spritz was told not to run after lunch. Spritz ran after lunch.',
 };
-export const BOOK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 9, 13, 14, 15, 16, 17, 18];
+export const BOOK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 9, 13, 14, 15, 16, 17];
 // One twist a day; everyone gets the same one, and the same monsters in the same order.
 export const TWISTS = [
   { id: 'moon', name: 'Moon jar', note: 'Everything falls slowly.', how: 'Everything floats down like it is on the moon. Take your time and nudge things into place.' }, { id: 'party', name: 'Party jar', note: 'Special monsters everywhere.', how: 'Special finds drop far more often than usual. Expect chaos.' }, { id: 'full', name: 'Full house', note: 'The jar starts half full.', how: 'The jar starts half full, so clear some space before it spills over.' },
@@ -17,7 +17,7 @@ export const today = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.
 export const twist = day => TWISTS[day % TWISTS.length];
 export const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 // Achievements: text, event, key (or null for any), how many, stars, and what it unlocks if anything. Saves point at these by position, so only add at the end. Events in PEAK count the best single try, the rest add up.
-export const PEAK = new Set(['jar', 'chain', 'score', 'blast', 'meals', 'spin', 'heat', 'lift']);
+export const PEAK = new Set(['jar', 'chain', 'score', 'blast', 'meals', 'spin', 'lift']);
 export const GOALS = [
   ['Make 3 Snorks', 'make', 3, 3, 1], ['Merge 3 in a row', 'chain', null, 3, 1], ['Use 3 powers', 'use', null, 3, 1], ['Score 1,500 in one game', 'score', null, 1500, 1], ['Play the daily jar', 'daily', null, 1, 2], ['Drop 3 special monsters', 'special', null, 3, 1],
   ['Make 2 Tuggs', 'make', 4, 2, 1], ['Merge 4 in a row', 'chain', null, 4, 2], ['Make a Mumble', 'make', 5, 1, 1], ['Catch 3 monsters with one Fizzbang', 'blast', null, 3, 2], ['Feed Gulp 3 snacks in one sitting', 'meals', null, 3, 2], ['Score 6,000 in one game', 'score', null, 6000, 2],
@@ -25,7 +25,7 @@ export const GOALS = [
   ['Play the daily jar on 3 days', 'daily', null, 3, 3], ['Merge 6 in a row', 'chain', null, 6, 3], ['Make a Gala without using a power', 'pure', 6, 1, 4], ['Make an Opal', 'make', 8, 1, 4], ['Score 30,000 in one game', 'score', null, 30000, 3], ['Make a Splosh in the XXL jar', 'make', 10, 1, 4],
   ['Find 5 shinies', 'shiny', null, 5, 4], ['Make an Opal without using a power', 'pure', 8, 1, 6], ['Score 100,000 in one game', 'score', null, 100000, 4], ['Make a Rumble', 'make', 11, 1, 5], ['Make a Goldwin', 'make', 12, 1, 6], ['Set off a supernova', 'nova', null, 1, 6],
   ['Merge 60 monsters in one jar', 'jar', null, 60, 2, 'xxl'], ['Find 12 different monsters', 'found', null, 12, 2, 'pg'], ['Merge 150 monsters in one jar', 'jar', null, 150, 3], ['Merge 1,000 monsters in total', 'merged', null, 1000, 3], ['Play the daily jar on 7 days', 'daily', null, 7, 5], ['Fill 10 jars', 'filled', null, 10, 3],
-  ['Melt 6 monsters with one Fondue', 'heat', null, 6, 3], ['Float 5 monsters with one Spritz', 'lift', null, 5, 3],
+  ['Float 5 monsters with one Spritz', 'lift', null, 5, 3],
 ];
 export const UNLOCKS = { xxl: 'XXL jar', pg: 'Playground' };
 export const LIGHTS = [

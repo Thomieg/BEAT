@@ -4,13 +4,13 @@
 
 A one-thumb physics puzzle: drop gummy monsters into a jar, two of a kind melt into the next one up. Monsters from Snork up glow when made; tap one to use its power (hop, headbutt, yawn, starlight, lava lamp, matchmaker). Two jars: classic (nine sizes) and XXL (twelve, with Splosh, Rumble and Goldwin), each with its own best score and saved game. Specials break the rules: Whoops merges with anyone, Fizzbang blows up, Gulp eats small neighbours, Boogie makes everyone dance, Twizz puts the jar on a spin cycle. The daily jar (`twist`, `rollDaily`) gives everyone the same row of monsters and one of seven twists. Achievements (`GOALS` in `extras.js`, tracked by `track`) all count at once, earn stars that unlock room lights, and two of them unlock the XXL jar (60 merges in one jar) and the Playground (12 monsters found). Saves from before that rule keep both open. Changes of room, jar and light always melt (`snap`, `melt`, `ease`), and shinies (1 in 60) pass their shine on when they merge.
 
-Playground (button on the title once unlocked): drag any monster from the shelf into either jar. No score, no game over, powers recharge, a Shiny switch, and nothing is written to best scores, saved games or discoveries (`free` in `game.js`).
+Playground (button on the title once unlocked): drag any monster from the shelf row (only shown here) into either jar. No score, no game over, powers recharge, a Shiny switch, and nothing is written to best scores, saved games or discoveries (`free` in `game.js`).
 
 Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder with any static server and open `index.html`.
 
 - `monsters.js`: `MODES` (the two jars), `LADDER` (merge order per jar), the monsters and specials, the power names (size, colour, shape, eyes, mouth, name) and the code that turns shapes into meshes. Add or restyle monsters here.
 - `jelly.js`: soft-disc physics, plus the ring of 40 radii per monster that squashes and wobbles, and `runPower`, which moves the jar for each power
-- `gl.js`: renderer (gummy, eye, goo, glass and glow shaders)
+- `gl.js`: renderer (gummy, eye, goo, glass and glow shaders; every look gets its own small shader, built in the background, which is what keeps phones smooth)
 - `plasma.js`: builds the ribbons of light for Rumble's plasma globe; `gl.js` draws them.
 - `game.js`: rules, `specials()`, menu, faces and moods, input, effects, saving
 - `extras.js`: monster bios, daily twists, achievements, room lights and the share picture
