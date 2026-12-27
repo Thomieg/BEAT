@@ -187,10 +187,10 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
   const flush = I => { gl.bindBuffer(gl.ARRAY_BUFFER, I.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, I.d, 0, I.n * I.f); };
   let VP, crop = [0, 0, 1, 1], time = 0, mood = [1, 1, 1];
   const use = p => { gl.useProgram(p.p); const u = p.u; if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, VP); if (u.uCrop) gl.uniform4fv(u.uCrop, crop); if (u.uRes) gl.uniform2f(u.uRes, pw, ph); if (u.uEye) gl.uniform3fv(u.uEye, EYE); if (u.uTime) gl.uniform1f(u.uTime, time); if (u.uK) gl.uniform1f(u.uK, K); if (u.uMood) gl.uniform3fv(u.uMood, mood); return u; };
-  function resize(w, h, dpr) {
-    last = [w, h, dpr];    pw = cv.width = Math.round(w * dpr); ph = cv.height = Math.round(h * dpr);
+  function resize(w, h, dpr, foot = 0) {
+    last = [w, h, dpr, foot];    pw = cv.width = Math.round(w * dpr); ph = cv.height = Math.round(h * dpr);
     let hx = 3.5 / 12, hy = hx * 4 / 3 * h / w; if (hy < .722) { hy = .722; hx = hy * .75 * w / h; } if (hx > 1) { hy /= hx; hx = 1; } hy = Math.min(hy, .985); hx = hy * .75 * w / h;
-    const bottom = -2.35 - Math.max(0, hy - .722) * 3.6, cy = Math.max(-1 + hy, Math.min(1 - hy, (bottom - 5.5) / 9 + hy)); crop = [0, cy, hx, hy];
+    const bottom = -2.35 - Math.max(0, hy - .722) * 3.6, cy = Math.max(-1 + hy, Math.min(1 - hy, (bottom - 5.5) / 9 + hy - foot * 2 * hy / h)); crop = [0, cy, hx, hy];
     const t = 12 / DIST, n = 10 * K, f = 70 * K, p = new Float32Array([1 / t / hx, 0, 0, 0, 0, 4 / 3 / t / hy, 0, 0, 0, cy / hy, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]); VP = mul(p, V);
     gw = 48; gh = Math.max(24, Math.round(48 * h / w)); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gw, gh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, glowF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, glowT, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
