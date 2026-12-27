@@ -18,7 +18,7 @@ const best = m => m === 'daily' ? (store.day?.d === today() ? store.day.best : 0
 let M = MODES.classic, free = false, drag = null, foilAll = false, R, jar, held, next, score = 0, shown = 0, combo = 0, comboT = 0, cool = 0, state = 'title', t = 0, aim = 0, down = false, danger = 0, over = 0, slow = 0, shake = 0, drops = [], fx = [], reveals = [], shelf = [], nextB, popT = 0, popN = 0, lastDrop = null, dpr = Math.min(2, devicePixelRatio || 1), slowFrames = 0, sinceWild = 0, press = null, vw = 1, vh = 1;
 
 let daily = null, dropN = 0, rolled = 0, nextShiny = false, pure = true, chain = 0, fused = 0, bested = false, spinner = null, panel = null, wantShot = false, shot = null, lightT = 0; // daily: { day, tw } while the daily jar is out
-const AGAIN = 25; // seconds until a power is back on Power hour
+const AGAIN = 25; let played = 0; // seconds until a power is back on Power hour
 const rid = () => daily ? 'daily' : M.id, tw = id => daily?.tw.id === id;
 const newFace = () => ({ lx: 0, ly: 0, tx: 0, ty: 0, lid: 0, low: 0, eye: 1, ev: 0, pupil: .36, open: 0, smile: .5, wide: 1, wob: 0, awake: 1, blink: rnd(4, .5), mind: rnd(1.5), at: 'held', joy: 0, ouch: 0, whim: 0 });
 const spawn = (k, x, y) => { const b = makeBody(k, KINDS[k].R, x, y); b.special = KINDS[k].special; b.wild = b.special === 'wild'; b.face = newFace(); return b; };
@@ -62,21 +62,23 @@ function think(b, dt, mood) { // every monster watches, blinks, squints and worr
   const q = f.blink < 0 ? 1 - Math.exp(-dt * 45) : 1 - Math.exp(-dt * 20); sm('lid', lid, q); sm('low', low, q); sm('pupil', pu); sm('open', open); sm('smile', smile); sm('wide', wide); sm('wob', wob); sm('awake', awake, 1 - Math.exp(-dt * 5));
   f.ev += ((eye - f.eye) * 420 - f.ev * 20) * dt; f.eye += f.ev * dt;
 }
-const splash = (x, y, k, n, v) => { const c = juice(k); for (let i = 0; i < n && drops.length < 240; i++) { const a = rnd(6.28), s = rnd(v, v * .25); drops.push({ x: x + Math.cos(a) * KINDS[k].R * .6, y: y + Math.sin(a) * KINDS[k].R * .6, vx: Math.cos(a) * s, vy: Math.sin(a) * s + v * .35, r: rnd(.13, .035) * (1 + rank(k) * .12), c, l: rnd(1.1, .5), z: rnd(1.6, .8) }); } };
+const splash = (x, y, k, n, v) => { const c = juice(k); for (let i = 0; i < n && drops.length < 240; i++) { const a = rnd(6.28), s = rnd(v, v * .25); drops.push({ x: x + Math.cos(a) * KINDS[k].R * .85, y: y + Math.sin(a) * KINDS[k].R * .85, vx: Math.cos(a) * s, vy: Math.sin(a) * s + v * .35, r: rnd(.13, .035) * (1 + rank(k) * .12), c, l: rnd(1.1, .5), z: rnd(1.6, .8) }); } };
 const spark = (type, x, y, r, c, l, o = {}) => fx.push({ type, x, y, z: 1.6, r0: r * .3, r1: r, c, l, t: 0, a: 1, rot: 0, vx: 0, vy: 0, ...o });
-function float(txt, x, y, cls = '') { if (free && txt[0] === '+') return; const [sx, sy] = R.project(x, y, 1), e = document.createElement('b'); e.textContent = txt; e.className = cls; e.style.left = clamp(sx * vw, 50, vw - 50) + 'px'; e.style.top = sy * vh + 'px'; $('floats').append(e); setTimeout(() => e.remove(), 1000); }
+function float(txt, x, y, cls = '') { if (free && txt[0] === '+') return; const [sx, sy] = R.project(x, y, 1), e = document.createElement('b'); e.textContent = txt; e.className = cls; e.style.left = clamp(sx * vw, 50, vw - 50) + 'px'; e.style.top = sy * vh + 'px'; const F = $('floats'); if (F.childElementCount > 6) F.firstChild.remove(); F.append(e); setTimeout(() => e.remove(), 1000); }
 const gain = n => { if (!free) score += n; };
+// How big the melting pair looks: it swells smoothly to the size of the monster it is about to become.
+const bulk = (o, q) => o.R * (1 + (o.puff || 0)) * (.93 + .05 * q), blob = (m, q) => { const to = KINDS[after(m.kind) ?? m.kind].R; return bulk(m.a, q) + ((to * 1.02 - bulk(m.a, 1))) * q; };
 const events = {
   start(m) { Sound.stretch(m.a.kind); },
   hit(b, v) { if (!b.landed) { b.landed = true; } if (v > 3) { Sound.hit(b.R0, v); if (v > 5) buzz(Math.min(14, 4 + b.R0 * 5)); } if (v > 8 && b.face) b.face.ouch = .16; if (v > 9) splash(b.x, b.y - b.R * .8, b.kind, 2, 2); },
   fuse(k, x, y, m) {
     const shiny = !!(m?.a.shiny || m?.b.shiny); combo = comboT > 0 ? combo + 1 : 1; comboT = 1.15; const pts = KINDS[k].pts * 2 * combo * (shiny ? 2 : 1); if (state === 'play') { chain = Math.max(chain, combo); tally('merges'); fused++; track('jar', null, fused); track('merged'); track('chain', null, combo); if (spinner) { spinner.got = (spinner.got || 0) + 1; track('spin', null, spinner.got); } } buzz(14 + rank(k) * 5); if (state === 'play') { gain(pts); float('+' + pts, x, y + KINDS[k].R, combo > 1 ? 'hot' : ''); if (combo > 1) { shout(combo + ' in a row!'); } }
-    const nk = after(k), h = KINDS[nk ?? k].hot, big = k >= 4; const K0 = k; k = rank(k); const RR = KINDS[K0].R; splash(x, y, K0, 12 + k * 5, 5 + k * .8); spark(0, x, y, RR * 3.4, [1, .95, .85], .24, { a: .6 }); spark(1, x, y, RR * 3, h, .42, { a: .42 });
+    const nk = after(k), h = KINDS[nk ?? k].hot, big = k >= 4; const K0 = k; k = rank(k); const RR = KINDS[K0].R; splash(x, y, K0, 12 + k * 5, 5 + k * .8); const lit = 1 / (1 + .4 * (combo - 1)); spark(0, x, y, RR * 3.4, [1, .95, .85], .3, { a: .5 * lit }); spark(1, x, y, RR * 3, h, .5, { a: .42 * lit });
     for (let i = 0; i < 6 + k * 2; i++) { const a = rnd(6.28), v = rnd(5, 2); spark(2, x, y, rnd(.34, .14), h, rnd(.8, .4), { vx: Math.cos(a) * v, vy: Math.sin(a) * v, r0: .1, rot: rnd(3) }); }
     fx.push({ type: 9, x, y, z: 0, r0: RR * 2.4, r1: RR * 3, c: h, l: .5, t: 0, a: .9, rot: 0, vx: 0, vy: 0 });
-    if (big) { slow = .1; shake = .3 + k * .1; }
+    if (big) { if (combo < 2) slow = .12; shake = Math.max(shake, (.22 + k * .07) / (1 + .45 * (combo - 1))); }
     if (nk === undefined) { Sound.big(); for (let i = 0; i < 3; i++) splash(x, y, i * 2, 26, 11); spark(3, x, y, 9, [1, .8, 1], 1.4); for (const o of jar.b) o.face.joy = 1.4; float('Supernova!', x, y, 'hot'); buzz([60, 40, 120]); if (state === 'play') { gain(5000); tally('nova'); track('nova'); } return null; }
-    Sound.merge(k, combo); const b = spawn(nk, x, y); b.flash = 1; b.face.joy = 1.1; b.charge = POWERS[nk] ? 1 : 0; b.shiny = shiny; meet(nk); made(b); for (const o of jar.b) if (Math.hypot(o.x - x, o.y - y) < o.R + RR * 2.4 && Math.random() < .5) o.face.joy = .5; return b;
+    Sound.merge(k, combo); const b = spawn(nk, x, y); b.flash = .75; b.face.joy = 1.1; b.face.eye = .1; b.wait = .15; if (m) { b.blob = blob(m, 1); const d = Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y), a = Math.atan2(m.b.y - m.a.y, m.b.x - m.a.x), e = clamp(d / b.R0 * .3, 0, .16); for (let i = 0; i < b.s.length; i++) b.s[i] = 1 + e * Math.cos(2 * (i / b.s.length * 6.2832 - a)); } b.charge = POWERS[nk] ? 1 : 0; b.shiny = shiny; meet(nk); made(b); for (const o of jar.b) if (Math.hypot(o.x - x, o.y - y) < o.R + RR * 2.4 && Math.random() < .5) o.face.joy = .5; return b;
   },
   power(what, p) {
     if (what === 'boing') { const b = p.b, q = Math.min(1, p.v0 / 14), x = b.x + p.nx * b.R, y = b.y + p.ny * b.R; Sound.boing(q, p.hits); buzz(8 + q * 22); b.flash = Math.max(b.flash || 0, .35 * q); spark(1, x, y, 1.1 + q, KINDS[3].hot, .3, { a: .45 * q }); splash(x, y, 3, 2 + Math.round(q * 5), 4); }
@@ -121,7 +123,7 @@ function specials(g) { // the rule breakers live in the jar for a few seconds, d
     }
   }
 }
-function shout(s) { const c = $('chain'); c.textContent = s; c.className = ''; void c.offsetWidth; c.className = 'go'; }
+let shoutA = null; function shout(s) { const c = $('chain'), on = shoutA?.playState === 'running' && shoutA.currentTime < 800; c.textContent = s; shoutA?.cancel(); shoutA = c.animate(on ? [{ opacity: 1, transform: 'scale(1.14)' }, { opacity: 1, transform: 'scale(1)', offset: .2 }, { opacity: 1, offset: .75 }, { opacity: 0, transform: 'translateY(-20px)' }] : [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)', offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 0, transform: 'translateY(-20px)' }], { duration: 1100, easing: 'ease-out' }); }
 function fire(b) { if (!b.charge || !jar.power(b)) return false; b.charge = 0; if (tw('power')) b.back = AGAIN; b.flash = 1; pure = false; buzz(40); tally('powers'); track('use'); if (!store.used.includes(b.kind)) { store.used.push(b.kind); save(); } shout(POWERS[b.kind][0] + '!'); Sound.power(b.kind); spark(1, b.x, b.y, b.R * 2.6, KINDS[b.kind].hot, .45, { a: .5 }); return true; }
 const charged = (x, y) => jar.b.find(b => b.charge && !b.merging && Math.hypot(b.x - x, b.y - y) < b.R * 1.08);
 function meet(k) { if (free || state !== 'play' || store.seen.includes(k)) return; store.seen.push(k); save(); reveals.push(k); track('found', null, store.seen.length); }
@@ -142,11 +144,11 @@ const dodge = () => { if (!toastT || !held) return; const e = $('toast'), s = he
 const slot = k => { const L = LADDER[M.id], i = L.indexOf(k), q = M.K, w = L.length > 10 ? .5 : .64; return i >= 0 ? [(i - (L.length - 1) / 2) * w * q, -.05 * q, 4.5 * q] : [((L.length - 1) / 2 * w - (SPECIAL.length - 1 - SPECIAL.indexOf(k)) * .56) * .97 * q, -.7 * q, 5 * q]; };
 function build() { SR = (M.id === 'xxl' ? .18 : .215) * M.K; shelf = [...LADDER[M.id], ...SPECIAL].map(k => { const [x, y, z] = slot(k), b = makeBody(k, SR, x, y); b.z = z; b.face = newFace(); b.at = 0; return b; }); }
 const PALS = { classic: [[4, -1.3, 1.5], [3, 1.6, 1.2], [2, .35, 3], [1, 2.2, 3.2], [0, -.1, .5], [1, -1.4, 4], [0, .2, 5]], xxl: [[10, -2, 2.4], [7, 2.4, 1.9], [6, 1.8, 5.2], [5, -2.9, 6], [15, -.5, 5.6], [2, 3.7, 4], [16, .3, .7], [1, -1.2, 7.4], [14, 3.4, 7.2], [0, 1, 7.4]] };
-const pack = () => ({ score, b: jar.b.filter(b => !b.special || b.wild).map(b => [b.kind, +b.x.toFixed(2), +b.y.toFixed(2), b.charge || 0, b.shiny ? 1 : 0, ...(b.back ? [Math.ceil(b.back)] : [])]), n: rolled - (held ? 2 : 1), pure, chain, m: fused, ...(daily ? { d: daily.day } : {}) });
+const pack = () => ({ score, s: Math.floor(played), b: jar.b.filter(b => !b.special || b.wild).map(b => [b.kind, +b.x.toFixed(2), +b.y.toFixed(2), b.charge || 0, b.shiny ? 1 : 0, ...(b.back ? [Math.ceil(b.back)] : [])]), n: rolled - (held ? 2 : 1), pure, chain, m: fused, ...(daily ? { d: daily.day } : {}) });
 function keep() { if (!free && state === 'play' && score > 0) { store.run[rid()] = pack(); save(); } }
-function unpack(d) { reset(false, daily ? d.n : 0); if (daily) jar.b.length = 0; pure = d.pure ?? false; chain = d.chain || 0; fused = d.m || 0; score = shown = d.score; bested = score > best(rid()); for (const [k, x, y, c, s, w] of d.b) { const b = spawn(k, x, y); b.landed = true; b.charge = c; b.shiny = !!s; b.back = w || 0; jar.add(b); } jar.calm = 2; }
+function unpack(d) { reset(false, daily ? d.n : 0); if (daily) jar.b.length = 0; pure = d.pure ?? false; chain = d.chain || 0; fused = d.m || 0; played = d.s || 0; score = shown = d.score; bested = score > best(rid()); for (const [k, x, y, c, s, w] of d.b) { const b = spawn(k, x, y); b.landed = true; b.charge = c; b.shiny = !!s; b.back = w || 0; jar.add(b); } jar.calm = 2; }
 
-function reset(withPals, at = 0) {
+function reset(withPals, at = 0) { played = 0;
   if (withPals) daily = null; jar = new Jar(events, M); rolled = at; pure = true; chain = 0; fused = 0; bested = false; dropN = 0; spinner = null; if (tw('moon')) jar.g0 = .3; sinceWild = 0; dance = 0; reveals.length = 0; drops = []; fx = []; score = shown = 0; combo = comboT = danger = over = 0; lastDrop = null; aim = 0; $('score').textContent = '0';
   if (withPals) for (const [k, x, y] of PALS[M.id]) { const b = spawn(k, x, y); b.landed = true; jar.add(b); }
   if (tw('full')) { const q = seeded(daily.day * 131 + 7); for (let i = 0; i < 16; i++) { const b = spawn(Math.floor(q() * 4), (i % 4 - 1.5) * 1.35 + q() * .2, .9 + Math.floor(i / 4) * 1.35); b.landed = true; jar.add(b); } jar.calm = 2; }
@@ -154,7 +156,8 @@ function reset(withPals, at = 0) {
 }
 function refill() { held = spawn(next, aim, M.DROP); held.held = true; held.shiny = nextShiny; held.grow = .2; held.R = held.R0 * .2; if (held.special) meet(next); next = roll(); nextB = makeBody(next, .3, 0, 0); nextB.shiny = nextShiny; nextB.face = newFace(); nextB.z = 3; nextB.grow = .3; }
 function drop() { if (!held || cool > 0 || state !== 'play') return; const b = held; held = null; b.held = false; b.grow = 1; b.gv = 0; b.R = b.R0; b.x = clamp(b.x, -M.W + b.R, M.W - b.R); b.y = M.DROP + (b.up || 0); b.vx = 0; b.vy = -3; b.w = -b.a * 2; b.age = 0; jar.add(b); lastDrop = b; dropN++; tally('drops'); buzz(5); if (b.special) { track('special'); if (!b.wild) store.made[b.kind] = (store.made[b.kind] || 0) + 1; } if (b.shiny) { track('shiny'); shout('Shiny ' + KINDS[b.kind].name + '!'); glimmer(b); } if (daily && dropN === 8) showUp(); cool = M.cool; jar.poke(b, 0, 1, -3); Sound.drop(); for (let i = 0; i < 3; i++) drops.push({ x: b.x + rnd(.2, -.2), y: b.y + b.R, vx: rnd(1, -1), vy: rnd(2), r: .05, c: juice(b.kind), l: .5, z: .5 }); }
-function play(quiet) { state = 'play'; $('sign').style.visibility = ''; document.body.className = free ? 'play free' : 'play'; $('hint').hidden = !free; $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('best').textContent = (daily ? daily.tw.name : 'Best') + (best(rid()) ? ' ' + best(rid()).toLocaleString() : ''); if (!daily && !best(rid())) $('best').textContent = ''; if (daily && !score && !quiet) shout(daily.tw.note); }
+function play(quiet) { state = 'play'; $('sign').style.visibility = ''; document.body.className = free ? 'play free' : 'play'; $('hint').hidden = !free; $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('modeT').textContent = daily ? daily.tw.name : M.id === 'xxl' ? 'XXL jar' : 'Original jar'; $('mode').disabled = !daily; $('mode').className = daily ? 'daily' : M.id; $('mode').setAttribute('aria-label', daily ? `Daily jar: ${daily.tw.name}. Show the challenge` : $('modeT').textContent); $('best').textContent = best(rid()) ? (daily ? 'Best today ' : 'Best ') + best(rid()).toLocaleString() : ''; tick(); if (daily && !score && !quiet) shout(daily.tw.note); }
+const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, 0) : m) + ':' + String(s % 60).padStart(2, 0); }, tick = () => { const c = clock(played); if ($('time').textContent !== c) $('time').textContent = c; };
 function showUp() { const s = store.streak, d = daily.day; if (s.last === d) return; s.n = s.last === d - 1 ? s.n + 1 : 1; s.last = d; save(); track('daily'); if (s.n > 1) toast(s.n + ' days in a row', '', 'On a roll!', 'hot', () => openPanel('goals')); }
 async function begin(mode = M.id, playground = false) {
   if (state !== 'title') return; state = 'loading'; const old = jar.b, want = mode; daily = null; if (mode === 'daily') { mode = 'classic'; const day = today(); daily = { day, tw: twist(day) }; if (store.run.daily?.d !== day) delete store.run.daily; } const run = !playground && store.run[want];
@@ -171,12 +174,12 @@ function paintMenu() {
 }
 function end() { state = 'popping'; reveals.length = 0; show = null; $('reveal').className = ''; delete store.run[rid()]; record(); save(); buzz([40, 60, 40, 60, 120]); wantShot = true; popT = .7; popN = 0; held = null; Sound.over(); document.body.className = ''; }
 let bigK = 0; function record() { bigK = jar.b.reduce((a, b) => b.special || rank(b.kind) < rank(a) ? a : b.kind, 0); tally('games'); track('filled'); store.n.chain = Math.max(store.n.chain || 0, chain); }
-function finish() { state = 'over'; $('sign').style.visibility = 'hidden'; const nb = score > best(rid()); track2(); if (nb) { if (daily) store.day = { d: daily.day, best: score }; else if (M.id === 'xxl') store.bestX = score; else store.best = score; } save(); $('oScore').textContent = score.toLocaleString(); $('oBest').textContent = (nb ? daily ? 'Your best today!' : 'New best!' : (daily ? 'Best today ' : 'Best ') + best(rid()).toLocaleString()); $('oNext').textContent = has('xxl') ? '' : `${fused} of 60 merges. Get to 60 in one jar to unlock the XXL jar.`; $('over').hidden = false; $('again').disabled = true; setTimeout(() => $('again').disabled = false, 350); }
+function finish() { state = 'over'; $('sign').style.visibility = 'hidden'; const nb = score > best(rid()); track2(); if (nb) { if (daily) store.day = { d: daily.day, best: score }; else if (M.id === 'xxl') store.bestX = score; else store.best = score; } save(); $('oScore').textContent = score.toLocaleString(); $('oBest').textContent = (nb ? daily ? 'Your best today!' : 'New best!' : (daily ? 'Best today ' : 'Best ') + best(rid()).toLocaleString()); $('oTime').textContent = 'Time ' + clock(played); $('oNext').textContent = has('xxl') ? '' : `${fused} of 60 merges. Get to 60 in one jar to unlock the XXL jar.`; $('over').hidden = false; $('again').disabled = true; setTimeout(() => $('again').disabled = false, 350); }
 
 function track2() { if (!daily) { const T = store.top[M.id] ??= best(M.id) ? [[best(M.id), 0]] : []; if (!T.some(q => q[0] === score)) T.push([score, today()]); T.sort((a, b) => b[0] - a[0]); T.length = Math.min(5, T.length); } }
 
 function step(dt) {
-  t += dt; const g = slow > 0 ? dt * .3 : dt; slow -= dt; cool -= dt; comboT -= dt; shake *= Math.exp(-dt * 9);
+  t += dt; pace += ((slow > 0 ? .5 : 1) - pace) * (1 - Math.exp(-dt * (slow > 0 ? 40 : 14))); const g = dt * pace; slow -= dt; if (state === 'play' && !free) played += dt; cool -= dt; comboT -= dt; shake *= Math.exp(-dt * 9);
   if (!held && !free && cool <= .12 && (state === 'play' || state === 'title')) refill();
   if (held && free) { // carried from the shelf, growing to full size as it leaves the row
     const b = held, x0 = b.x, m = M.W - b.R0 - .02, e = 1 - Math.exp(-dt * 26), g1 = b.small + (1 - b.small) * drag.up; b.age += dt; b.gv += ((g1 - b.grow) * 300 - b.gv * 20) * dt; b.grow = Math.max(b.small * .8, b.grow + b.gv * dt); b.R = b.R0 * b.grow;
@@ -194,9 +197,9 @@ function step(dt) {
   for (const d of drops) { d.l -= g; d.vy -= 20 * g; d.x += d.vx * g; d.y += d.vy * g; if (Math.abs(d.x) > M.W - d.r && d.y < M.LINE + .65) { d.x = Math.sign(d.x) * (M.W - d.r); d.vx *= -.15; d.vy *= .35; } if (d.y < d.r) { d.y = d.r; d.vy *= -.25; d.vx *= .5; } } drops = drops.filter(d => d.l > 0);
   for (const f of fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= Math.exp(-dt * 3); f.vy = f.vy * Math.exp(-dt * 3) - (f.type === 2 ? 3 * dt : 0); } fx = fx.filter(f => f.t < f.l);
   for (const b of shelf) { b.at = Math.max(0, b.at - dt); if (free || store.seen.includes(b.kind)) think(b, dt, { top: 1, show: b.at > 0 }); }
-  shown += (score - shown) * (1 - Math.exp(-dt * 12)); const s = Math.round(shown).toLocaleString(); if ($('score').textContent !== s) $('score').textContent = s;
+  shown += (score - shown) * (1 - Math.exp(-dt * 12)); const s = Math.round(shown).toLocaleString(); if ($('score').textContent !== s) $('score').textContent = s; tick();
 }
-let show = null, tilt = 0, saveT = 5;
+let show = null, tilt = 0, saveT = 5, pace = 1;
 function revealStep(dt) {
   if (!show && reveals.length) { const k = reveals.pop(); reveals.length = 0; const b = makeBody(k, 1, 0, 5); b.face = newFace(); show = { k, b, t: 0 }; $('rName').textContent = KINDS[k].name; $('rNote').textContent = POWERS[k] ? `Tap to use ${POWERS[k][0]}, ${POWERS[k][1]}.` : KINDS[k].note; $('reveal').className = 'go'; Sound.reveal(k); }
   if (!show) return [[], []]; const s = show, b = s.b, k = KINDS[s.k]; s.t += dt; const inn = Math.min(1, s.t / .4), q1 = M.K, sh = shelf.find(q => q.kind === s.k), back = 1 + 2.2 * (inn - 1) ** 3 + 1.2 * (inn - 1) ** 2, o = clamp((s.t - 1.5) / .4, 0, 1), e = o * o * (3 - 2 * o), [sx, sy, sz] = slot(s.k);
@@ -207,7 +210,12 @@ function revealStep(dt) {
 function draw(dt) {
   dodge(); coach();
   const list = [...jar.b]; if (held && !free && state !== 'title') list.push(held); const goo = [];
-  for (const m of jar.merges) { const { a, b } = m, q = clamp(m.t / .2, 0, 1); a.shrink = b.shrink = 1 - q * .55; a.eyeOut = b.eyeOut = 0; goo.push({ kind: m.kind, x1: a.x, y1: a.y, r1: a.R * (.93 + .05 * q), x2: b.x, y2: b.y, r2: b.R * (.93 + .05 * q), k: Math.min(a.R, b.R) * (.25 + 1.1 * q), glow: q * q }); }
+  for (const m of jar.merges) {
+    const { a, b } = m, q0 = clamp(m.t / .2, 0, 1), q = q0 * q0 * (3 - 2 * q0), r1 = bulk(a, q), r2 = bulk(b, q), r = Math.min(r1, r2), K0 = KINDS[m.kind], K1 = KINDS[after(m.kind) ?? m.kind], c = q * q, mix = (u, v) => u.map((w, i) => w + (v[i] - w) * c);
+    a.shrink = b.shrink = 1 - q * .55; a.eyeOut = b.eyeOut = 0; goo.push({ kind: m.kind, x1: a.x, y1: a.y, r1, x2: b.x, y2: b.y, r2, k: Math.max(r * .25, r * .25 * (1 - q) + 4 * (blob(m, 1) - r) * q), glow: c, tint: mix(K0.tint, K1.tint), hot: mix(K0.hot, K1.hot) });
+  }
+  for (const b of jar.b) if (b.blob) { b.puff = b.blob / b.R - 1; b.blob = 0; } else if (b.puff) { b.puff *= Math.exp(-dt * 15); if (Math.abs(b.puff) < .004) { b.puff = 0; b.shrink = b.eyeSpread = 1; } } // the difference fades away while the jelly springs into shape
+  for (const b of jar.b) if (b.puff && !b.merging) b.shrink = b.eyeSpread = 1 + b.puff;
   const [tops, ts] = revealStep(dt), sp = [], lights = [];
   if (held && free && drag.up > .9) { const hy = landing(held)[0]; for (let y = held.y - held.R0 - .3 - (t * 1.4 % .42); y > hy; y -= .42) sp.push([held.x, y, 0, .052, 1, .93, .8, .7, 4, 0, 1, 0]); sp.push([held.x, hy, 0, held.R0 * 1.12, ...KINDS[held.kind].hot, .16 + .04 * Math.sin(t * 5), 1, 0, 1, 0]); }
   if (held && !free && state === 'play') { const b = held; let hy = 0; for (const o of jar.b) { const d = Math.abs(o.x - b.x), r = o.R + b.R0; if (d < r && o.y < M.DROP - .5) hy = Math.max(hy, o.y + Math.sqrt(r * r - d * d)); } hy = Math.max(hy, b.R0); for (let y = M.DROP - b.R0 - .3 - (t * 1.4 % .42); y > hy; y -= .42) sp.push([b.x, y, 0, .052, 1, .93, .8, .75 * clamp((M.DROP - y) / 1.5, 0, 1), 4, 0, 1, 0]); if (state === 'play') sp.push([b.x, hy, 0, b.R0 * 1.12, ...KINDS[b.kind].hot, .13 + .04 * Math.sin(t * 5), 1, 0, 1, 0]); }
@@ -220,12 +228,12 @@ function draw(dt) {
   if (jar.pow?.k === 10 && jar.pow.xf !== undefined) for (let i = 0; i < 9; i++) sp.push([jar.pow.xf + Math.sin(t * 9 + i) * .25, i * M.LINE / 9 + .4, 1, 1.0 - i * .05, .15, .6, 1, .3 * (1 - i / 10), 0, 0, 1, 0]);
   if (danger > .12) for (let i = -9; i <= 9; i++) sp.push([i * .1033 * M.W, M.LINE + Math.sin(i * .9 + t * 6) * .025 * danger, 2, .22, 1, .16, .12, danger * (.6 + .3 * Math.sin(t * 9)), 0, 0, .5, 0]);
   for (const f of fx) { const q = f.t / f.l, e = 1 - (1 - q) ** 3, a = f.a * (1 - q) ** (f.type === 0 ? 1.6 : 1); if (f.type === 9) lights.push([f.x, f.y, 0, f.r0 + (f.r1 - f.r0) * e, ...f.c.map(v => v * a), 0]); else sp.push([f.x, f.y, f.z, f.type === 5 ? f.r1 : f.type === 2 ? f.r1 * (1 - q * q) : f.r0 + (f.r1 - f.r0) * e, ...f.c, a, f.type, f.type === 5 ? 0 : f.rot + f.t, f.asp || 1, f.ph ?? f.t * 3]); }
-  const top = []; if (nextB && !$('hud').hidden) { const r = $('next').getBoundingClientRect(), [x, y] = R.unproject((r.left + r.width / 2) / vw, (r.top + r.height / 2) / vh, 3), [x1] = R.unproject((r.left + r.width) / vw, (r.top + r.height / 2) / vh, 3); nextB.x = x; nextB.y = y - .02; nextB.R0 = (x1 - x) * (nextB.kind < 5 ? .42 + .05 * nextB.kind : .52); top.push(nextB); }
+  const top = []; if (nextB && !$('hud').hidden) { const r = nextAt ??= $('next').getBoundingClientRect(), [x, y] = R.unproject((r.left + r.width / 2) / vw, (r.top + r.height / 2) / vh, 3), [x1] = R.unproject((r.left + r.width) / vw, (r.top + r.height / 2) / vh, 3); nextB.x = x; nextB.y = y - .02; nextB.R0 = (x1 - x) * (nextB.kind < 5 ? .42 + .05 * nextB.kind : .52); top.push(nextB); }
   for (const b of shelf) { b.hidden = !free && !store.seen.includes(b.kind) || show?.k === b.kind || reveals.includes(b.kind); b.R = SR * (1 + .25 * Math.max(0, b.at - .8) * Math.sin(t * 22)); if (state !== 'over') top.push(b); const [px, py] = R.project(b.x, b.y - .1, b.z), [gx, gy] = R.unproject(px, py); lights.push([gx, gy, 0, .3 * M.K, ...(b.hidden ? [0, 0, 0] : KINDS[b.kind].tint.map(v => v * .5)), .8]); }
   if (held && free) top.push(held);
   const dq = drops.map(d => { const v = Math.hypot(d.vx, d.vy), st = 1 + Math.min(.9, v * .07); return [d.x, d.y, d.z, d.r * Math.min(1, d.l * 4) / Math.sqrt(st), ...d.c, 1, 4, Math.atan2(d.vy, d.vx) - Math.PI / 2, st, 0]; });
-  R.mood(ease(lightNow(store.light, t), dt, 1.6)); R.frame({ t, jar: list, goo, drops: dq, sprites: sp, lights, top: [...top, ...tops], topSprites: ts }); if (wantShot) takeShot(); tilt += ((jar.pow?.k === 4 ? -jar.gx * 3.2 : spinner ? spinner.dir * 1.6 * Math.sin(t * 15) : 0) - tilt) * (1 - Math.exp(-dt * 14)); const zoom = 1 + Math.min(.09, Math.abs(tilt) * .022) + (shake > .02 ? .02 : 0);
-  cv.style.transform = shake > .02 || Math.abs(tilt) > .02 ? `translate(${Math.sin(t * 71) * shake * 7}px,${Math.cos(t * 83) * shake * 7}px) rotate(${tilt}deg) scale(${zoom})` : '';
+  R.mood(ease(lightNow(store.light, t), dt, 1.6)); R.frame({ t, jar: list, goo, drops: dq, sprites: sp, lights, top: [...top, ...tops], topSprites: ts }); if (wantShot) takeShot(); tilt += ((jar.pow?.k === 4 ? -jar.gx * 3.2 : spinner ? spinner.dir * 1.6 * Math.sin(t * 15) : 0) - tilt) * (1 - Math.exp(-dt * 14)); const zoom = 1 + Math.min(.09, Math.abs(tilt) * .022) + shake * .045;
+  cv.style.transform = shake > .004 || Math.abs(tilt) > .02 ? `translate(${Math.sin(t * 43) * shake * 7}px,${Math.cos(t * 51) * shake * 7}px) rotate(${tilt}deg) scale(${zoom})` : '';
 }
 // Nothing in the room ever snaps: a copy of the last picture melts into the new one, and the light glides between colours.
 let tipT = 0, glow = null; const ease = (to, dt, r) => glow = glow ? glow.map((v, i) => v + (to[i] - v) * (1 - Math.exp(-dt * r))) : to;
@@ -271,8 +279,19 @@ $('bPrev').onclick = () => flip(-1); $('bNext').onclick = () => flip(1); $('bShi
 const onShelf = e => shelf.find(b => { if (!store.seen.includes(b.kind)) return false; const [x, y] = R.project(b.x, b.y, b.z); return Math.hypot(x * vw - e.clientX, y * vh - e.clientY) < Math.min(22, vw * .042); });
 
 const frame = dt => { if (panel === 'book') { t += dt; drawBook(dt); return; } if (panel && state === 'play') t += dt; else step(dt); draw(dt); };
-let last = 0; function loop(now) { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (document.hidden || window.mm.manual) return; const dt = clamp(raw, .001, .034); frame(dt); if (raw < .2) { slowFrames = raw > .024 ? slowFrames + 1 : Math.max(0, slowFrames - .5); if (slowFrames > 50 && dpr > 1) { dpr = Math.max(1, dpr - .3); slowFrames = 0; size(); } } }
-function size() { vw = innerWidth; vh = cv.clientHeight || innerHeight; const foot = Math.round($('safe').offsetHeight * .6); R.resize(vw, vh, dpr, foot); const low = vh - foot; const [x, y, z] = slot(0), [px, py] = R.project(x, y - SR * 1.15, z), top = py * vh + 3, d = clamp(low - 5 - top, 38, 62), w = $('nextWrap').style; // Next sits in the bottom left corner, under the collection
+// Slower phones get a slightly softer picture. It only changes between merges, right before a frame is drawn, and is undone if it did not help (low power mode, say).
+let last = 0, meter = null, sharp = false; function loop(now) {
+  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (document.hidden || window.mm.manual) return;
+  if (raw < .2 && !sharp) {
+    slowFrames = raw > .024 ? slowFrames + 1 : Math.max(0, slowFrames - .5); if (meter && meter.n < 90) { meter.n++; meter.sum += raw; } const calm = !jar.merges.length && comboT <= 0;
+    if (meter?.n === 90 && calm) { if (meter.sum / 90 > meter.was * .92) { dpr = meter.dpr; sharp = true; size(); } meter = null; slowFrames = 0; }
+    else if (!meter && slowFrames > 50 && dpr > 1 && calm) { meter = { dpr, was: meanT, n: 0, sum: 0 }; dpr = Math.max(1, dpr - .3); slowFrames = 0; size(); }
+    meanT += (raw - meanT) * .03;
+  }
+  frame(clamp(raw, .001, .034));
+}
+let meanT = .0167;
+let nextAt = null; function size() { nextAt = null; vw = innerWidth; vh = cv.clientHeight || innerHeight; const foot = Math.round($('safe').offsetHeight * .6); R.resize(vw, vh, dpr, foot); const low = vh - foot; const [x, y, z] = slot(0), [px, py] = R.project(x, y - SR * 1.15, z), top = py * vh + 3, d = clamp(low - 5 - top, 38, 62), w = $('nextWrap').style; // Next sits in the bottom left corner, under the collection
   w.setProperty('--nx', d + 'px'); $('toast').style.setProperty('--rim', vh - R.project(0, M.LINE + 1.0 * M.K, -M.W * .8)[1] * vh + 4 + 'px'); w.left = Math.max(16, px * vw - 14) - Math.max(0, (vw - 640) / 2) + 'px'; w.top = Math.min(top, low - 5 - d) + 'px'; const em = $('empty').style; em.left = Math.max(12, px * vw - 18) + 'px'; const eh = clamp(low - 8 - top, 30, 42); em.height = eh + 'px'; em.top = (low + top - eh) / 2 + 'px'; $('hint').style.top = R.project(x, y + SR * 1.6, z)[1] * vh - 14 + 'px';
   const [sx, sy, sz] = slot(SPECIAL[0]), [qx, qy] = R.project(sx - SR * 1.35, sy, sz), g = $('sign').style, left = Math.max(16, px * vw - 14) + d + 44, sw = .76 * Math.min(100, qx * vw - 3 - left, (low - 6 - top) * 2.2); g.width = sw + 'px'; g.height = sw * 54 / 112 + 'px'; g.left = qx * vw - 3 - sw + 'px'; g.top = Math.min(qy * vh - sw * .23, low - 5 - sw * .49) + 'px'; } // the sign points at the specials
 // Playground: pick a monster off the shelf, carry it, let go.
@@ -299,8 +318,9 @@ addEventListener('keydown', e => { if (panel) { if (e.key === 'Escape') closePan
 addEventListener('touchmove', e => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false }); addEventListener('resize', () => R && size()); document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); Sound.pause(document.hidden); });
 const paintMute = () => { $('mute').setAttribute('aria-label', Sound.on ? 'Turn sound off' : 'Turn sound on'); $('mute').className = Sound.on ? '' : 'off'; };
 $('mute').onclick = () => { Sound.unlock(); Sound.set(!Sound.on); store.mute = !Sound.on; save(); paintMute(); }; $('again').onclick = () => { reset(false); play(); }; paintMute();
-$('b-daily').onclick = async () => { // the jar comes up first, with today's challenge explained on top of it
-  Sound.unlock(); await begin('daily'); if (state !== 'play' || !daily) return; const w = daily.tw, n = store.streak.last >= daily.day - 1 ? store.streak.n : 0; $('dM').textContent = $('calM').textContent; $('dD').textContent = $('calD').textContent; $('dName').textContent = w.name; $('dHow').textContent = w.how; $('dTop').textContent = 'Today’s challenge' + (n ? `, ${n} day streak` : ''); openPanel('dayCard'); $('dGo').focus({ preventScroll: true }); };
+function dayCard(go) { const w = daily.tw, n = store.streak.last >= daily.day - 1 ? store.streak.n : 0; $('dM').textContent = $('calM').textContent; $('dD').textContent = $('calD').textContent; $('dName').textContent = w.name; $('dHow').textContent = w.how; $('dTop').textContent = 'Today’s challenge' + (n ? `, ${n} day streak` : ''); $('dGo').firstChild.textContent = go; openPanel('dayCard'); $('dGo').focus({ preventScroll: true }); }
+$('b-daily').onclick = async () => { Sound.unlock(); await begin('daily'); if (state === 'play' && daily) dayCard('Let’s play!'); }; // the jar comes up first, with today's challenge explained on top of it
+$('mode').onclick = () => { if (daily && state === 'play' && !panel) { Sound.pop(4); dayCard('Keep going'); } }; // the jar waits while the card is up
 $('dGo').onclick = () => { Sound.pop(4); closePanel(); }; $('dayCard').onclick = e => { if (e.target === $('dayCard')) closePanel(); };
 for (const m of ['classic', 'xxl']) { $('b-' + m).onclick = () => { Sound.unlock(); if (m === 'xxl' && !has('xxl')) { Sound.pop(1); openPanel('goals', 30); return; } begin(m); }; $('n-' + m).onclick = () => { Sound.unlock(); delete store.run[m]; save(); begin(m); }; }
 $('pg').onclick = () => { Sound.unlock(); $('pick').hidden = false; $('p-classic').focus({ preventScroll: true }); }; const unpick = () => { $('pick').hidden = true; }; $('pickX').onclick = unpick; $('pick').onclick = e => { if (e.target === $('pick')) unpick(); }; $('empty').onclick = emptyJar; $('foil').onclick = () => { foilAll = !foilAll; $('foil').setAttribute('aria-pressed', foilAll); $('foil').textContent = foilAll ? 'Shiny: on' : 'Shiny: off'; Sound.unlock(); Sound.pop(foilAll ? 7 : 3); };

@@ -8,7 +8,9 @@ h1,h2,#score,#oScore,#chain,#rName,#floats b,strong{font-family:'Titan One',Nuni
 #hud,#floats,#title,#reveal,#chain{position:absolute;inset:0;pointer-events:none}
 #hud{padding:calc(12px + var(--st)) 16px 0;display:flex;justify-content:space-between;align-items:flex-start;max-width:640px;margin:auto}
 #score{font-size:clamp(38px,11vw,52px);line-height:1;text-shadow:var(--sh);text-align:left;font-variant-numeric:tabular-nums}
-#best{font-weight:900;text-align:left;text-shadow:0 1px 8px rgba(20,12,20,.9)}
+#best{font-weight:900;text-align:left;text-shadow:0 1px 8px rgba(20,12,20,.9)}@media(max-height:660px){#best{display:none}}#time{font:900 14px/1 Nunito,sans-serif;font-variant-numeric:tabular-nums;opacity:.82}
+#mode{position:relative;display:flex;align-items:center;gap:7px;width:max-content;margin:0 0 6px -4px;height:32px;padding:0 12px 1px;border:0;border-radius:16px;font:400 16px/1 'Titan One',Nunito,sans-serif;color:#17380c;background:linear-gradient(#b4f06a,#62c83a);box-shadow:inset 0 2px 0 rgba(255,255,255,.5),inset 0 -3px 0 rgba(20,70,10,.28),0 5px 14px rgba(20,12,20,.4)}#mode b{font-weight:400}#mode i{display:none}#mode.xxl{color:#4d0a30;background:linear-gradient(#ff9fd0,#ff6cb4)}
+#mode.daily{pointer-events:auto;cursor:pointer;padding-right:6px;color:#4a2206;background:linear-gradient(#ffe882,#ffbd45)}#mode.daily::after{content:'';position:absolute;inset:-8px}#mode.daily:active{scale:.95}#mode.daily i{display:grid;place-items:center;width:21px;height:21px;border-radius:50%;font-style:normal;font-size:14px;color:#ffe882;background:#4a2206}.free #mode{display:none}#oTime{font-weight:900}
 #nextWrap{position:absolute;display:flex;align-items:center;gap:7px;}#next{display:block;width:var(--nx,54px);height:var(--nx,54px);border-radius:50%;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.5),rgba(255,255,255,.1) 42%,rgba(255,255,255,.2));box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),inset 0 -8px 16px rgba(255,210,150,.25),0 6px 18px rgba(20,12,20,.35)}
 #sign{position:absolute;pointer-events:none;overflow:visible;transform:rotate(-3deg);transform-origin:20% 60%;filter:drop-shadow(0 4px 7px rgba(20,8,4,.5))}#sign.go{animation:sg .9s}
 #sign .tw{transform-box:fill-box;transform-origin:center;animation:tw 2.6s infinite}#sign .b{animation-delay:1.3s}
@@ -19,9 +21,9 @@ body:not(.play) #mute,body:not(.play) #home{display:none}
 #home{position:absolute;right:max(10px,calc(50% - 310px));top:calc(10px + var(--st));width:48px;height:48px;border:0;border-radius:50%;background:rgba(42,23,18,.3);cursor:pointer}#home svg{width:24px;fill:var(--milk)}
 #fade{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 #mute svg{width:24px;fill:var(--milk);stroke:var(--milk);stroke-width:2;stroke-linecap:round}#mute .w,#mute .x{fill:none}#mute .x,#mute.off .w{display:none}#mute.off .x{display:block}
-#floats b{position:absolute;transform:translate(-50%,-50%);font-size:24px;text-shadow:var(--sh);animation:up .95s both cubic-bezier(.2,.8,.3,1)}#floats .hot{font-size:34px;color:#ffd34d}
+#floats b{position:absolute;transform:translate(-50%,-50%);font-size:24px;text-shadow:0 2px 0 rgba(42,23,18,.6),0 0 7px rgba(20,12,20,.55);will-change:transform,opacity;animation:up .95s both cubic-bezier(.2,.8,.3,1)}#floats .hot{font-size:34px;color:#ffd34d}
 @keyframes up{0%{opacity:0;transform:translate(-50%,0) scale(.4)}18%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-240%) scale(.9)}}
-#chain{top:32%;bottom:auto;font-size:34px;color:#ffd34d;text-shadow:var(--sh);opacity:0}#chain.go{animation:ch 1.1s both}
+#chain{top:32%;bottom:auto;font-size:34px;color:#ffd34d;text-shadow:var(--sh);opacity:0}
 @keyframes ch{0%{opacity:0;transform:scale(1.8)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
 #tip{position:absolute;pointer-events:none;background:var(--milk);color:var(--ink);font-weight:900;font-size:17px;line-height:1;padding:9px 13px;border-radius:14px;white-space:nowrap;transform:translate(-50%,-100%);animation:bob .7s ease-in-out infinite alternate}#tip::after{content:'';position:absolute;left:50%;top:100%;margin:-1px 0 0 -7px;border:7px solid transparent;border-top-color:var(--milk);border-bottom:0}@keyframes bob{to{margin-top:-8px}}
 #title,#load{padding:calc(max(74px,10.5vh) + var(--st)) 20px 0}

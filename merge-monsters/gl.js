@@ -149,7 +149,7 @@ const DROPF = LIB + `in vec2 vU; flat in vec4 vCo,vT; out vec4 o; void main(){fl
 const GOOV = `uniform mat4 uVP; uniform vec4 uBox; layout(location=0) in vec2 aP; out vec3 vW; void main(){vW=vec3(uBox.xy+aP*uBox.zw,1.5);gl_Position=uVP*vec4(vW,1.);}`;
 const GOOF = LIB + `uniform mat4 uVP; uniform vec4 uS1,uS2; uniform vec3 uTint,uHot; uniform vec4 uFx; in vec3 vW; out vec4 o;
 float mp(vec3 p){vec3 a=p-vec3(uS1.xy,0.),b=p-vec3(uS2.xy,0.);a.z/=.9;b.z/=.9;float d1=length(a)-uS1.z,d2=length(b)-uS2.z,k=uS1.w,h=max(k-abs(d1-d2),0.)/k;float rp=sin(p.x*5./uS1.z+uTime*20.)*sin(p.y*5./uS1.z-uTime*17.)*.02*uS1.z;return (min(d1,d2)-h*h*k*.25+rp)*.92;}
-void main(){vec3 rd=normalize(vW-uEye),p=vW+rd*(-1.5);float t=0.,d=1.,md=9.;for(int i=0;i<34;i++){d=mp(p+rd*t);md=min(md,d);if(d<.006||t>6.)break;t+=d;}
+void main(){vec3 rd=normalize(vW-uEye),p=vW+rd*(-1.5);if(mp(vec3((vW-rd*(vW.z/rd.z)).xy,0.))>.16*uS1.z)discard; /* most of the box is empty */ float t=0.,d=1.,md=9.;for(int i=0;i<28;i++){d=mp(p+rd*t);md=min(md,d);if(d<.006||t>6.)break;t+=d;}
   if(d>.03)discard;p+=rd*t;vec2 e=vec2(.01,0.);vec3 N=normalize(vec3(mp(p+e.xyy)-mp(p-e.xyy),mp(p+e.yxy)-mp(p-e.yxy),mp(p+e.yyx)-mp(p-e.yyx)));
   vec3 op=(p-vec3((uS1.xy+uS2.xy)*.5,0.))/uS1.z;vec3 c=gummy(N,-rd,op,refract(rd,N,.74),uTint,uHot,uS1.z,1.,uFx.x,uFx.y);c+=uHot*uFx.z*.5;
   vec4 q=uVP*vec4(p,1.);gl_FragDepth=q.z/q.w*.5+.5;o=vec4(outc(c),1);}`;
@@ -226,7 +226,7 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowT); gl.disable(gl.BLEND);
       gl.clear(gl.DEPTH_BUFFER_BIT); full(P.plate); gl.enable(gl.DEPTH_TEST);
       bodies(jar.slice(0, 229), 0);
-      for (const g of goo) { const u = use(P.goo), k = KINDS[g.kind]; const x0 = Math.min(g.x1, g.x2) - g.r1 * 1.4, x1 = Math.max(g.x1, g.x2) + g.r1 * 1.4, y0 = Math.min(g.y1, g.y2) - g.r1 * 1.4, y1 = Math.max(g.y1, g.y2) + g.r1 * 1.4; gl.uniform4f(u.uBox, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2); gl.uniform4f(u.uS1, g.x1, g.y1, g.r1, g.k); gl.uniform4f(u.uS2, g.x2, g.y2, g.r2, 0); gl.uniform3fv(u.uTint, k.tint); gl.uniform3fv(u.uHot, k.hot); gl.uniform4f(u.uFx, k.sugar || 0, k.glitter || 0, g.glow, 0); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      for (const g of goo) { const u = use(P.goo), k = KINDS[g.kind]; const x0 = Math.min(g.x1, g.x2) - Math.max(g.r1, g.r2) * 1.95, x1 = Math.max(g.x1, g.x2) + Math.max(g.r1, g.r2) * 1.95, y0 = Math.min(g.y1, g.y2) - Math.max(g.r1, g.r2) * 1.95, y1 = Math.max(g.y1, g.y2) + Math.max(g.r1, g.r2) * 1.95; gl.uniform4f(u.uBox, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2); gl.uniform4f(u.uS1, g.x1, g.y1, g.r1, g.k); gl.uniform4f(u.uS2, g.x2, g.y2, g.r2, 0); gl.uniform3fv(u.uTint, g.tint); gl.uniform3fv(u.uHot, g.hot); gl.uniform4f(u.uFx, k.sugar || 0, k.glitter || 0, g.glow, 0); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
       gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); drI.n = 0; for (const d of drops) push(drI, ...d); gl.disable(gl.DEPTH_TEST); quads(P.drop, drVa, drI);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); full(P.front);
       gl.blendFunc(gl.ONE, gl.ONE); spI.n = 0; for (const d of sprites) push(spI, ...d); quads(P.sp, spVa, spI);
