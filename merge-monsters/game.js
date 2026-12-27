@@ -15,7 +15,7 @@ if (!store.ach) { // first visit, or a save from before achievements could be lo
   for (const i of [31, 33, 35]) if (store.prog[i] >= GOALS[i][3]) { store.ach[i] = today(); store.stars += GOALS[i][4]; delete store.prog[i]; }
 }
 
-const best = m => m === 'daily' ? (store.day?.d === today() ? store.day.best : 0) : m === 'xxl' ? store.bestX : store.best, after = k => { const L = LADDER[M.id]; return L[L.indexOf(k) + 1]; }, rank = k => k < 9 ? k : k < 13 && k > 9 ? k - 1 : 2; // where a monster sits on the ladder Sound.set(!store.mute);
+const best = m => m === 'daily' ? (store.day?.d === today() ? store.day.best : 0) : m === 'xxl' ? store.bestX : store.best, after = k => { const L = LADDER[M.id]; return L[L.indexOf(k) + 1]; }, rank = k => k < 9 ? k : k < 13 && k > 9 ? k - 1 : 2; Sound.set(!store.mute); // slot: where a monster sits on the ladder
 let M = MODES.classic, free = false, drag = null, foilAll = false, R, jar, held, next, score = 0, shown = 0, combo = 0, comboT = 0, cool = 0, state = 'title', t = 0, aim = 0, down = false, danger = 0, over = 0, slow = 0, shake = 0, drops = [], fx = [], reveals = [], shelf = [], nextB, popT = 0, popN = 0, lastDrop = null, dpr = Math.min(2, devicePixelRatio || 1), slowFrames = 0, sinceWild = 0, press = null, vw = 1, vh = 1;
 
 let daily = null, dropN = 0, rolled = 0, nextShiny = false, pure = true, chain = 0, fused = 0, bested = false, spinner = null, panel = null, wantShot = false, shot = null, lightT = 0; // daily: { day, tw } while the daily jar is out
@@ -364,8 +364,8 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pick').hidden) 
 for (const m of ['classic', 'xxl']) $('p-' + m).onclick = () => { Sound.unlock(); unpick(); begin(m, true); };
 $('toMenu').onclick = menu;
 let bye = 0; const unsplat = () => { if (panel !== 'splat' || bye) return; $('splat').classList.add('bye'); bye = setTimeout(() => { bye = 0; if (panel === 'splat') closePanel(); }, 210); }; // the jar waits while the goo is up
-$('cog').onclick = () => { if (panel || state === 'title') return; Sound.unlock(); $('splat').className = ''; openPanel('splat'); Sound.splat(); setTimeout(() => buzz([25, 30, 12]), 200); $('mute').focus({ preventScroll: true }); };
-$('splat').onclick = e => { if (!e.target.closest('button')) { Sound.pop(2); unsplat(); } }; $('home').onclick = () => { Sound.pop(4); closePanel(); menu(); };
+$('cog').onclick = () => { if (panel) return; const t = state === 'title'; Sound.unlock(); $('splat').className = t ? 'solo' : ''; $('home').hidden = t; openPanel('splat'); Sound.splat(); setTimeout(() => buzz([25, 30, 12]), 200); $('mute').focus({ preventScroll: true }); };
+$('splat').onclick = e => { if (!e.target.closest('nav button')) { Sound.pop(2); unsplat(); } }; $('home').onclick = () => { Sound.pop(4); closePanel(); menu(); };
 // On the website only: full screen where the browser can do it, otherwise how to put the game on the home screen. And a way to start from zero.
 const root = document.documentElement, goFull = root.requestFullscreen || root.webkitRequestFullscreen, isFull = () => !!(navigator.standalone || document.fullscreenElement || document.webkitFullscreenElement || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches), site = !window.claude;
 const paintFull = () => { $('b-full').hidden = !site || isFull(); }; paintFull(); for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, paintFull);
