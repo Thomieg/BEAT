@@ -1,0 +1,120 @@
+# Renders the title as real gummies: every letter is inflated from a font outline, then lit and traced in Cycles.
+# python logo.py OUTDIR WIDTH SAMPLES FONT.ttf   writes one picture per letter (and four looks for the O), plus where each goes; logo-pack.py packs them
+import bpy, math, sys, random, numpy as np
+from mathutils import Vector
+from fontTools.ttLib import TTFont
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.pens.basePen import BasePen
+from PIL import Image, ImageDraw
+from scipy import ndimage as nd
+from skimage.measure import marching_cubes
+OUT,W,SPP,FONT=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]
+bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; random.seed(7); rng=np.random.default_rng(7)
+sc.render.engine='CYCLES'; c=sc.cycles; c.samples=SPP; c.use_denoising=True; c.max_bounces=16; c.transmission_bounces=14; c.transparent_max_bounces=16; c.sample_clamp_indirect=8; c.caustics_refractive=True
+sc.render.film_transparent=True; sc.render.resolution_x=W; sc.render.resolution_y=round(W*.46); sc.view_settings.view_transform='Standard'
+def col(h):
+    h=h.lstrip('#'); return tuple((lambda v:v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4)(int(h[i:i+2],16)/255) for i in (0,2,4))+(1,)
+# ---- letters: outline -> filled picture -> inflated height -> closed mesh
+f=TTFont(FONT); gs=f.getGlyphSet(); cm=f.getBestCmap(); U=f['head'].unitsPerEm
+class Poly(BasePen):
+    def __init__(s,g): super().__init__(g); s.c=[]
+    def _moveTo(s,p): s.c.append([p])
+    def _lineTo(s,p): s.c[-1].append(p)
+    def _curveToOne(s,a,b,p):
+        q=s.c[-1][-1]
+        for i in range(1,13): t=i/12; u=1-t; s.c[-1].append(tuple(u**3*q[k]+3*u*u*t*a[k]+3*u*t*t*b[k]+t**3*p[k] for k in (0,1)))
+def letter(ch,size,puff,fill=False):
+    p=Poly(gs); gs[cm[ord(ch)]].draw(p); k=size/U; pts=[[(x*k,y*k) for x,y in c] for c in p.c]; A=np.array(sum(pts,[])); lo,hi=A.min(0),A.max(0); R=90; pad=14
+    w,h=((hi-lo)*R).astype(int)+2*pad; m=np.zeros((h,w))
+    for q in pts:
+        im=Image.new('L',(w,h)); ImageDraw.Draw(im).polygon([((x-lo[0])*R+pad,(y-lo[1])*R+pad) for x,y in q],fill=1); a=np.array(im)
+        m=np.abs(m-a)
+    if fill: m=nd.binary_fill_holes(m).astype(float)
+    m=(nd.gaussian_filter(m,3.2)>.47).astype(float)  # candy moulds have no sharp corners
+    u=np.zeros((h,w))
+    for _ in range(1500): u=(np.roll(u,1,0)+np.roll(u,-1,0)+np.roll(u,1,1)+np.roll(u,-1,1)+1)*.25*m
+    H=np.sqrt(u); H=H/H.max(); H=np.tanh(H*1.05)/np.tanh(1.05)
+    D=nd.distance_transform_edt(1-m); lump=nd.gaussian_filter(rng.standard_normal((h,w)),11); lump/=np.abs(lump).max(); H=H*(1+.10*lump)*puff*R
+    H=np.where(m>0,H,-D*1.2); H=nd.gaussian_filter(H,1.3); n=int(puff*R*1.25)+4; z=np.arange(-n,n+1)
+    V=H[...,None]-np.where(z>0,z,-z*1.25)[None,None]  # flatter at the back, like a poured sweet
+    v,fc,_,_=marching_cubes(V,0,step_size=2); v=np.c_[v[:,1]-w/2,v[:,0]-h/2,v[:,2]-n]/R
+    me=bpy.data.meshes.new(ch); me.from_pydata(v.tolist(),[],fc.tolist()); me.update(); o=bpy.data.objects.new(ch,me); sc.collection.objects.link(o)
+    s=o.modifiers.new('s','SMOOTH'); s.factor=.5; s.iterations=9; me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); me.update()
+    return o,(hi-lo)[0],(hi-lo)[1]
+# ---- sweets
+def nodes(name): m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; nt.nodes.clear(); return m,nt,nt.nodes.new('ShaderNodeOutputMaterial')
+def gummy(name,light,deep,dens=5,rough=.09):
+    m,nt,out=nodes(name); N=nt.nodes.new; L=nt.links.new
+    tc=N('ShaderNodeTexCoord'); n1=N('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value=5; n1.inputs['Detail'].default_value=3; n2=N('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value=46; n2.inputs['Detail'].default_value=2
+    b1=N('ShaderNodeBump'); b1.inputs['Strength'].default_value=.35; b1.inputs['Distance'].default_value=.05; b2=N('ShaderNodeBump'); b2.inputs['Strength'].default_value=.22; b2.inputs['Distance'].default_value=.012
+    for a,b in ((tc.outputs['Object'],n1.inputs['Vector']),(tc.outputs['Object'],n2.inputs['Vector']),(n1.outputs[0],b1.inputs['Height']),(n2.outputs[0],b2.inputs['Height']),(b1.outputs[0],b2.inputs['Normal'])): L(a,b)
+    g=N('ShaderNodeBsdfPrincipled'); g.inputs['Base Color'].default_value=(1,1,1,1); g.inputs['Roughness'].default_value=rough; g.inputs['IOR'].default_value=1.36; g.inputs['Transmission Weight'].default_value=1
+    s=N('ShaderNodeBsdfPrincipled'); s.inputs['Base Color'].default_value=col(light); s.inputs['Roughness'].default_value=.22; s.inputs['Subsurface Weight'].default_value=1; s.inputs['Subsurface Radius'].default_value=(1,1,1); s.inputs['Subsurface Scale'].default_value=.1; s.inputs['Coat Weight'].default_value=.6; s.inputs['Coat Roughness'].default_value=.06
+    mx=N('ShaderNodeMixShader'); mx.inputs[0].default_value=.2; ab=N('ShaderNodeVolumeAbsorption'); ab.inputs['Color'].default_value=col(deep); ab.inputs['Density'].default_value=dens
+    L(b2.outputs[0],g.inputs['Normal']); L(b2.outputs[0],s.inputs['Normal']); L(b1.outputs[0],s.inputs['Coat Normal']); L(g.outputs[0],mx.inputs[1]); L(s.outputs[0],mx.inputs[2]); L(mx.outputs[0],out.inputs[0]); L(ab.outputs[0],out.inputs[1]); return m
+def plain(name,c,rough=.08,trans=0,emit=0):
+    m,nt,out=nodes(name); b=nt.nodes.new('ShaderNodeBsdfPrincipled'); b.name='Principled BSDF'; b.inputs['Base Color'].default_value=col(c); b.inputs['Roughness'].default_value=rough; b.inputs['Transmission Weight'].default_value=trans; b.inputs['Coat Weight'].default_value=0 if trans else .8; b.inputs['Emission Color'].default_value=col(c); b.inputs['Emission Strength'].default_value=emit; nt.links.new(b.outputs[0],out.inputs[0]); return m
+SUG=plain('sugar','#ffffff',.12,.55,.05)
+bpy.ops.mesh.primitive_cube_add(size=1,location=(0,0,-90)); grain=bpy.context.object; grain.data.materials.append(SUG)
+def sugar(o,count):  # crystals pressed into the front, thicker in places
+    dg=bpy.context.evaluated_depsgraph_get(); e=o.evaluated_get(dg).to_mesh(); e.calc_loop_triangles(); T=np.array([t.vertices for t in e.loop_triangles]); V=np.array([v.co for v in e.vertices]); a,b,c3=V[T[:,0]],V[T[:,1]],V[T[:,2]]; n=np.cross(b-a,c3-a); ar=np.linalg.norm(n,axis=1)
+    pr=ar*(n[:,2]/np.maximum(ar,1e-9)>-.25); i=rng.choice(len(T),count,p=pr/pr.sum()); r=rng.random((count,2)); fl=r.sum(1)>1; r[fl]=1-r[fl]; P=a[i]+(b-a)[i]*r[:,:1]+(c3-a)[i]*r[:,1:]
+    for q in P:
+        g=bpy.data.objects.new('g',grain.data); s=random.uniform(.014,.032); g.scale=(s,s*random.uniform(.7,1.3),s); g.rotation_euler=[random.uniform(0,3) for _ in 'xyz']; g.parent=o; g.location=q; sc.collection.objects.link(g)
+def sphere(r,loc,m,par=None,sc3=(1,1,1),rot=(0,0,0)):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=r,segments=64,ring_count=32,location=loc,rotation=rot); o=bpy.context.object; o.scale=sc3; o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons)); o.data.materials.append(m); o.parent=par; return o
+def eye(par,x,y,z,r,look=(0,0),iris='#1fb7c9',shut=False,lid=None):
+    e=bpy.data.objects.new('eye',None); sc.collection.objects.link(e); e.parent=par; e.location=(x,y,z); sphere(r,(0,0,0),plain('w','#fffaf0',.05,0,.14),e)
+    p=bpy.data.objects.new('p',None); sc.collection.objects.link(p); p.parent=e; p.rotation_euler=(-look[1],look[0],0)
+    sphere(r*.60,(0,0,r*.48),plain('i',iris,.1),p,(1,1,.93)); sphere(r*.36,(0,0,r*.755),plain('k','#12061a',.04),p,(1,1,.95)); sphere(r*.10,(-r*.15,r*.17,r*1.075),plain('h','#ffffff',.2,0,1.5),p)
+    if shut: sphere(r*1.13,(0,0,0),lid,e)
+C=[('#f0202c','#ff2a30'),('#ff8a10','#ff9018'),('#ffd414','#ffdc18'),('#5ccc1c','#5ce028'),('#12b4e8','#1cc0f8'),('#9a3cf0','#a850ff'),('#ff48ac','#ff50b4')]
+def word(txt,size,cx,cy,gap,rot,dy,mats,puff,grains=0,z=0,fill=''):
+    ls=[letter(ch,size,puff,ch in fill) for ch in txt]; w=sum(l[1] for l in ls)+gap*(len(ls)-1); x=cx-w/2; r=[]
+    for i,(o,lw,lh) in enumerate(ls):
+        o.location=(x+lw/2,cy+dy[i],z+(i%2)*.06); o.rotation_euler=(math.radians(-6+3*(i%3)),math.radians([5,-4,3,-6,4,0,-5][i%7]),math.radians(rot[i])); o.data.materials.append(mats[i]); x+=lw+gap
+        if grains: sugar(o,int(grains*lw*lh))
+        r.append((o,lw,lh))
+    return r
+sour=[gummy('s%d'%i,a,b,2.6,.25) for i,(a,b) in enumerate([('#ffe27a','#ffd23a'),('#ffcf8a','#ffb450'),('#ffe27a','#ffd23a'),('#ffcf8a','#ffb450'),('#ffe27a','#ffd23a')])]
+top=word('JAR',1.75,-1.1,1.1,.07,[8,-3,5],[-.04,.05,-.03],sour[:3],.24,520); top+=word('of',1.45,1.52,1.08,.05,[-7,6],[0,-.03],sour[3:],.2,520)
+big=word('WEIRDOS',2.0,0,-.62,.05,[6,-4,4,-5,5,0,-7],[-.05,.05,-.04,.06,-.05,.02,-.05],[gummy('g%d'%i,*q) for i,q in enumerate(C)],.34)
+O,ow,oh=big[5]; LID=plain('lid','#8a52f0',.2); looks={}
+for k,l in (('open',(-.12,-.06)),('left',(-.5,.05)),('right',(.45,-.25)),('shut',(0,0))):
+    n=set(sc.objects); eye(O,0,0,.1,ow*.33,l,shut=k=='shut',lid=LID); looks[k]=set(sc.objects)-n
+for s in (-1,1):  # antennae
+    pts=[(s*.2,oh/2-.12,0),(s*.27,oh/2+.16,.02),(s*.42,oh/2+.33,.06)]; cu=bpy.data.curves.new('a','CURVE'); cu.dimensions='3D'; cu.bevel_depth=.052; cu.bevel_resolution=6; sp=cu.splines.new('NURBS'); sp.points.add(2); sp.use_endpoint_u=True; sp.order_u=3
+    for q,p in zip(sp.points,pts): q.co=(*p,1)
+    a=bpy.data.objects.new('a',cu); a.parent=O; sc.collection.objects.link(a); cu.materials.append(O.data.materials[0]); sphere(.125,pts[2],big[2][0].data.materials[0],O)
+wo,ww,wh=big[0]; eye(wo,-.33,wh/2+.02,.12,.155,(.3,-.3),'#7a3cf0'); eye(wo,.06,wh/2-.06,.16,.115,(.3,-.3),'#7a3cf0')
+AIR=plain('air','#ffffff',.02,1); AIR.node_tree.nodes['Principled BSDF'].inputs['IOR'].default_value=.8
+for o,lw,lh in big:
+    dg=bpy.context.evaluated_depsgraph_get(); e=o.evaluated_get(dg)
+    for _ in range(9):
+        q=Vector((random.uniform(-.45,.45)*lw,random.uniform(-.45,.45)*lh,3)); hit,at,n,_i=e.ray_cast(q,(0,0,-1))
+        if hit and at.z>.2: sphere(random.uniform(.018,.045),(at.x,at.y,at.z-random.uniform(.09,.16)),AIR,o)
+# ---- light: soft window up left, warm fill, strong light from behind so the sweets glow
+def area(loc,size,power,c='#ffffff',to=(0,0,0)):
+    l=bpy.data.lights.new('l','AREA'); l.energy=power; l.size=size[0]; l.shape='RECTANGLE'; l.size_y=size[1]; l.color=col(c)[:3]; o=bpy.data.objects.new('l',l); o.location=loc; o.rotation_euler=(Vector(to)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o)
+area((-3.5,5,6),(2.6,1.8),300); area((5,1,5),(1,4),60,'#ffe2c0'); area((0,3.5,-5),(9,3),360,'#fff2dc'); area((0,-4,-3),(9,2.5),190,'#ffd9c0')
+w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; nt=w.node_tree; nt.nodes.clear(); bg=nt.nodes.new('ShaderNodeBackground'); bg.inputs[0].default_value=col('#fff0e2'); bg.inputs[1].default_value=.6; wo2=nt.nodes.new('ShaderNodeOutputWorld'); lp=nt.nodes.new('ShaderNodeLightPath'); ma=nt.nodes.new('ShaderNodeMath'); ma.operation='MULTIPLY_ADD'; ma.inputs[1].default_value=1.0; ma.inputs[2].default_value=.6; nt.links.new(lp.outputs['Is Transmission Ray'],ma.inputs[0]); nt.links.new(ma.outputs[0],bg.inputs[1])  # sweets see a brighter room behind them, so they glow
+nt.links.new(bg.outputs[0],wo2.inputs[0])
+cam=bpy.data.cameras.new('c'); cam.lens=70; cam.sensor_width=36; co=bpy.data.objects.new('c',cam); co.location=(0,-1.0,18.6); co.rotation_euler=(Vector((0,.13,0))-co.location).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(co); sc.camera=co
+import json
+from bpy_extras.object_utils import world_to_camera_view as see
+sc.render.image_settings.color_mode='RGBA'; r=sc.render; r.use_border=r.use_crop_to_border=True; where={}; bpy.context.view_layer.update()
+def family(o): return [o]+list(o.children_recursive)
+def shoot(name,o,box=None):  # only this letter is seen; the others still colour its light
+    mine=set(family(o)); X=[];Y=[]
+    for q in sc.objects:
+        if q.type in('MESH','CURVE'):
+            q.visible_camera=q in mine
+            if q in mine and not q.hide_render:
+                for c8 in q.bound_box: v=see(sc,co,q.matrix_world@Vector(c8)); X.append(v.x); Y.append(v.y)
+    b=box or (max(0,min(X)-.012),min(1,max(X)+.012),max(0,min(Y)-.02),min(1,max(Y)+.02)); r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=b; r.filepath=f'{OUT}/{name}.png'; bpy.ops.render.render(write_still=True); where[name]=b; json.dump(where,open(f'{OUT}/where.json','w')); return b
+def wear(k):
+    for n,g in looks.items():
+        for q in g: q.hide_render=n!=k
+wear('open')
+for i,l in enumerate(top+big): b=shoot(str(i),l[0]); ob=b if i==10 else (ob if i>10 else None)
+for k in ('left','right','shut'): wear(k); shoot(k,O,ob)
