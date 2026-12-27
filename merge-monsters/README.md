@@ -19,6 +19,7 @@ Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder 
 
 `window.mm` exposes `step`, `draw`, `spawn` and `manual` for tests.
 - The title: `art/logo.py` renders "Weirdos" as gummies, each letter one of the monsters (W Fizzbang, E Bobo, I Zizi, R Snork, D Twizz, O Mumble, S Whoops); `art/logo-glass.py` renders "Jar of" from the jar's glass in the jar's room (`scene.py`). Run both into the same folder at the same width (1300), then `art/logo-pack.py` packs them into `logo.webp` (one sprite per letter), `logo-shade.webp` and `logo-all.webp` (loading screen, share picture) and writes their places into `index.html`. Font: Titan One
+- `art/splat.webp`: the goo behind the cog menu, `python art/splat.py splat.png 1000 80`, then saved as webp. The front edge of the table in both `room.jpg` files was stretched down to the bottom row, so tall phones never see past it.
 - `art/pals.webp`: the monsters on the menu buttons, cut out of the running game by `art/pals.cjs OUTDIR` (each is drawn on a black and a bright room, the difference gives the transparency)
 
 ## Website
