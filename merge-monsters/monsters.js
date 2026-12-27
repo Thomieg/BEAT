@@ -57,8 +57,14 @@ export const KINDS = [
   { name: 'Twizz', R: .74, tint: [.2, .62, .95], hot: [.75, .95, 1], res: 50, pts: 40, glitter: 11, special: 'spin', note: 'Puts the whole jar on a spin cycle.',
     parts: [cone([0, .74, 0], [.22, 1.16, 0], .46, .24, .2), cone([.22, 1.16, 0], [-.04, 1.5, 0], .22, .09, .14), orb([-.16, 1.58, 0], .09, .1), ...both(s => cone([s * .84, .1, 0], [s * 1.2, .3, 0], .2, .08, .12))],
     eyes: [[-.32, .16, .3], [.34, .12, .24]], iris: [.1, .35, .85], mouth: [0, -.32, .4], teeth: 1, blush: .5, lid: 0 },
+  { name: 'Fondue', R: .76, tint: [1, .5, .06], hot: [1, .72, .25], glow: [1, .32, .05], res: 50, pts: 40, glitter: 15, special: 'heat', note: 'Warms everyone up until they run.',
+    parts: [cone([0, .74, 0], [-.1, 1.2, 0], .44, .2, .2), cone([-.1, 1.2, 0], [.1, 1.5, 0], .18, .06, .12), ...both(s => orb([s * .86, -.42, .1], .28, .16)), orb([0, -.92, .2], .26, .16)],
+    eyes: [[-.33, .1, .28], [.33, .1, .28]], iris: [.75, .22, .04], mouth: [0, -.36, .44], teeth: 1, blush: .7, lid: .3 },
+  { name: 'Spritz', R: .92, tint: [1, .24, .52], hot: [1, .75, .88], res: 52, pts: 40, glitter: 16, special: 'fizz', note: 'Shaken. Definitely going to pop.',
+    parts: [...both(s => orb([s * .36, .82, 0], .34, .1)), orb([0, 1.04, .05], .34, .1), orb([.24, 1.42, 0], .1, .03), ...both(s => orb([s * .98, -.12, 0], .17, .12))],
+    eyes: [[-.34, .12, .29], [.34, .12, .29]], iris: [.1, .55, .75], mouth: [0, -.34, .4], teeth: 2, blush: .6, lid: 0 },
 ];
-export const LADDER = { classic: [0, 1, 2, 3, 4, 5, 6, 7, 8], xxl: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12] }, SPECIAL = [9, 13, 14, 15, 16];
+export const LADDER = { classic: [0, 1, 2, 3, 4, 5, 6, 7, 8], xxl: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12] }, SPECIAL = [9, 13, 14, 15, 16, 17, 18];
 // Sizes of the two jars. K is how far the camera pulls back; it must match art/scene.py.
 export const MODES = {
   classic: { id: 'classic', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1, dir: 'art/', cool: .42 },
@@ -69,7 +75,7 @@ export const WILD = 9; // Whoops
 export const POWERS = {
   3: ['Big hop', 'and it bounces like a rubber ball'], 4: ['Headbutt', 'and the jar rocks side to side'], 5: ['Huge yawn', 'and everyone gets sucked in'],
   6: ['Starlight', 'and the small ones grow'], 7: ['Lava lamp', 'and everything floats'], 8: ['Matchmaker', 'and twins fly together'],
-  10: ['Tidal wave', 'and a wave rolls through the jar'], 11: ['Lightning', 'and the most crowded kind gets zapped'], 12: ['Golden touch', 'and three monsters become wild cards'],
+  10: ['Tidal wave', 'and a wave rolls through the jar'], 11: ['Lightning', 'and the jar becomes a plasma globe'], 12: ['Golden touch', 'and three monsters become wild cards'],
 };
 export const ZS = .86; // bodies are a little flatter than balls, front to back
 

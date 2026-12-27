@@ -254,7 +254,7 @@ elif WH.startswith('trophy'):  # a goopy gold cup that Pip and Bobo are only jus
     B=[(.76,-.82,.1,.74),(.82,-.98,.1,.72),(.68,-.92,.1,.74)]+line((1.0,-.3,-.05),(1.13,.2,-.1),.13,.08,7)+[(1.16,.3,-.1,.17)]+line((1.36,-.5,.0),(1.72,-.08,0),.13,.08,7)+[(1.78,.0,0,.17)]+line((.34,-.5,.78),(.42,-.2,.95),.15,.15,4)
     blob(P,pr,res=.035,smooth=6); blob(B,bo,res=.035,smooth=6)
     eye(-.82,-.74,.74,.42,'#3aa0ff',.2,.42); eye(.62,-.74,.8,.29,'#8a4a1c',-.16,.45); eye(1.18,-.72,.68,.29,'#8a4a1c',-.2,.45)
-    dk=mat('mo','#5a0f1c',.3,.5); blob(line((-.94,-1.3,.84),(-.78,-1.25,.88),.045,.055,4)+line((-.78,-1.25,.88),(-.6,-1.3,.86),.055,.045,4),dk,res=.02,smooth=3)
+    dk=mat('mo','#5a0f1c',.3,.5); blob([(-.56+(u*.23)*.87-(.1*u*u)*.5,-1.2+(u*.23)*.5+(.1*u*u)*.87,.93-.05*u,.055-.012*abs(u)) for u in [k/6-1 for k in range(13)]],dk,res=.02,smooth=3)  # Pip leans 30 degrees, so his smile does too
     blob(line((.66,-1.24,.9),(.88,-1.27,.92),.09,.1,5)+line((.88,-1.27,.92),(1.08,-1.22,.86),.1,.08,5),dk,res=.02,smooth=3); [slab(.1,.1,.05,.02,.01,x,-1.2,1.0,EW) for x in(.82,.94)]
 def area(loc,size,p,c):
     l=bpy.data.lights.new('l','AREA'); l.energy=p; l.shape='RECTANGLE'; l.size,l.size_y=size; l.color=col(c)[:3]; o=bpy.data.objects.new('l',l); o.location=loc; o.rotation_euler=(-Vector(loc)).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o)

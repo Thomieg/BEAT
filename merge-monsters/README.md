@@ -11,6 +11,7 @@ Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder 
 - `monsters.js`: `MODES` (the two jars), `LADDER` (merge order per jar), the monsters and specials, the power names (size, colour, shape, eyes, mouth, name) and the code that turns shapes into meshes. Add or restyle monsters here.
 - `jelly.js`: soft-disc physics, plus the ring of 40 radii per monster that squashes and wobbles, and `runPower`, which moves the jar for each power
 - `gl.js`: renderer (gummy, eye, goo, glass and glow shaders)
+- `plasma.js`: builds the ribbons of light for Rumble's plasma globe; `gl.js` draws them.
 - `game.js`: rules, `specials()`, menu, faces and moods, input, effects, saving
 - `extras.js`: monster bios, daily twists, achievements, room lights and the share picture
 - `phone.js`: vibration and handing over the picture. iPhone Safari has no web vibration, so a native app should set `window.nativeBuzz(ms)`.

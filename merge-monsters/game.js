@@ -2,6 +2,7 @@ import { KINDS, POWERS, LADDER, SPECIAL, MODES } from './monsters.js';
 import { Jar, makeBody, place } from './jelly.js';
 import { createRenderer } from './gl.js';
 import { Sound } from './sound.js';
+import { plasma } from './plasma.js';
 import { BIO, BOOK, GOALS, PEAK, UNLOCKS, LIGHTS, lightNow, today, twist, seeded, shareCard } from './extras.js';
 import { buzz, canSend, send } from './phone.js';
 const $ = i => document.getElementById(i), cv = $('c'), rnd = (a = 1, b = 0) => b + Math.random() * (a - b), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -24,7 +25,7 @@ const newFace = () => ({ lx: 0, ly: 0, tx: 0, ty: 0, lid: 0, low: 0, eye: 1, ev:
 const spawn = (k, x, y) => { const b = makeBody(k, KINDS[k].R, x, y); b.special = KINDS[k].special; b.wild = b.special === 'wild'; b.face = newFace(); return b; };
 const juice = k => KINDS[k].glow || KINDS[k].tint;
 let SR = .2;
-const SPECIAL_ODDS = [[.3, 9], [.52, 13], [.7, 14], [.85, 15], [1, 16]], pickSpecial = r => SPECIAL_ODDS.find(o => r < o[0])[1];
+const SPECIAL_ODDS = [[.24, 9], [.4, 13], [.54, 14], [.66, 15], [.78, 16], [.89, 17], [1, 18]], pickSpecial = r => SPECIAL_ODDS.find(o => r < o[0])[1];
 const roll = () => { const n = rolled++; if (daily) return rollDaily(n); nextShiny = false;
   if (++sinceWild > 7 && Math.random() < .2) { sinceWild = 0; return pickSpecial(Math.random()); }
   nextShiny = Math.random() < 1 / 60; const r = Math.random(), m = jar.b.reduce((a, b) => b.special ? a : Math.max(a, rank(b.kind)), 0); if (M.id === 'xxl' && m > 5 && r > .86) return 4;
@@ -56,6 +57,10 @@ function think(b, dt, mood) { // every monster watches, blinks, squints and worr
   if (b.special === 'bomb' && b.fuse) { open = .6 + .4 * Math.sin(t * 24); smile = 1; eye = 1.05 + .12 * Math.sin(t * 30); pu = .22; lid = low = 0; }
   if (dance > 0 && !mood.top) { open = .7; smile = 1; low = .45; lid = 0; awake = 1; f.tx = Math.sin(t * 8.5) * .4; }
   if (spinner && !mood.top) { const a = t * 13 * Math.sign(spinner.dir || 1) + b.id; f.tx = Math.cos(a) * .5; f.ty = Math.sin(a) * .5; open = .55 + .3 * Math.sin(t * 5 + b.id); smile = b === spinner ? 1 : -.1; wide = b === spinner ? 1.1 : .85; wob = b === spinner ? 0 : .6; eye = 1.14; pu = .24; lid = low = 0; awake = 1; }
+  if (b.melt > .1) { open = .5 + .15 * Math.sin(t * 3 + b.id); smile = .8; wob = .5 * b.melt; lid = .42 * b.melt; low = .25; wide = 1.1; }
+  if (b.bub) { open = .85; smile = .6 + .4 * Math.sin(t * 2 + b.id); eye = 1.14; pu = .44; lid = low = wob = 0; awake = 1; f.tx = Math.sin(t * 1.7 + b.id) * .3; f.ty = .35; }
+  if (b.special === 'fizz' && b.st) { const q = clamp(b.st / 1.5, 0, 1); open = .2 + .15 * Math.sin(t * 40) * q; wide = 1 - .35 * q; smile = .2 - q; eye = 1.05 + .25 * q; pu = .36 - .16 * q; wob = q; lid = low = 0; }
+  if (b.special === 'heat' && b.st) { open = .7; smile = 1; lid = .3; low = .4; }
   if (f.ouch > 0) { lid = .62; low = .68; wob = .6; open = .1; }
   if (mood.show) { open = .75; smile = 1; eye = 1.08; low = .2; lid = 0; awake = 1; }
   if (f.blink < 0) { lid = 1; low = 1; if (f.blink < -.11) f.blink = Math.random() < .18 ? .12 : rnd(5.5, 1.4); }
@@ -70,7 +75,7 @@ const gain = n => { if (!free) score += n; };
 const bulk = (o, q) => o.R * (1 + (o.puff || 0)) * (.93 + .05 * q), blob = (m, q) => { const to = KINDS[after(m.kind) ?? m.kind].R; return bulk(m.a, q) + ((to * 1.02 - bulk(m.a, 1))) * q; };
 const events = {
   start(m) { Sound.stretch(m.a.kind); },
-  hit(b, v) { if (!b.landed) { b.landed = true; } if (v > 3) { Sound.hit(b.R0, v); if (v > 5) buzz(Math.min(14, 4 + b.R0 * 5)); } if (v > 8 && b.face) b.face.ouch = .16; if (v > 9) splash(b.x, b.y - b.R * .8, b.kind, 2, 2); },
+  hit(b, v, o) { b.landed = true; if (o) o.landed = true; if (v > 3) { Sound.hit(b.R0, v); if (v > 5) buzz(Math.min(14, 4 + b.R0 * 5)); } if (v > 8 && b.face) b.face.ouch = .16; if (v > 9) splash(b.x, b.y - b.R * .8, b.kind, 2, 2); },
   fuse(k, x, y, m) {
     const shiny = !!(m?.a.shiny || m?.b.shiny); combo = comboT > 0 ? combo + 1 : 1; comboT = 1.15; const pts = KINDS[k].pts * 2 * combo * (shiny ? 2 : 1); if (state === 'play') { chain = Math.max(chain, combo); tally('merges'); fused++; track('jar', null, fused); track('merged'); track('chain', null, combo); if (spinner) { spinner.got = (spinner.got || 0) + 1; track('spin', null, spinner.got); } } buzz(14 + rank(k) * 5); if (state === 'play') { gain(pts); float('+' + pts, x, y + KINDS[k].R, combo > 1 ? 'hot' : ''); if (combo > 1) { shout(combo + ' in a row!'); } }
     const nk = after(k), h = KINDS[nk ?? k].hot, big = k >= 4; const K0 = k; k = rank(k); const RR = KINDS[K0].R; splash(x, y, K0, 12 + k * 5, 5 + k * .8); const lit = 1 / (1 + .4 * (combo - 1)); spark(0, x, y, RR * 3.4, [1, .95, .85], .3, { a: .5 * lit }); spark(1, x, y, RR * 3, h, .5, { a: .42 * lit });
@@ -78,7 +83,7 @@ const events = {
     fx.push({ type: 9, x, y, z: 0, r0: RR * 2.4, r1: RR * 3, c: h, l: .5, t: 0, a: .9, rot: 0, vx: 0, vy: 0 });
     if (big) { if (combo < 2) slow = .12; shake = Math.max(shake, (.22 + k * .07) / (1 + .45 * (combo - 1))); }
     if (nk === undefined) { Sound.big(); for (let i = 0; i < 3; i++) splash(x, y, i * 2, 26, 11); spark(3, x, y, 9, [1, .8, 1], 1.4); for (const o of jar.b) o.face.joy = 1.4; float('Supernova!', x, y, 'hot'); buzz([60, 40, 120]); if (state === 'play') { gain(5000); tally('nova'); track('nova'); } return null; }
-    Sound.merge(k, combo); const b = spawn(nk, x, y); b.flash = .75; b.face.joy = 1.1; b.face.eye = .1; b.wait = .15; if (m) { b.blob = blob(m, 1); const d = Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y), a = Math.atan2(m.b.y - m.a.y, m.b.x - m.a.x), e = clamp(d / b.R0 * .3, 0, .16); for (let i = 0; i < b.s.length; i++) b.s[i] = 1 + e * Math.cos(2 * (i / b.s.length * 6.2832 - a)); } b.charge = POWERS[nk] ? 1 : 0; b.shiny = shiny; meet(nk); made(b); for (const o of jar.b) if (Math.hypot(o.x - x, o.y - y) < o.R + RR * 2.4 && Math.random() < .5) o.face.joy = .5; return b;
+    Sound.merge(k, combo); const b = spawn(nk, x, y); b.flash = .75; b.face.joy = 1.1; b.face.eye = .1; b.wait = .15; if (m) { b.blob = blob(m, 1); const d = Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y), a = Math.atan2(m.b.y - m.a.y, m.b.x - m.a.x), e = clamp(d / b.R0 * .3, 0, .16); for (let i = 0; i < b.s.length; i++) b.s[i] = 1 + e * Math.cos(2 * (i / b.s.length * 6.2832 - a)); } b.charge = POWERS[nk] ? 1 : 0; b.shiny = shiny; if (m) { b.melt = Math.max(m.a.melt, m.b.melt); b.heatT = Math.max(m.a.heatT || 0, m.b.heatT || 0); if (b.melt) jar.warm = (jar.warm || 0) + 1; } meet(nk); made(b); for (const o of jar.b) if (Math.hypot(o.x - x, o.y - y) < o.R + RR * 2.4 && Math.random() < .5) o.face.joy = .5; return b;
   },
   power(what, p) {
     if (what === 'boing') { const b = p.b, q = Math.min(1, p.v0 / 14), x = b.x + p.nx * b.R, y = b.y + p.ny * b.R; Sound.boing(q, p.hits); buzz(8 + q * 22); b.flash = Math.max(b.flash || 0, .35 * q); spark(1, x, y, 1.1 + q, KINDS[3].hot, .3, { a: .45 * q }); splash(x, y, 3, 2 + Math.round(q * 5), 4); }
@@ -86,7 +91,7 @@ const events = {
     if (what === 'sneeze') { shake = .8; Sound.sneeze(); spark(0, p.x, p.y, 4, KINDS[5].hot, .3, { a: .6 }); splash(p.x, p.y, 5, 22, 9); }
   },
   zap(o, p) {
-    const y1 = M.LINE + 2.5, h = (y1 - o.y) / 2; spark(5, o.x, o.y + h, .95, [.8, .75, 1], .3, { r0: .95, asp: h / .95, ph: rnd(9), a: 1.5 }); spark(0, o.x, o.y, o.R * 3, [.8, .75, 1], .25); shake = .5; Sound.zap(p.n); pop(o, 2);
+    (p.bolts ??= []).push({ x: o.x, y: o.y, r: o.R, a: 0, s: rnd(99) }); buzz(22); spark(0, o.x, o.y, o.R * 3, [.8, .75, 1], .25); shake = .5; Sound.zap(p.n); pop(o, 2);
   },
   gild(o, p) {
     const i = jar.b.indexOf(o), n = spawn(9, o.x, o.y); n.vx = o.vx; n.vy = o.vy + 2; n.landed = true; n.gilt = true; n.grow = 1.25; n.R = n.R0 * 1.25; n.flash = 1; n.age = -.35; jar.b[i] = n; meet(9); splash(o.x, o.y, 12, 14, 6); spark(1, o.x, o.y, o.R * 2.4, KINDS[12].hot, .4, { a: .6 }); Sound.pop(4 + p.n * 3);
@@ -98,11 +103,26 @@ const events = {
 };
 // Take one monster out of the jar for points.
 function pop(o, x = 1) { jar.b = jar.b.filter(q => q !== o); const p = KINDS[o.kind].pts * x; if (state === 'play') { gain(p); float('+' + p, o.x, o.y); } splash(o.x, o.y, o.kind, 7 + rank(o.kind) * 3, 5); }
-let dance = 0;
+let dance = 0, lift = null;
+// Syrup and bubbles outlive the monster that started them.
+function brew(g) {
+  for (const b of jar.b) {
+    if (b.heatT > 0 && !b.merging) { b.heatT -= g; b.melt = Math.min(1, b.melt + g * 1.5); jar.calm = Math.max(jar.calm, .8); if (Math.random() < g * 5 && drops.length < 190) drops.push({ x: b.x + rnd(.5, -.5) * b.R, y: b.y - b.R * .3, vx: b.vx * .2, vy: b.vy * .3 - 1, r: rnd(.1, .04), c: KINDS[b.kind].tint, l: rnd(.8, .4), z: 1.4 }); if (Math.random() < g * 1.6) spark(0, b.x + rnd(.4, -.4) * b.R, b.y + b.R * .6, b.R * .8, [1, .75, .5], .9, { a: .16, vy: 2.4 }); }
+    else if (b.melt) b.melt = Math.max(0, b.melt - g * .8);
+  }
+  if (!lift) return; const L = lift; L.t += g; L.b = L.b.filter(o => jar.b.includes(o)); jar.calm = Math.max(jar.calm, 1.2);
+  if (!L.up) { let ready = L.t > .8; for (const [i, o] of L.b.entries()) { const go = L.t > i * .05; if (go && !o.bub) { o.bub = 1; o.bt = 0; Sound.blip(i); jar.poke(o, 0, 1, 3); o.vy = Math.max(o.vy, 0); } if (!go) continue; o.bt += g; // tucked into its bubble, brought to the front, then up
+      let roof = 0; for (const q of jar.b) if (!q.bub && Math.abs(q.x - o.x) < q.R + o.R * .7 && q.y < M.LINE + 1.5) roof = Math.max(roof, q.y + q.R); const to = Math.min(roof + o.R + .55, M.LINE + 1.9), e = clamp((o.bt - .22) * 2.2, 0, 1), v = clamp((to - o.y) * 3.2, -2.5, 7.5 - o.R * 1.6); o.vy += (v * e - o.vy) * (1 - Math.exp(-g * 7)); o.vx += (Math.sin(t * 2.6 + o.id) * .7 - o.vx) * (1 - Math.exp(-g * 3)); o.w += (Math.sin(t * 1.6 + o.id * 2) * .9 - o.w) * g * 4; o.z = (o.z || 0) + ((M.id === 'xxl' ? 2.9 : 2.2) - (o.z || 0)) * (1 - Math.exp(-g * 9)); if (to - o.y > .35) ready = false; if (Math.random() < g * 7) L.fizz.push({ x: o.x + rnd(.6, -.6) * o.R, y: o.y - o.R, r: rnd(.13, .04), v: rnd(3.4, 1.8), l: rnd(1.4, .6), s: rnd(6) }); }
+    if (ready || L.t > 4.2) { L.up = L.t; L.n = 0; } }
+  else if (L.t - L.up > .28 + L.n * .07) { const o = L.b.filter(o => o.bub).sort((a, b) => a.y - b.y)[0]; if (o) unbubble(o, L.n++); }
+  for (const f of L.fizz) { f.y += f.v * g; f.x += Math.sin(t * 6 + f.s) * g * .7; f.l -= g; } L.fizz = L.fizz.filter(f => f.l > 0);
+  if (!L.b.some(o => o.bub) && L.t > .8 && !L.fizz.length) lift = null;
+}
+function unbubble(o, i) { o.bub = 0; o.age = 0; o.wait = .12; o.vy = 1.2; o.landed = true; jar.poke(o, 0, 1, 5); spark(1, o.x, o.y, o.R * 1.9, [.8, .95, 1], .28, { a: .7 }); for (let k = 0; k < 5; k++) { const a = rnd(6.28); drops.push({ x: o.x + Math.cos(a) * o.R * 1.1, y: o.y + Math.sin(a) * o.R * 1.1, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3 + 1, r: rnd(.06, .025), c: [.8, .92, 1], l: rnd(.5, .25), z: 2.4 }); } Sound.pop(4 + i); buzz(8); }
 function specials(g) { // the rule breakers live in the jar for a few seconds, do their thing and go
-  dance = 0; spinner = null; jar.sg = 1; if (state !== 'play') return;
+  dance = 0; spinner = null; jar.sg = 1; for (const b of jar.b) if (b.z && !b.bub) b.z = b.z < .02 ? 0 : b.z * Math.exp(-g * 9); if (state !== 'play') { for (const b of jar.b) { b.bub = 0; b.melt = Math.max(0, b.melt - g); } lift = null; return; } brew(g);
   for (const b of [...jar.b]) {
-    if (!b.special || b.wild || !b.landed || !jar.b.includes(b)) continue; b.st = (b.st || 0) + g; const touch = o => o !== b && !o.merging && Math.hypot(o.x - b.x, o.y - b.y) < (o.R + b.R) * 1.04 + .06;
+    if (!b.special || b.wild || !(b.landed || b.age > 3) || !jar.b.includes(b)) continue; b.st = (b.st || 0) + g; const touch = o => o !== b && !o.merging && Math.hypot(o.x - b.x, o.y - b.y) < (o.R + b.R) * 1.04 + .06;
     if (b.special === 'bomb') {
       b.fuse = 1; const q = b.st / 1.7; b.flash = Math.max(b.flash || 0, .3 * q * (.5 + .5 * Math.sin(b.st * b.st * 22))); if (Math.floor(b.st * 7) !== Math.floor((b.st - g) * 7)) Sound.fuse(q); jar.poke(b, 0, 1, Math.sin(b.st * 40) * .25 * q);
       if (b.st > 1.7) { const hit = jar.b.filter(o => touch(o) && (o.special ? !o.wild : rank(o.kind) < 5)); pop(b); hit.forEach(o => pop(o, 2)); jar.blast(b.x, b.y, 3.2, 10); buzz(70); track('blast', null, hit.length); jar.calm = Math.max(jar.calm, 1.4); shake = 1.2; Sound.big(1); splash(b.x, b.y, 13, 34, 11); spark(0, b.x, b.y, 4.2, [1, .8, .45], .34, { a: 1 }); spark(1, b.x, b.y, 4, [1, .55, .2], .5, { a: .7 }); shout(hit.length > 2 ? 'Kaboom! ' + hit.length : 'Kaboom!'); }
@@ -117,6 +137,14 @@ function specials(g) { // the rule breakers live in the jar for a few seconds, d
       if (Math.floor(s / .42) !== Math.floor((s - g) / .42)) { Sound.spin(.4 + .6 * q, dir); buzz(18); jar.poke(b, 1, 0, 3); }
       for (let i = 0; i < 2 && drops.length < 200; i++) { const a = rnd(6.28), r = rnd(1, .3), x = Math.cos(a) * r * W * .9, y = cy + Math.sin(a) * r * H * .9; drops.push({ x, y, vx: -Math.sin(a) * 6 * dir, vy: Math.cos(a) * 6 * dir + 3, r: rnd(.1, .03), c: [.72, .9, 1], l: rnd(.6, .3), z: rnd(1.8, .6) }); }
       if (s > T) { jar.sg = 1; spinner = null; pop(b, 5); jar.blast(b.x, b.y, 2.4, 4); spark(1, b.x, b.y, 4, KINDS[16].hot, .5, { a: .6 }); splash(b.x, b.y, 16, 24, 9); Sound.ding(); buzz(60); const n = b.got || 0; shout(n ? 'Spin cycle! ' + n + (n > 1 ? ' merges' : ' merge') : 'All clean!'); }
+    } else if (b.special === 'heat') { // everyone close by gets warm, runny and heads for the bottom
+      b.got ??= new Set(); const q = clamp(b.st * 2, 0, 1), reach = 1.25 * q; if (b.st < 1.7) for (const o of jar.b) if (o !== b && !o.merging && !o.bub && (!o.special || o.wild) && rank(o.kind) < 7 && !b.got.has(o.id) && Math.hypot(o.x - b.x, o.y - b.y) < o.R + b.R + reach) { b.got.add(o.id); o.heatT = 3.4; Sound.sizzle(b.got.size); buzz(10); track('heat', null, b.got.size); }
+      if (Math.floor(b.st * 2.4) !== Math.floor((b.st - g) * 2.4)) spark(1, b.x, b.y, b.R + reach + .5, [1, .5, .15], .7, { a: .4 }); b.flash = Math.max(b.flash || 0, .08 + .08 * Math.sin(b.st * 9)); jar.calm = Math.max(jar.calm, .8); if (Math.random() < g * 9) spark(0, b.x + rnd(.6, -.6), b.y + b.R, .7, [1, .7, .4], 1, { a: .2, vy: 3 });
+      if (b.st > 2.5) { const n = b.got.size; pop(b, 1 + n); splash(b.x, b.y, 17, 26, 6); spark(1, b.x, b.y, 3, KINDS[17].hot, .5, { a: .5 }); shout(n ? 'Melted ' + n + '!' : 'Toasty!'); }
+    } else if (b.special === 'fizz') { // shaken up, then pop: the small ones underneath get a bubble each
+      const q = clamp(b.st / 1.5, 0, 1); if (Math.floor(b.st * 14 * (.4 + q)) !== Math.floor((b.st - g) * 14 * (.4 + q))) { jar.poke(b, rnd(1, -1), rnd(1, -1), 1.5 + 3 * q); Sound.fizz(q); } b.w += Math.sin(b.st * 46) * 26 * q * g; if (b.st > .4 && drops.length < 200) drops.push({ x: b.x + rnd(.4, -.4), y: b.y + b.R, vx: rnd(2, -2), vy: rnd(5, 2) * q, r: rnd(.07, .02), c: [1, .8, .88], l: rnd(.6, .3), z: 1.4 });
+      if (b.st > 1.5) { const S = jar.b.filter(o => o !== b && !o.merging && !o.bub && (!o.special || o.wild) && o.R0 < b.R0 && o.y < b.y && Math.abs(o.x - b.x) < b.R * 1.7 + o.R).sort((a, c) => c.y - a.y); pop(b, 1 + S.length); for (const o of S) { o.heatT = 0; o.landed = true; } if (lift) for (const o of lift.b) if (o.bub) S.push(o); lift = { t: 0, b: S, fizz: [] }; for (let i = 0; i < 26; i++) lift.fizz.push({ x: b.x + rnd(1.3, -1.3), y: Math.max(.2, b.y - rnd(b.y)), r: rnd(.17, .05), v: rnd(4.5, 2), l: rnd(1.9, .5), s: rnd(6) });
+        splash(b.x, b.y, 18, 34, 10); spark(0, b.x, b.y, 3, [1, .85, .92], .3, { a: .8 }); spark(1, b.x, b.y, 3.4, KINDS[18].hot, .5, { a: .6 }); shake = .7; buzz(60); Sound.uncork(); track('lift', null, S.length); shout(S.length ? 'Going up!' : 'Pop!'); }
     } else {
       dance = 1; jar.calm = Math.max(jar.calm, .6); const beat = .366, n = Math.floor(b.st / beat); if (n !== b.beat) { b.beat = n; Sound.beat(n); if (n < 9) for (const o of jar.b) { const d = (n + o.id) % 2 ? 1 : -1; if (o.vy < 2.5) o.vy += 4.6; o.vx += d * 2.1; o.w += d * 2.5; jar.poke(o, 0, 1, 2.6); } }
       if (n >= 9) { pop(b, 5); for (let i = 0; i < 40; i++) drops.push({ x: b.x, y: b.y, vx: rnd(8, -8), vy: rnd(12, 1), r: rnd(.11, .05), c: KINDS[[0, 1, 2, 3, 4, 6][i % 6]].tint, l: rnd(1.5, .8), z: 1.5 }); spark(3, b.x, b.y, 5, [1, .8, 1], .7); Sound.reveal(4); }
@@ -141,7 +169,7 @@ function track(ev, key = null, n = 1) {
 const CHEERS = ['Nailed it!', 'Boom!', 'So good!', 'Woohoo!', 'Yes, you!', 'Too easy!']; let toasts = [], toastT = 0, cheer = 0; function toast(s, stars = '', head = CHEERS[cheer++ % CHEERS.length], look = '', tap = null) { toasts.push([s, stars, head, look, tap]); if (!toastT) nextToast(); }
 let tapped = null; function nextToast() { const q = toasts.shift(), e = $('toast'); if (!q) { toastT = 0; tapped = null; e.className = ''; return; } tapped = q[4]; e.setAttribute('aria-hidden', false); e.querySelector('i').textContent = q[1] ? '+' + q[1].length : ''; e.querySelector('b').textContent = q[2]; e.querySelector('span').textContent = q[0]; e.className = ''; e.dataset.side = (held ? held.x : 0) > 0 ? 'l' : 'r'; void e.offsetWidth; e.className = 'go ' + q[3]; toastT = setTimeout(nextToast, 2900); }
 const dodge = () => { if (!toastT || !held) return; const e = $('toast'), s = held.x > .8 ? 'l' : held.x < -.8 ? 'r' : e.dataset.side; if (s !== e.dataset.side) e.dataset.side = s; };
-const slot = k => { const L = LADDER[M.id], i = L.indexOf(k), q = M.K, w = L.length > 10 ? .5 : .64; return i >= 0 ? [(i - (L.length - 1) / 2) * w * q, -.05 * q, 4.5 * q] : [((L.length - 1) / 2 * w - (SPECIAL.length - 1 - SPECIAL.indexOf(k)) * .56) * .97 * q, -.7 * q, 5 * q]; };
+const slot = k => { const L = LADDER[M.id], i = L.indexOf(k), q = M.K, w = L.length > 10 ? .5 : .64; return i >= 0 ? [(i - (L.length - 1) / 2) * w * q, -.05 * q, 4.5 * q] : [((L.length - 1) / 2 * w - (SPECIAL.length - 1 - SPECIAL.indexOf(k)) * .5) * .97 * q, -.7 * q, 5 * q]; };
 function build() { SR = (M.id === 'xxl' ? .18 : .215) * M.K; shelf = [...LADDER[M.id], ...SPECIAL].map(k => { const [x, y, z] = slot(k), b = makeBody(k, SR, x, y); b.z = z; b.face = newFace(); b.at = 0; return b; }); }
 const PALS = { classic: [[4, -1.3, 1.5], [3, 1.6, 1.2], [2, .35, 3], [1, 2.2, 3.2], [0, -.1, .5], [1, -1.4, 4], [0, .2, 5]], xxl: [[10, -2, 2.4], [7, 2.4, 1.9], [6, 1.8, 5.2], [5, -2.9, 6], [15, -.5, 5.6], [2, 3.7, 4], [16, .3, .7], [1, -1.2, 7.4], [14, 3.4, 7.2], [0, 1, 7.4]] };
 const pack = () => ({ score, s: Math.floor(played), b: jar.b.filter(b => !b.special || b.wild).map(b => [b.kind, +b.x.toFixed(2), +b.y.toFixed(2), b.charge || 0, b.shiny ? 1 : 0, ...(b.back ? [Math.ceil(b.back)] : [])]), n: rolled - (held ? 2 : 1), pure, chain, m: fused, ...(daily ? { d: daily.day } : {}) });
@@ -149,7 +177,7 @@ function keep() { if (!free && state === 'play' && score > 0) { store.run[rid()]
 function unpack(d) { reset(false, daily ? d.n : 0); if (daily) jar.b.length = 0; pure = d.pure ?? false; chain = d.chain || 0; fused = d.m || 0; played = d.s || 0; score = shown = d.score; bested = score > best(rid()); for (const [k, x, y, c, s, w] of d.b) { const b = spawn(k, x, y); b.landed = true; b.charge = c; b.shiny = !!s; b.back = w || 0; jar.add(b); } jar.calm = 2; }
 
 function reset(withPals, at = 0) { played = 0;
-  if (withPals) daily = null; jar = new Jar(events, M); rolled = at; pure = true; chain = 0; fused = 0; bested = false; dropN = 0; spinner = null; if (tw('moon')) jar.g0 = .3; sinceWild = 0; dance = 0; reveals.length = 0; drops = []; fx = []; score = shown = 0; combo = comboT = danger = over = 0; lastDrop = null; aim = 0; $('score').textContent = '0';
+  if (withPals) daily = null; jar = new Jar(events, M); rolled = at; pure = true; chain = 0; fused = 0; bested = false; dropN = 0; spinner = null; if (tw('moon')) jar.g0 = .3; sinceWild = 0; dance = 0; lift = null; reveals.length = 0; drops = []; fx = []; score = shown = 0; combo = comboT = danger = over = 0; lastDrop = null; aim = 0; $('score').textContent = '0';
   if (withPals) for (const [k, x, y] of PALS[M.id]) { const b = spawn(k, x, y); b.landed = true; jar.add(b); }
   if (tw('full')) { const q = seeded(daily.day * 131 + 7); for (let i = 0; i < 16; i++) { const b = spawn(Math.floor(q() * 4), (i % 4 - 1.5) * 1.35 + q() * .2, .9 + Math.floor(i / 4) * 1.35); b.landed = true; jar.add(b); } jar.calm = 2; }
   drag = held = null; if (free) { nextB = null; return; } next = roll(); refill();
@@ -165,7 +193,7 @@ async function begin(mode = M.id, playground = false) {
   free = playground; if (run) unpack(run); else reset(false); for (const b of old) { splash(b.x, b.y, b.kind, 8 + b.kind * 3, 6); spark(1, b.x, b.y, b.R * 2, KINDS[b.kind].hot, .35, { a: .5 }); } Sound.pop(4); cool = .2; play(true); }
 function hush() { clearTimeout(toastT); toasts = []; nextToast(); }
 function menu() { snap(); melt(450); hush(); keep(); free = false; $('hint').hidden = true; $('sign').style.visibility = ''; state = 'title'; document.body.className = ''; reset(true); show = null; $('reveal').className = ''; $('tip').hidden = true; $('hud').hidden = true; $('over').hidden = true; $('title').hidden = false; shot = null; paintMenu(); window.fresh?.(); }
-function paintMenu() {
+function paintMenu() { $('sign').style.visibility = 'hidden';
   for (const m of ['classic', 'xxl']) { const r = store.run[m]; $('b-' + m).querySelector('small').textContent = r ? (m === 'xxl' ? 'Carry on: ' : 'Score so far: ') + r.score.toLocaleString() : best(m) ? 'Best ' + best(m).toLocaleString() : m === 'xxl' ? '3 extra monsters' : 'The original jar'; $('n-' + m).hidden = !r; }
   $('b-classic').querySelector('b').textContent = store.run.classic ? 'Keep going' : 'Play';
   const lock = !has('xxl'); $('b-xxl').classList.toggle('locked', lock); if (lock) $('b-xxl').querySelector('.tape').lastChild.textContent = 'you merge 60 in one jar' + (store.prog[30] ? `\nBest so far: ${store.prog[30]}` : ''); $('pg').hidden = !has('pg');
@@ -225,14 +253,20 @@ function draw(dt) {
     const [px, py] = R.project(tip.x, tip.y + tip.R * 1.25); te.style.left = clamp(px * vw, 50, vw - 50) + 'px'; te.style.top = py * vh + 'px'; }
   for (const b of jar.b) if (b.fuse && b.st) { const [x, y] = place(b, .16, 1.42, 0); for (let i = 0; i < 4; i++) sp.push([x + rnd(.12, -.12), y + rnd(.16, -.08), 2, rnd(.42, .16), 1, rnd(.95, .6), .35, 1.1, 2, rnd(3), 1, 0]); }
   if (dance) for (let i = 0; i < 14; i++) { const a = t * (.9 + i % 3 * .3) * (i % 2 ? 1 : -1) + i * 1.9, h = i * .618 + t * .3, c = [0, .33, .67].map(o => .5 + .5 * Math.cos(6.283 * (h + o))); sp.push([Math.cos(a) * M.W * (.35 + .6 * (i % 5) / 5), M.LINE * (.5 + .42 * Math.sin(a * .8 + i)), 0, .3 + .12 * (i % 3), ...c, .34, 4, 0, .8, 0]); lights.push([Math.cos(a) * M.W, M.LINE * (.5 + .5 * Math.sin(a * .8 + i)), 0, 1.1, ...c.map(v => v * .5), 0]); }
+  if (lift) for (const f of lift.fizz) sp.push([f.x, f.y, 1.8, f.r, 1, 1, 1, Math.min(1, f.l * 3) * .9, 6, 0, 1, t + f.s]);
+  for (const b of jar.b) if (b.bub) { const q = clamp(b.bt * 4, 0, 1), k = 1 + 2.2 * (q - 1) ** 3 + 1.2 * (q - 1) ** 2; sp.push([b.x, b.y, b.z || 0, b.R * 1.24 * k * (1 + .02 * Math.sin(t * 7 + b.id)), 1, 1, 1, 1, 6, Math.sin(t * 1.3 + b.id) * .15, 1 + .03 * Math.sin(t * 5 + b.id), t + b.id]); lights.push([b.x, b.y, 0, b.R, .1, .16, .2, 0]); }
+  const storm = jar.pow?.k === 11 ? jar.pow : null; if (storm) {
+    const s = storm, T = 1.75 + s.q.length * .17, grow = Math.min(clamp(s.t / .4, 0, 1) ** .7, clamp((T - s.t) / .3, 0, 1)); for (const b of s.bolts || []) b.a += dt; s.bolts = (s.bolts || []).filter(b => b.a < .34);
+    for (const [x, y, r, cr, cg, cb, a, soft] of plasma(t, s.b, M.W - .06, M.LINE + 1.1 * M.K, grow, s.bolts)) { lights.push([x, y, 0, r * (soft ? 1.3 : 1.1), cr * a * 1.3, cg * a * 1.3, cb * a * 1.3, 0]); if (!soft) sp.push([x, y, 1.8, r, cr, cg, cb, a, 0, 0, 1, 0]); } s.b.flash = Math.max(s.b.flash || 0, .05 + .05 * Math.sin(t * 37)); s.b.face.joy = .1;
+    if (Math.floor(s.t * 9) !== Math.floor((s.t - dt) * 9)) { Sound.crackle(); buzz(6); } }
   if (jar.pow?.k === 10 && jar.pow.xf !== undefined) for (let i = 0; i < 9; i++) sp.push([jar.pow.xf + Math.sin(t * 9 + i) * .25, i * M.LINE / 9 + .4, 1, 1.0 - i * .05, .15, .6, 1, .3 * (1 - i / 10), 0, 0, 1, 0]);
   if (danger > .12) for (let i = -9; i <= 9; i++) sp.push([i * .1033 * M.W, M.LINE + Math.sin(i * .9 + t * 6) * .025 * danger, 2, .22, 1, .16, .12, danger * (.6 + .3 * Math.sin(t * 9)), 0, 0, .5, 0]);
   for (const f of fx) { const q = f.t / f.l, e = 1 - (1 - q) ** 3, a = f.a * (1 - q) ** (f.type === 0 ? 1.6 : 1); if (f.type === 9) lights.push([f.x, f.y, 0, f.r0 + (f.r1 - f.r0) * e, ...f.c.map(v => v * a), 0]); else sp.push([f.x, f.y, f.z, f.type === 5 ? f.r1 : f.type === 2 ? f.r1 * (1 - q * q) : f.r0 + (f.r1 - f.r0) * e, ...f.c, a, f.type, f.type === 5 ? 0 : f.rot + f.t, f.asp || 1, f.ph ?? f.t * 3]); }
   const top = []; if (nextB && !$('hud').hidden) { const r = nextAt ??= $('next').getBoundingClientRect(), [x, y] = R.unproject((r.left + r.width / 2) / vw, (r.top + r.height / 2) / vh, 3), [x1] = R.unproject((r.left + r.width) / vw, (r.top + r.height / 2) / vh, 3); nextB.x = x; nextB.y = y - .02; nextB.R0 = (x1 - x) * (nextB.kind < 5 ? .42 + .05 * nextB.kind : .52); top.push(nextB); }
-  for (const b of shelf) { b.hidden = !free && !store.seen.includes(b.kind) || show?.k === b.kind || reveals.includes(b.kind); b.R = SR * (1 + .25 * Math.max(0, b.at - .8) * Math.sin(t * 22)); if (state !== 'over') top.push(b); const [px, py] = R.project(b.x, b.y - .1, b.z), [gx, gy] = R.unproject(px, py); lights.push([gx, gy, 0, .3 * M.K, ...(b.hidden ? [0, 0, 0] : KINDS[b.kind].tint.map(v => v * .5)), .8]); }
+  for (const b of shelf) { b.hidden = !free && !store.seen.includes(b.kind) || show?.k === b.kind || reveals.includes(b.kind); b.R = SR * (1 + .25 * Math.max(0, b.at - .8) * Math.sin(t * 22)); if (state === 'title') continue; if (state !== 'over') top.push(b); const [px, py] = R.project(b.x, b.y - .1, b.z), [gx, gy] = R.unproject(px, py); lights.push([gx, gy, 0, .3 * M.K, ...(b.hidden ? [0, 0, 0] : KINDS[b.kind].tint.map(v => v * .5)), .8]); }
   if (held && free) top.push(held);
   const dq = drops.map(d => { const v = Math.hypot(d.vx, d.vy), st = 1 + Math.min(.9, v * .07); return [d.x, d.y, d.z, d.r * Math.min(1, d.l * 4) / Math.sqrt(st), ...d.c, 1, 4, Math.atan2(d.vy, d.vx) - Math.PI / 2, st, 0]; });
-  R.mood(ease(lightNow(store.light, t), dt, 1.6)); R.frame({ t, jar: list, goo, drops: dq, sprites: sp, lights, top: [...top, ...tops], topSprites: ts }); if (wantShot) takeShot(); tilt += ((jar.pow?.k === 4 ? -jar.gx * 3.2 : spinner ? spinner.dir * 1.6 * Math.sin(t * 15) : 0) - tilt) * (1 - Math.exp(-dt * 14)); const zoom = 1 + Math.min(.09, Math.abs(tilt) * .022) + shake * .045;
+  R.mood(ease(lightNow(store.light, t).map((v, i) => v * (storm ? [.3, .27, .46][i] : 1)), dt, storm ? 9 : jar.calm && jar.b.some(b => b.kind === 11) ? 4 : 1.6)); R.frame({ t, bolts: !!storm, jar: list, goo, drops: dq, sprites: sp, lights, top: [...top, ...tops], topSprites: ts }); if (wantShot) takeShot(); tilt += ((jar.pow?.k === 4 ? -jar.gx * 3.2 : spinner ? spinner.dir * 1.6 * Math.sin(t * 15) : 0) - tilt) * (1 - Math.exp(-dt * 14)); const zoom = 1 + Math.min(.09, Math.abs(tilt) * .022) + shake * .045;
   cv.style.transform = shake > .004 || Math.abs(tilt) > .02 ? `translate(${Math.sin(t * 43) * shake * 7}px,${Math.cos(t * 51) * shake * 7}px) rotate(${tilt}deg) scale(${zoom})` : '';
 }
 // Nothing in the room ever snaps: a copy of the last picture melts into the new one, and the light glides between colours.
@@ -243,12 +277,12 @@ function melt(ms = 600) { requestAnimationFrame(() => requestAnimationFrame(() =
 function coach() { const e = $('coach'), n = store.n, s = state !== 'play' || free || panel || (n.merges || 0) > 0 || jar.pow ? '' : (n.drops || 0) < 2 ? 'Drag to aim, let go to drop' : 'Now drop it on one that matches'; if (e.textContent !== s) e.textContent = s; e.hidden = !s || (s[0] === 'N' && !(held && jar.b.some(b => b.kind === held.kind))); }
 // ---- Panels: the monster book, the goals and the picture to share. The jar holds still while one is open.
 const mini = BOOK.map(k => { const b = makeBody(k, .3, 0, 0); b.face = newFace(); return b; }); let page = 0, big = null, bigT = 0, foil = false;
-const minis = () => { const r = $('bookRow').getBoundingClientRect(), n = 9, w = r.width / n, h = r.height / 2; return mini.map((b, i) => { const row = i < n ? 0 : 1, c = row ? i - n + .5 : i; return [r.left + (c + .5) * w, r.top + (row + .56) * h, Math.min(w * .33, h * .32)]; }); };
+const minis = () => { const r = $('bookRow').getBoundingClientRect(), n = 9, w = r.width / 10, h = r.height / 2; return mini.map((b, i) => { const row = i < n ? 0 : 1, c = row ? i - n : i + .5; return [r.left + (c + .5) * w, r.top + (row + .56) * h, Math.min(w * .33, h * .32)]; }); };
 function openPanel(p, arg) { if (p === 'book' && panel !== 'book') { snap(); melt(380); } if (panel && panel !== p) $(panel).hidden = true; panel = p; document.documentElement.className = p; $(p).hidden = false; down = false; press = null; if (p === 'goals') { paintGoals(arg); $('goals').scrollTop = 0; } }
 function closePanel() { if (!panel) return; if (panel === 'book') { snap(); melt(380); } $(panel).hidden = true; panel = null; document.documentElement.className = ''; $('reveal').className = ''; if (state === 'title') paintMenu(); last = performance.now(); }
 function turn(k) { const i = typeof k === 'number' ? BOOK.indexOf(k) : 0; page = i < 0 ? 0 : i; const id = BOOK[page], K = KINDS[id], found = store.seen.includes(id), pw = POWERS[id]; foil = false; big = makeBody(id, 1, 0, 0); big.face = newFace(); big.hidden = !found; big.age = 1; bigT = 0; jar.poke(big, 0, 1, 5); if (found) Sound.reveal(rank(id) % 7);
   $('bCount').textContent = `${page + 1} of ${BOOK.length}`; $('bName').textContent = found ? K.name : '???';
-  $('bPower').textContent = !found ? '' : pw ? `${pw[0]}: tap when glowing, ${pw[1]}.` : { wild: 'Special find: melts with anyone it touches.', bomb: 'Special find: goes off and pops whoever is touching.', eat: 'Special find: eats up to six small ones, then burps.', disco: 'Special find: makes the whole jar dance.', spin: 'Special find: a spin cycle for the whole jar.' }[K.special] || 'No power. Just vibes.';
+  $('bPower').textContent = !found ? '' : pw ? `${pw[0]}: tap when glowing, ${pw[1]}.` : { wild: 'Special find: melts with anyone it touches.', bomb: 'Special find: goes off and pops whoever is touching.', eat: 'Special find: eats up to six small ones, then burps.', disco: 'Special find: makes the whole jar dance.', spin: 'Special find: a spin cycle for the whole jar.', heat: 'Special find: melts everyone nearby into syrup.', fizz: 'Special find: pops, and floats the small ones below up in bubbles.' }[K.special] || 'No power. Just vibes.';
   const prev = LADDER.xxl[LADDER.xxl.indexOf(id) - 1]; $('bBio').textContent = found ? BIO[id] : K.special ? 'Turns up in the jar now and then. Keep dropping.' : `Melt two ${store.seen.includes(prev) ? KINDS[prev].name + 's' : 'of the one before'} together to meet this one.${id > 9 ? ' XXL jar only.' : ''}`;
   $('bMade').textContent = found && store.made[id] ? `${K.special && !K.special.startsWith('wild') ? 'Dropped' : 'Made'} ${store.made[id].toLocaleString()} ${store.made[id] === 1 ? 'time' : 'times'}` : ''; const sh = $('bShiny'); sh.hidden = !found || !!K.special; sh.disabled = !store.shiny.includes(id); sh.textContent = sh.disabled ? 'Shiny not found yet' : 'Show shiny'; }
 const flip = d => turn(BOOK[(page + d + BOOK.length) % BOOK.length]);
@@ -294,6 +328,7 @@ let meanT = .0167;
 let fitted = ''; function fitScore(force) { const e = $('score'), k = e.textContent.length; if (free || (!force && k === fitted)) return; fitted = k; e.style.fontSize = ''; const w = e.offsetWidth, all = Math.min(vw, 640) - 32, m = $('mode').offsetWidth; if (!w) { fitted = ''; return; } const f = parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = Math.min(f, f * (all - m - 70) / w) + 'px'; } // a long score shrinks before it reaches the title
 let nextAt = null; function size() { nextAt = null; vw = innerWidth; vh = cv.clientHeight || innerHeight; fitScore(true); const foot = Math.round($('safe').offsetHeight * .6); R.resize(vw, vh, dpr, foot); const low = vh - foot; const [x, y, z] = slot(0), [px, py] = R.project(x, y - SR * 1.15, z), top = py * vh + 3, d = clamp(low - 5 - top, 38, 62), w = $('nextWrap').style; // Next sits in the bottom left corner, under the collection
   w.setProperty('--nx', d + 'px'); $('toast').style.setProperty('--rim', vh - R.project(0, M.LINE + 1.0 * M.K, -M.W * .8)[1] * vh + 4 + 'px'); w.left = Math.max(16, px * vw - 14) - Math.max(0, (vw - 640) / 2) + 'px'; w.top = Math.min(top, low - 5 - d) + 'px'; const em = $('empty').style; em.left = Math.max(12, px * vw - 18) + 'px'; const eh = clamp(low - 8 - top, 30, 42); em.height = eh + 'px'; em.top = (low + top - eh) / 2 + 'px'; $('hint').style.top = R.project(x, y + SR * 1.6, z)[1] * vh - 14 + 'px';
+  const lt = R.project(x, y + SR * 1.1, z)[1] * vh, lh = clamp(low - lt - 28, 42, 98), L = $('title').style; L.setProperty('--lh', lh + 'px'); L.setProperty('--ly', (lt + low - lh - 22) / 2 + 'px');
   const [sx, sy, sz] = slot(SPECIAL[0]), [qx, qy] = R.project(sx - SR * 1.35, sy, sz), g = $('sign').style, left = Math.max(16, px * vw - 14) + d + 44, sw = .76 * Math.min(100, qx * vw - 3 - left, (low - 6 - top) * 2.2); g.width = sw + 'px'; g.height = sw * 54 / 112 + 'px'; g.left = qx * vw - 3 - sw + 'px'; g.top = Math.min(qy * vh - sw * .23, low - 5 - sw * .49) + 'px'; } // the sign points at the specials
 // Playground: pick a monster off the shelf, carry it, let go.
 function landing(b) { // where it would come to rest in that column, and whether it is overlapping anyone right now
@@ -309,7 +344,7 @@ function letGo(ok) {
   if (jar.b.length >= 90) { shout('No room!'); Sound.pop(1); return; }
   b.grow = 1; b.gv = 0; b.R = b.R0; b.y = Math.max(b.y, b.R0); b.vx = clamp(b.vx * .35, -5, 5); b.vy = -2; b.age = 0; b.charge = POWERS[b.kind] ? 1 : 0; jar.add(b); lastDrop = b; jar.poke(b, 0, 1, -3); Sound.drop(); $('hint').hidden = true;
 }
-function emptyJar() { letGo(false); for (const b of jar.b) { splash(b.x, b.y, b.kind, 6 + rank(b.kind) * 2, 6); spark(1, b.x, b.y, b.R * 2, KINDS[b.kind].hot, .35, { a: .5 }); } const n = jar.b.length; jar = new Jar(events, M); dance = 0; lastDrop = null; if (n) { Sound.pop(4); shake = .5; } }
+function emptyJar() { letGo(false); for (const b of jar.b) { splash(b.x, b.y, b.kind, 6 + rank(b.kind) * 2, 6); spark(1, b.x, b.y, b.R * 2, KINDS[b.kind].hot, .35, { a: .5 }); } const n = jar.b.length; jar = new Jar(events, M); dance = 0; lift = null; lastDrop = null; if (n) { Sound.pop(4); shake = .5; } }
 const aimAt = e => { aim = R.unproject(e.clientX / vw, R.project(0, M.DROP)[1])[0]; };
 let swipe = null; const inBook = e => { const dx = e.clientX - swipe[0]; if (Math.abs(dx) > 40) { flip(dx < 0 ? 1 : -1); return; } const i = minis().findIndex(([x, y, r]) => Math.hypot(x - e.clientX, y - e.clientY) < r * 1.6); if (i >= 0) { turn(BOOK[i]); return; } const c = $('bookStage').getBoundingClientRect(); if (e.clientY < c.bottom && Math.abs(e.clientX - vw / 2) < c.width * .3) { jar.poke(big, e.clientX - vw / 2, 60, 7); big.face.joy = .7; big.joy = t + .7; Sound.pop(page % 9); buzz(12); } };
 cv.addEventListener('pointerdown', e => { Sound.unlock(); if (panel === 'book') { swipe = [e.clientX, e.clientY]; return; } if (panel || state !== 'play' || (free && (held || down))) return; down = true; try { cv.setPointerCapture(e.pointerId); } catch { } if (free) { const s = shelfAt(e); if (s) { press = null; pick(e, s); return; } } const p = R.unproject(e.clientX / vw, e.clientY / vh), b = charged(p[0], p[1]); const sh = !free && !b && onShelf(e); press = b || sh ? { b, sh, x: e.clientX, y: e.clientY, t } : null; if (!press) aimAt(e); });
