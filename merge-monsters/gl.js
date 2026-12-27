@@ -28,7 +28,7 @@ vec3 foil(vec3 c,float k,float nv,vec3 op,vec3 N,vec3 V,vec3 T,float wr,float fo
   return mix(c,(T*.55+ir*.62)*(.22+.95*wr*wr)+env(reflect(-V,N),2.)*.18,.72*k)+(ir*pow(1.-nv,2.)*.5+ir*smoothstep(.72,.9,fo)*.35+foc*ir*.25)*k;}
 // Fake gummy: light soaks through, tints with thickness, gathers on the far side from the window, and the shell stays glossy.
 vec3 gummy(vec3 N,vec3 V,vec3 op,vec3 rfo,vec3 T,vec3 H,float R,float ao,float sug,float glit){
-  float nv=max(dot(N,V),0.); vec3 rf=refract(-V,N,.74); float tt=-2.*dot(rf,N); vec3 ex=normalize(N+rf*tt); vec2 s=scr();
+  float nv=clamp(dot(N,V),0.,1.); vec3 rf=refract(-V,N,.74); float tt=-2.*dot(rf,N); vec3 ex=normalize(N+rf*tt); vec2 s=scr();
   float fs=0.; if(glit>12.5&&glit<14.5){fs=1.;glit=glit<13.5?2.:5.;} // shinies that keep what makes them special
   vec3 S=N; float gr=9.,gh=0.;
   if(sug>0.){vec3 x=op*30.,b=floor(x-.5);vec3 bd=vec3(0);for(int k=0;k<8;k++){vec3 ce=b+vec3(k&1,(k>>1)&1,(k>>2)&1),r=h3(ce+3.);vec3 d=x-ce-.15-.7*r;float l=dot(d,d);if(l<gr){gr=l;bd=d;gh=r.x;}}S=normalize(N*.75+normalize(bd+1e-3)*.7+(vec3(gh,fract(gh*7.),fract(gh*13.))-.5)*.5);}
@@ -62,21 +62,21 @@ vec3 gummy(vec3 N,vec3 V,vec3 op,vec3 rfo,vec3 T,vec3 H,float R,float ao,float s
     float ca=pow(1.-abs(ns(vec3(N.xy*4.5,tq*.5))-.5)*2.,7.);
     vec3 wa=mix(vec3(.0,.07,.26),vec3(.02,.5,.72),smoothstep(-1.1,.4,y+N.x*.12))*(.5+.75*wr)+vec3(.25,.75,.85)*ca*.28*smoothstep(-.9,.3,y)+vec3(.1,.5,.6)*foc*.6;
     if(fs>.5){ // shiny: foil on the water, clear glass above it
-      wa=foil(wa,.62,nv,op,N,V,T,wr,foc);air=lin(textureLod(uPlate,pl(s)+vec2(-N.x,N.y)*R*.02/uK,2.4).rgb)*mix(vec3(1),uMood,.8)*vec3(.9,.97,1.)+vec3(.02,.03,.04);}
+      wa=foil(wa,1.12,nv,op,N,V,T,wr,foc);air=lin(textureLod(uPlate,pl(s)+vec2(-N.x,N.y)*R*.02/uK,2.4).rgb)*mix(vec3(1),uMood,.8)*vec3(.9,.97,1.)+vec3(.02,.03,.04);air=foil(air,.26,nv,op,N,V,T,wr,foc);}
     for(int i=0;i<5;i++){float f=float(i),a=tq*(.42+.09*f)*(mod(f,2.)<.5?1.:-1.)+f*2.1;vec2 p=fs>.5?vec2(cos(a+f*.9)*(.60+.03*f),-.70+.215*f+.04*sin(tq*1.3+f*2.)):vec2(cos(a)*(.42+.07*f),-.62+.17*f+.04*sin(tq*1.3+f*2.)),d=wp-p;a+=fs*f*.9;float sg=-sign(sin(a))*(mod(f,2.)<.5?1.:-1.);d.x*=sg;float z=.55+.45*sin(a+1.57),sc=mix(.75,1.1,z)*(1.+.2*fs);d/=sc;
       float bo=length(d*vec2(1.,2.1))-.085,ta=max(abs(d.y)-(-d.x-.06)*.8,-d.x-.155+.02*sin(tq*14.+f));ta=max(ta,.05+d.x);float fi=smoothstep(.012,-.006,min(bo,ta));vec3 fc=mix(vec3(1.,.42,.08),vec3(1.,.85,.25),step(.5,fract(f*.5)));fc=mix(fc,vec3(1.,.35,.6),step(3.5,f));
       if(fs>.5){ // fish made of foil: they turn round at the glass and flash as they go
-        d.x/=mix(.35,1.,smoothstep(.0,.5,abs(sin(a))));d*=.86;float u=clamp((d.x+.13)/.26,0.,1.),h=.013+.062*pow(sin(3.1416*pow(u,.8)),.75),wg=.03*sin(tq*9.+f*2.)*smoothstep(-.06,-.2,d.x),yy=d.y-wg;
+        d.x/=mix(.35,1.,smoothstep(.0,.5,abs(sin(a))));d*=.86;float u=clamp((d.x+.13)/.26,0.,1.),h=.013+.062*pow(max(0.,sin(3.1416*pow(u,.8))),.75),wg=.03*sin(tq*9.+f*2.)*smoothstep(-.06,-.2,d.x),yy=d.y-wg;
         float fb=max(abs(d.y)-h,abs(d.x)-.13),tl=max(max(abs(yy)-.012-(-d.x-.1)*.75,d.x+.1),-d.x-.155-abs(yy)*.75),fn=max(length((d-vec2(-.02,.055))/vec2(.07,.045))-1.,-d.y+.03)*.045,bf=(length((d-vec2(.0,-.06))/vec2(.035,.028))-1.)*.03;
-        vec3 hc=.5+.5*cos(TAU*(f*.21+d.x*1.8+d.y*2.5+tq*.3+vec3(0.,.33,.67))),me=mix(fc,hc*1.15+.08,.6);float li=smoothstep(-h,h*.8,d.y);
+        vec3 hc=.5+.5*cos(TAU*(f*.21+d.x*1.8+d.y*2.5+tq*.3+vec3(0.,.33,.67))),me=mix(fc,hc*1.15+.08,.6);float li=smoothstep(-h,h*.8,d.y),hl=(d.y-h*.45)/.012;
         vec3 fin=me*(.72+.13*sin(yy*190.))+.10;wa=mix(wa,fin,smoothstep(.007,-.005,min(tl,min(fn,bf)))*.85);
-        vec3 bd=me*(.3+.95*li)+vec3(1.)*exp(-pow((d.y-h*.45)/.012,2.))*.55*smoothstep(.0,.3,u);bd*=.82+.3*smoothstep(.1,.9,sin(d.x*105.+3.*cos(d.y*95.))*cos(d.y*95.))*step(d.x,.045);
+        vec3 bd=me*(.3+.95*li)+vec3(1.)*exp(-hl*hl)*.55*smoothstep(.0,.3,u);bd*=.82+.3*smoothstep(.1,.9,sin(d.x*105.+3.*cos(d.y*95.))*cos(d.y*95.))*step(d.x,.045);
         bd+=vec3(1.,.97,.9)*pow(max(0.,cos(d.x*7.+d.y*4.-tq*1.7+f*1.9)),24.)*.8;bd*=1.-.45*smoothstep(.008,.0,abs(length(d-vec2(.11,.0))-.065))*step(d.x,.08);
         float ey=length(d-vec2(.082,.017));bd=mix(bd,vec3(1.),smoothstep(.024,.018,ey));bd=mix(bd,vec3(.02,.01,.04),smoothstep(.015,.010,ey));bd+=smoothstep(.007,.003,length(d-vec2(.087,.022)));
         wa=mix(wa,bd*(.8+.3*z),smoothstep(.006,-.005,fb));wa+=hc*exp(-dot(d,d)*30.)*.10;continue;}
       wa=mix(wa,fc*(.55+.5*z)*(1.-.5*smoothstep(.02,.0,length(d-vec2(.045,.012)))),fi*.9);}
     c=mix(air,wa,un);float to=smoothstep(.0,.015,y-su)*smoothstep(bk-su+.01,bk-su-.02,y-su);c=mix(c,vec3(.3,.8,.9)*(.55+.5*wr),to*.75);c+=vec3(.8,1.,1.)*smoothstep(.022,.0,abs(y-su))*.55;c+=nb*.06;
-    if(fs>.5){vec3 ir=.5+.5*cos(TAU*(nv*1.1+op.y*.35-op.x*.2+tq*.16+vec3(0.,.33,.67)));c+=ir*pow(1.-nv,2.)*(.35+.35*(1.-un))+ir*(1.-un)*.05;}}
+    if(fs>.5){vec3 ir=.5+.5*cos(TAU*(nv*1.1+op.y*.35-op.x*.2+tq*.16+vec3(0.,.33,.67)));c+=ir*pow(1.-nv,2.)*(.12+.55*(1.-un));}}
   if(glit>5.5&&glit<6.5){ // a thunderstorm in a jar in a jar
     vec3 q=op*1.9+rfo*.5;float n=ns(q+vec3(tq*.16,0,0))*.6+ns(q*2.3-vec3(tq*.22,tq*.05,0))*.4;
     float ep=floor(tq*1.6),hs=h3(vec3(ep,3.,7.)).x,ft=fract(tq*1.6),fl=step(.45,hs)*exp(-ft*7.)*(.6+.4*sin(ft*60.));
@@ -124,7 +124,7 @@ void main(){
   vec3 rf=refract(-V,N,.74),rfo=vec3(rf.x*uA.x+rf.y*uA.y,-rf.x*uA.y+rf.y*uA.x,rf.z);
   float ao=1.-.72*vC.x*smoothstep(.62,1.02,vC.y)*(1.-.55*max(N.z,0.));
   float ey=0.; if(vO.z>0.)for(int i=0;i<4;i++)if(uE[i].z>0.){float d=length(vO.xy-uE[i].xy)-uE[i].z*uE[i].w;ey=max(ey,smoothstep(.13,-.02,d));} ao*=1.-.42*ey;
-  if(uFx.w>.75){vec3 c=vec3(.055,.03,.03)+env(reflect(-V,N),1.5)*(.03+.3*pow(1.-max(dot(N,V),0.),4.));o=vec4(outc(c),1);return;}
+  if(uFx.w>.75){vec3 c=vec3(.055,.03,.03)+env(reflect(-V,N),1.5)*(.03+.3*pow(1.-clamp(dot(N,V),0.,1.),4.));o=vec4(outc(c),1);return;}
   gW=(vP-uPos.xyz)/uPos.w;vec3 c=gummy(N,V,vO,rfo,uTint,uHot,uPos.w,ao,SUGAR,GLIT);
   if(vO.z>.05){
     vec2 q=(vO.xy-uM.xy)/uM.z; float px=fwidth(q.x)+fwidth(q.y);
@@ -140,7 +140,7 @@ void main(){
       if(uM2.y>2.5){float ou=smoothstep(px,-px,max(te,d-.4));}
     }
   }
-  c=mix(c,vec3(1.,.95,.86)*1.35,uFx.z*(.35+.65*pow(1.-max(dot(N,V),0.),1.5)));
+  c=mix(c,vec3(1.,.95,.86)*1.35,uFx.z*(.35+.65*pow(1.-clamp(dot(N,V),0.,1.),1.5)));
   o=vec4(outc(c),1);
 }`;
 const EYEV = `
@@ -153,12 +153,12 @@ void main(){
   vec3 n=normalize(vN),V=normalize(uEye-vP); float c=cos(vT.w),s=sin(vT.w); vec3 N=vec3(n.x*c-n.y*s,n.x*s+n.y*c,n.z);
   float lt=vL.z-.16*n.x*n.x, lb=vL.w+.2*n.x*n.x, px=fwidth(n.y)*1.2; vec3 T=vT.rgb;
   vec2 lk=clamp(vL.xy,-.62,.62); vec3 g=normalize(vec3(lk,sqrt(max(.1,1.-dot(lk,lk))))); float an=acos(clamp(dot(n,g),-1.,1.)), pu=vI.w;
-  float wr=.5+.5*dot(N,LW); vec3 w=mix(vec3(.93,.9,.88),T*.8+.1,.5*pow(1.-max(n.z,0.),1.6))*(.36+.72*wr);
+  float wr=.5+.5*dot(N,LW); vec3 w=mix(vec3(.93,.9,.88),T*.8+.1,.5*pow(1.-clamp(n.z,0.,1.),1.6))*(.36+.72*wr);
   float ang=atan(n.y-g.y,n.x-g.x), fib=.75+.25*sin(ang*23.+sin(ang*7.)*2.), ir=.72, e=fwidth(an);
   vec3 ic=vI.rgb*(.35+.95*smoothstep(.2,ir,an))*fib; ic+=vI.rgb*1.1*pow(max(0.,dot(normalize(n-g*dot(n,g)+1e-4),vec3(.5,-.8,.1))),2.)*smoothstep(.25,.6,an); ic*=smoothstep(ir+.02,ir-.13,an)*.85+.15;
   w=mix(w,ic,smoothstep(ir+e,ir-e,an)); w=mix(w,vec3(.012,.008,.02),smoothstep(pu+e,pu-e,an));
   w*=1.-.45*smoothstep(.28,-.02,lt-n.y);
-  vec3 r=env(reflect(-V,N),.6)*(.05+.5*pow(1.-max(dot(N,V),0.),4.))*1.5; w+=r;
+  vec3 r=env(reflect(-V,N),.6)*(.05+.5*pow(1.-clamp(dot(N,V),0.,1.),4.))*1.5; w+=r;
   w+=smoothstep(.2,.14,length(n.xy-vec2(-.3,.36)))*.95+smoothstep(.1,.06,length(n.xy-vec2(.3,-.3)))*.5;
   float cl=max(smoothstep(-px,px,n.y-lt),smoothstep(-px,px,lb-n.y));
   if(cl>0.){float ed=min(abs(n.y-lt),abs(n.y-lb));vec3 sg=exp(log(clamp(T,.02,.97))*1.05);vec3 l=sg*(.26+.85*wr*wr*wr)+env(reflect(-V,N),1.)*.09+env(reflect(-V,N),4.)*.03;l*=.55+.45*smoothstep(0.,.13,ed);w=mix(w,l,cl);}
@@ -174,14 +174,16 @@ const GLOWF = `in vec2 vU; in vec4 vCo; out vec4 o; void main(){float d=length(v
 const SPV = `uniform mat4 uVP; layout(location=0) in vec2 aP; layout(location=1) in vec4 iPos; layout(location=2) in vec4 iCol; layout(location=3) in vec4 iT; out vec2 vU; flat out vec4 vCo,vT; void main(){vU=aP;vCo=iCol;vT=iT;float c=cos(iT.y),s=sin(iT.y);vec2 p=aP*vec2(1.,iT.z);gl_Position=uVP*vec4(iPos.xyz+vec3(p.x*c-p.y*s,p.x*s+p.y*c,0.)*iPos.w,1.);}`;
 const SPF = `in vec2 vU; flat in vec4 vCo,vT; out vec4 o; void main(){float d=length(vU),a=0.;int t=int(vT.x+.5);
   if(t==0)a=pow(max(0.,1.-d),2.2); else if(t==1)a=smoothstep(.16,0.,abs(d-.82))*.8; else if(t==2)a=max(0.,1.-abs(vU.x*vU.y)*90.)*pow(max(0.,1.-d),1.5)+smoothstep(.22,0.,d);
-  else if(t==3){float g=atan(vU.y,vU.x);a=(.5+.5*sin(g*11.+vT.w))*(.6+.4*sin(g*5.-vT.w*.7))*pow(max(0.,1.-d),1.3)+pow(max(0.,1.-d),3.);} else if(t==5){float w=(abs(fract(vU.y*1.7+vT.w)-.5)-.25)*.55+(abs(fract(vU.y*4.3+vT.w*3.)-.5)-.25)*.25;w*=1.-vU.y*vU.y;float e=abs(vU.x-w);a=smoothstep(.07,.0,e)*1.6+exp(-e*11.)*.6*smoothstep(1.,.7,abs(vU.x));} else a=smoothstep(1.,.6,d);
+  else if(t==3){float g=atan(vU.y,vU.x);a=(.5+.5*sin(g*11.+vT.w))*(.6+.4*sin(g*5.-vT.w*.7))*pow(max(0.,1.-d),1.3)+pow(max(0.,1.-d),3.);} else if(t==5){float w=(abs(fract(vU.y*1.7+vT.w)-.5)-.25)*.55+(abs(fract(vU.y*4.3+vT.w*3.)-.5)-.25)*.25;w*=1.-vU.y*vU.y;float e=abs(vU.x-w);a=smoothstep(.07,.0,e)*1.6+exp(-e*11.)*.6*smoothstep(1.,.7,abs(vU.x));} else if(t==8)a=smoothstep(.55,.92,d)*smoothstep(1.,.92,d)*.85+smoothstep(.34,.12,length(vU-vec2(-.34,.38)))*.9+smoothstep(1.,.9,d)*.10; else a=smoothstep(1.,.6,d);
+  if(t==7){ // the jar full of soda: a wavy top, the round corners of the glass
+    float y=(vU.y+1.)*vT.z,top=2.*vT.z-.06+.018*sin(vU.x*7.+vT.w*4.)+.012*sin(vU.x*15.-vT.w*6.),k=smoothstep(.012,-.012,y-top);vec2 q=max(vec2(abs(vU.x)-.67,.33-y),0.);k*=smoothstep(.33,.315,length(q));o=vec4(vCo.rgb*vCo.a*k*(.45+.55*smoothstep(top-.9,top,y)+1.6*smoothstep(.05,.0,abs(y-top))),0.);return;}
   if(t==6){float an=atan(vU.y,vU.x),w=d+.012*sin(an*3.+vT.w*5.);if(w>1.)discard;vec3 ir=.5+.5*cos(TAU*(w*1.7+vU.y*.35+an*.08+vT.w*.22+vec3(0.,.33,.67)));float rim=pow(w,7.)*smoothstep(1.,.965,w);vec2 q=vU-vec2(-.42,.5),q2=vU-vec2(.46,-.52);
     float hl=smoothstep(.23,.12,length(q*mat2(.8,.6,-.6,.8)*vec2(1.,2.1))),h2=smoothstep(.16,.05,length(q2*mat2(.75,.66,-.66,.75)*vec2(1.,2.4)));vec3 c=mix(vec3(.8,.95,1.),ir*1.35,.7)*rim*.95+ir*.10*w*w+vec3(1.)*hl*.75+vec3(.8,.95,1.)*h2*.4+.02;o=vec4(c*vCo.a,0.);return;}
   o=vec4(vCo.rgb*vCo.a*a,0.);}`;
 const BOLTV = `uniform mat4 uVP; layout(location=0) in vec3 aP; layout(location=1) in vec2 aV; layout(location=2) in vec3 aC; out vec2 vV; out vec3 vCo; void main(){vV=aV;vCo=aC;gl_Position=uVP*vec4(aP,1.);}`;
 const BOLTF = `in vec2 vV; in vec3 vCo; out vec4 o; void main(){o=vec4(vCo*pow(max(0.,1.-abs(vV.x)),vV.y),0.);}`;
 const DROPF = LIB + `in vec2 vU; flat in vec4 vCo,vT; out vec4 o; void main(){float d=length(vU);float a=smoothstep(1.,1.-fwidth(d)*1.6,d);if(a<=0.)discard;vec2 q=vec2(vU.x*cos(vT.y)-vU.y*sin(vT.y),vU.x*sin(vT.y)+vU.y*cos(vT.y));vec3 N=vec3(q,sqrt(max(0.,1.-dot(q,q))));
-  vec3 T=vCo.rgb,s=-log(clamp(T,.02,.97));vec3 back=lin(textureLod(uPlate,pl(scr()),4.).rgb)*uMood;vec3 c=exp(-s*(.2+N.z))*(back+.25)+T*(.25+.4*max(dot(N,LW),0.))+T*pow(max(dot(N,normalize(vec3(.55,-.65,.3))),0.),2.)*.8+env(reflect(vec3(0,0,-1),N),.5)*(.05+.5*pow(1.-N.z,4.))*1.6;o=vec4(outc(c),1.)*a*vCo.a;}`;
+  vec3 T=vCo.rgb,s=-log(clamp(T,.02,.97));vec3 back=lin(textureLod(uPlate,pl(scr()),4.).rgb)*uMood;vec3 c=exp(-s*(.2+N.z))*(back+.25)+T*(.25+.4*max(dot(N,LW),0.))+T*pow(max(dot(N,normalize(vec3(.55,-.65,.3))),0.),2.)*.8+env(reflect(vec3(0,0,-1),N),.5)*(.05+.5*pow(max(0.,1.-N.z),4.))*1.6;o=vec4(outc(c),1.)*a*vCo.a;}`;
 const GOOV = `uniform mat4 uVP; uniform vec4 uBox; layout(location=0) in vec2 aP; out vec3 vW; void main(){vW=vec3(uBox.xy+aP*uBox.zw,1.5);gl_Position=uVP*vec4(vW,1.);}`;
 const GOOF = LIB + `uniform mat4 uVP; uniform vec4 uS1,uS2; uniform vec3 uTint,uHot; uniform vec4 uFx; in vec3 vW; out vec4 o;
 float mp(vec3 p){vec3 a=p-vec3(uS1.xy,0.),b=p-vec3(uS2.xy,0.);a.z/=.9;b.z/=.9;float d1=length(a)-uS1.z,d2=length(b)-uS2.z,k=uS1.w,h=max(k-abs(d1-d2),0.)/k;float rp=sin(p.x*5./uS1.z+uTime*20.)*sin(p.y*5./uS1.z-uTime*17.)*.02*uS1.z;return (min(d1,d2)-h*h*k*.25+rp)*.92;}
@@ -226,7 +228,7 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
   // unit ball for eyes
   const bp = [], bi = []; for (let j = 0; j <= 16; j++) for (let i = 0; i <= 28; i++) { const a = j / 16 * Math.PI, b = i / 28 * Math.PI * 2; bp.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); if (j < 16 && i < 28) { const q = j * 29 + i; bi.push(q, q + 1, q + 29, q + 1, q + 30, q + 29); } }
   const inst = (max, floats) => ({ d: new Float32Array(max * floats), n: 0, max, f: floats, b: null });
-  const eyeI = inst(700, 16), glowI = inst(270, 8), spI = inst(600, 12), drI = inst(260, 12);
+  const eyeI = inst(700, 16), glowI = inst(270, 8), spI = inst(900, 12), drI = inst(260, 12);
   const eyeV = gl.createVertexArray(); gl.bindVertexArray(eyeV); buf(new Float32Array(bp)); attr(0, 3); buf(new Uint16Array(bi), gl.ELEMENT_ARRAY_BUFFER); eyeI.b = buf(eyeI.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) attr(1 + i, 4, 64, i * 16, 1);
   const Q = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), quadV = gl.createVertexArray(); gl.bindVertexArray(quadV); buf(Q); attr(0, 2);
   const qi = (I, n) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); buf(Q); attr(0, 2); I.b = buf(I.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < n; i++) attr(1 + i, 4, n * 16, i * 16, 1); return v; };
