@@ -16,6 +16,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Permanent+Marker&family=Nunito:wght@700;900&family=Titan+One&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>
+// Website only: ship.sh writes version.json. When it changes, fetch every file again past the browser's cache, then reload, but never in the middle of a jar.
+if (!window.claude) { let busy = false; const K = 'jar-version', go = window.fresh = async () => { if (busy) return; busy = true; try {
+  const r = await fetch('version.json', { cache: 'no-store' }); if (!r.ok) return; const { v, files } = await r.json(), had = localStorage.getItem(K);
+  if (had === v) return; if (!had && !localStorage.getItem('merge-monsters')) { localStorage.setItem(K, v); return; }
+  const got = await Promise.all([location.href, ...files].map(f => fetch(f, { cache: 'no-cache' }))); if (got.some(g => !g.ok)) return;
+  if (document.body?.classList.contains('play')) return; localStorage.setItem(K, v); location.reload();
+} catch { } finally { busy = false; } }; go(); document.addEventListener('visibilitychange', () => document.hidden || go()); }
+</script>
 </head>
 <body>
 <canvas id="c" aria-label="Glass jar of gummy monsters. Drag to aim, let go to drop."></canvas>

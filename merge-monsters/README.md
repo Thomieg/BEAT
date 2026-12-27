@@ -23,4 +23,4 @@ Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder 
 - `art/pals.webp`: the monsters on the menu buttons, cut out of the running game by `art/pals.cjs OUTDIR` (each is drawn on a black and a bright room, the difference gives the transparency)
 
 ## Website
-https://thomieg.github.io/JoM/ is served from the `JoM` repository, which holds a copy of the files the page needs. `app.webmanifest` and `art/icon-*.png` (made by `art/icon.py`) let players add it to the home screen, which is how an iPhone shows it full screen. The Full and Reset buttons appear only there.
+https://thomieg.github.io/JoM/ is served from the `JoM` repository, which holds a copy of the files the page needs. `app.webmanifest` and `art/icon-*.png` (made by `art/icon.py`) let players add it to the home screen, which is how an iPhone shows it full screen. The Full and Reset buttons appear only there. Copy files over with `./ship.sh PATH_TO_JoM`, which also writes `version.json`: phones keep old files for ten minutes, so the page checks that number on every start and fetches the new files itself.
