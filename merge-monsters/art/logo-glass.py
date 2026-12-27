@@ -11,7 +11,7 @@ def put(txt,size,cx,cy,gap,rot,dy):
     for i,(o,lw,lh) in enumerate(ls):
         o.location=P((x+lw/2)*SC,Y0+(cy+dy[i]-.2)*SC,Z0); o.rotation_euler=(math.pi/2,-math.radians(rot[i]),0); o.scale=(SC,)*3; o.modifiers['s'].iterations=30; o.data.materials.append(glass); x+=lw+gap; r.append(o)
     return r
-L=put('JAR',1.85,-1.3,1.5,.13,[7,-3,5],[-.04,.05,-.03])+put('of',1.42,1.5,1.54,.13,[-7,6],[0,-.03])
+L=put('JAR',1.85,-1.23,1.5,.13,[7,-3,5],[-.04,.05,-.03])+put('of',1.42,1.93,1.54,.13,[-7,6],[0,-.03])
 bpy.context.view_layer.update()
 from bpy_extras.object_utils import world_to_camera_view as see
 from PIL import Image
