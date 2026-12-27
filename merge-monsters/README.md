@@ -13,7 +13,7 @@ Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder 
 - `gl.js`: renderer (gummy, eye, goo, glass and glow shaders)
 - `game.js`: rules, `specials()`, menu, faces and moods, input, effects, saving
 - `extras.js`: monster bios, daily twists, achievements, room lights and the share picture
-- `phone.js`: vibration, tilt and handing over the picture. iPhone Safari has no web vibration, so a native app should set `window.nativeBuzz(ms)`. Tilt needs the artifact capability `motion` and does not work inside the Claude app
+- `phone.js`: vibration and handing over the picture. iPhone Safari has no web vibration, so a native app should set `window.nativeBuzz(ms)`.
 - `sound.js`: synthesised sound and music
 - `art/`: room, glass highlights and reflection map, rendered in Blender Cycles by `scene.py` (`pip install bpy pillow`, then `python scene.py OUT 1 110 bfe`). The camera in `gl.js` must match the one in `scene.py`. `room.jpg` is `back.png`; `glass.jpg` is `front.png` over black. `art/xxl/` is the same for the XXL jar: add `xxl` as the last argument.
 
