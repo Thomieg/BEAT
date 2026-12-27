@@ -1,4 +1,4 @@
-# The menu buttons and the other book ideas: python buttons.py WHICH OUT.png [size] [samples]. The game uses livspine (book.webp) and trophyg (trophy.webp). Needs titan.ttf (Titan One) beside it.
+# Six takes on the monster-book button: python books.py WHICH OUT.png [size] [samples]
 import bpy, math, random, sys, os
 from mathutils import Vector, Matrix
 WH,OUT=sys.argv[1],os.path.abspath(sys.argv[2]); W=int(sys.argv[3]) if len(sys.argv)>3 else 400; SPP=int(sys.argv[4]) if len(sys.argv)>4 else 20
@@ -256,6 +256,25 @@ elif WH.startswith('trophy'):  # a goopy gold cup that Pip and Bobo are only jus
     eye(-.82,-.74,.74,.42,'#3aa0ff',.2,.42); eye(.62,-.74,.8,.29,'#8a4a1c',-.16,.45); eye(1.18,-.72,.68,.29,'#8a4a1c',-.2,.45)
     dk=mat('mo','#5a0f1c',.3,.5); blob([(-.56+(u*.23)*.87-(.1*u*u)*.5,-1.2+(u*.23)*.5+(.1*u*u)*.87,.93-.05*u,.055-.012*abs(u)) for u in [k/6-1 for k in range(13)]],dk,res=.02,smooth=3)  # Pip leans 30 degrees, so his smile does too
     blob(line((.66,-1.24,.9),(.88,-1.27,.92),.09,.1,5)+line((.88,-1.27,.92),(1.08,-1.22,.86),.1,.08,5),dk,res=.02,smooth=3); [slab(.1,.1,.05,.02,.01,x,-1.2,1.0,EW) for x in(.82,.94)]
+elif WH=='playground':  # a square toy block: sky, sand, a swing set and Snork having the time of his life
+    turn(10,-14,0); sky=mat('sky','#35b9f2',.3,.6); rim=mat('rim','#ffc21f',.25,.8); red=mat('red','#f0324f',.22,.9); sand=mat('sand','#ffd98a',.85,0,0,0,.5,14); rope=mat('rope','#fff3d6',.6,.1); wood=mat('wood','#ff8a1f',.3,.7)
+    slab(3.1,3.1,.5,.62,.14,0,0,-.25,rim); slab(2.66,2.66,.2,.46,.05,0,0,-.03,sky)
+    for x,y,q in ((-.78,.86,.17),(-.6,.93,.2),(-.4,.86,.16),(.74,.5,.13),(.9,.55,.16),(1.05,.49,.12)): ball(x,y,.06,q,mat('cl','#ffffff',.5,.2),(1,.85,.5))
+    blob([(-1.2+i*.2,-1.17+.05*math.sin(i*1.9),.14,.27+.03*math.sin(i*2.7)) for i in range(13)]+[(.75,-.98,.3,.24),(.98,-1.02,.26,.2)],sand,res=.035,smooth=4)
+    for s in (-1,1):
+        for dz in (0,.62): blob(line((s*.98,1.12,.42),(s*1.26,-1.12,.16+dz),.105,.105,26),red,res=.03,smooth=3)
+    blob(line((-1.22,1.15,.42),(1.22,1.15,.42),.13,.13,30),red,res=.03,smooth=3); [ball(s*1.27,1.15,.42,.17,rim) for s in (-1,1)]
+    P=bpy.data.objects.new('swing',None); add(P); P.location=(0,1.15,.42); P.rotation_euler=(0,0,math.radians(13)); g=goo('snork',G1)
+    B=[(0,-1.06,.5,.5),(-.13,-1.18,.5,.48),(.13,-1.18,.5,.48)]
+    for s in (-1,1): B+=line((s*.24,-.68,.52),(s*.28,-.44,.56),.18,.16,4)+line((s*.46,-1.06,.6),(s*.7,-.82,.72),.12,.12,6)+line((s*.22,-1.5,.75),(s*.3,-1.78,1.05),.15,.16,5)
+    M=blob(B,g,P,res=.032,smooth=6); bpy.context.view_layer.update()
+    def zz(x,y): h=M.ray_cast(Vector((x,y,5)),Vector((0,0,-1))); return h[1].z if h[0] else .9
+    for s in (-1,1): blob(line((s*.72,0,0),(s*.72,-1.66,.72),.05,.05,60),rope,P,res=.02,smooth=2)
+    slab(1.72,.2,.62,.03,.03,0,-1.62,.62,wood,P)
+    for s in (-1,1): eye(s*.29,-.34,.64,.25,'#8a4a14',-.12*s+.1,.05,P)
+    dk=mat('mo','#123f0a',.3,.5); f=lambda u:-1.02+.13*u*u
+    blob([(u*.27,f(u),zz(u*.27,f(u))+.01,.05) for u in [k/9-1 for k in range(19)]]+[(u*.16,-1.06+.07*u*u,zz(u*.16,-1.06)+.01,.085-.02*abs(u)) for u in (-1,-.5,0,.5,1)],dk,P,res=.018,smooth=3)
+    [slab(.1,.1,.05,.02,.01,x,-.98,zz(x,-.98)+.06,EW,P) for x in (-.056,.056)]
 def area(loc,size,p,c):
     l=bpy.data.lights.new('l','AREA'); l.energy=p; l.shape='RECTANGLE'; l.size,l.size_y=size; l.color=col(c)[:3]; o=bpy.data.objects.new('l',l); o.location=loc; o.rotation_euler=(-Vector(loc)).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o)
 area((-3.8,4.4,4.6),(2.8,1.8),420,'#fff6e8'); area((5,-.5,3.6),(1.6,3),170,'#ffd9a8'); area((0,-5.5,2.6),(4,1),80,'#dfe8ff')
