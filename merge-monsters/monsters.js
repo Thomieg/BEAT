@@ -67,7 +67,7 @@ export const MODES = {
 export const WILD = 9; // Whoops
 // What a glowing monster does when tapped.
 export const POWERS = {
-  3: ['Big hop', 'and the whole jar jumps'], 4: ['Headbutt', 'and the jar rocks side to side'], 5: ['Huge yawn', 'and everyone gets sucked in'],
+  3: ['Big hop', 'and it bounces like a rubber ball'], 4: ['Headbutt', 'and the jar rocks side to side'], 5: ['Huge yawn', 'and everyone gets sucked in'],
   6: ['Starlight', 'and the small ones grow'], 7: ['Lava lamp', 'and everything floats'], 8: ['Matchmaker', 'and twins fly together'],
   10: ['Tidal wave', 'and a wave rolls through the jar'], 11: ['Lightning', 'and the most crowded kind gets zapped'], 12: ['Golden touch', 'and three monsters become wild cards'],
 };
