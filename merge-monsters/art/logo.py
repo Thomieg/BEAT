@@ -23,7 +23,7 @@ class Poly(BasePen):
     def _curveToOne(s,a,b,p):
         q=s.c[-1][-1]
         for i in range(1,13): t=i/12; u=1-t; s.c[-1].append(tuple(u**3*q[k]+3*u*u*t*a[k]+3*u*t*t*b[k]+t**3*p[k] for k in (0,1)))
-def letter(ch,size,puff,fill=False):
+def letter(ch,size,puff,fill=False,wall=0):
     p=Poly(gs); gs[cm[ord(ch)]].draw(p); k=size/U; pts=[[(x*k,y*k) for x,y in c] for c in p.c]; A=np.array(sum(pts,[])); lo,hi=A.min(0),A.max(0); R=90; pad=14
     w,h=((hi-lo)*R).astype(int)+2*pad; m=np.zeros((h,w))
     for q in pts:
@@ -38,6 +38,8 @@ def letter(ch,size,puff,fill=False):
     H=np.where(m>0,H,-D*1.2); H=nd.gaussian_filter(H,1.3); n=int(puff*R*1.25)+4; z=np.arange(-n,n+1)
     V=H[...,None]-np.where(z>0,z,-z*1.25)[None,None]  # flatter at the back, like a poured sweet
     v,fc,_,_=marching_cubes(V,0,step_size=2); v=np.c_[v[:,1]-w/2,v[:,0]-h/2,v[:,2]-n]/R
+    if wall:  # hollow, like the jar: a second skin inside, facing in
+        t=wall*R; I=nd.distance_transform_edt(m); J=nd.gaussian_filter(np.minimum(H-t,(I-t)*1.3),1.3); v2,f2,_,_=marching_cubes(J[...,None]-np.where(z>0,z,-z*1.25)[None,None],0,step_size=2); v2=np.c_[v2[:,1]-w/2,v2[:,0]-h/2,v2[:,2]-n]/R; fc=np.r_[fc,f2[:,::-1]+len(v)]; v=np.r_[v,v2]
     me=bpy.data.meshes.new(ch); me.from_pydata(v.tolist(),[],fc.tolist()); me.update(); o=bpy.data.objects.new(ch,me); sc.collection.objects.link(o)
     s=o.modifiers.new('s','SMOOTH'); s.factor=.5; s.iterations=9; me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); me.update()
     return o,(hi-lo)[0],(hi-lo)[1]
@@ -69,15 +71,16 @@ def eye(par,x,y,z,r,look=(0,0),iris='#1fb7c9',shut=False,lid=None):
     sphere(r*.60,(0,0,r*.48),plain('i',iris,.1),p,(1,1,.93)); sphere(r*.36,(0,0,r*.755),plain('k','#12061a',.04),p,(1,1,.95)); sphere(r*.10,(-r*.15,r*.17,r*1.075),plain('h','#ffffff',.2,0,1.5),p)
     if shut: sphere(r*1.13,(0,0,0),lid,e)
 C=[('#f0202c','#ff2a30'),('#ff8a10','#ff9018'),('#ffd414','#ffdc18'),('#5ccc1c','#5ce028'),('#12b4e8','#1cc0f8'),('#9a3cf0','#a850ff'),('#ff48ac','#ff50b4')]
-def word(txt,size,cx,cy,gap,rot,dy,mats,puff,grains=0,z=0,fill=''):
-    ls=[letter(ch,size,puff,ch in fill) for ch in txt]; w=sum(l[1] for l in ls)+gap*(len(ls)-1); x=cx-w/2; r=[]
+def word(txt,size,cx,cy,gap,rot,dy,mats,puff,grains=0,z=0,fill='',wall=0):
+    ls=[letter(ch,size,puff,ch in fill,wall) for ch in txt]; w=sum(l[1] for l in ls)+gap*(len(ls)-1); x=cx-w/2; r=[]
     for i,(o,lw,lh) in enumerate(ls):
         o.location=(x+lw/2,cy+dy[i],z+(i%2)*.06); o.rotation_euler=(math.radians(-6+3*(i%3)),math.radians([5,-4,3,-6,4,0,-5][i%7]),math.radians(rot[i])); o.data.materials.append(mats[i]); x+=lw+gap
         if grains: sugar(o,int(grains*lw*lh))
         r.append((o,lw,lh))
     return r
-sour=[gummy('s%d'%i,a,b,2.6,.25) for i,(a,b) in enumerate([('#ffe27a','#ffd23a'),('#ffcf8a','#ffb450'),('#ffe27a','#ffd23a'),('#ffcf8a','#ffb450'),('#ffe27a','#ffd23a')])]
-top=word('JAR',1.75,-1.1,1.1,.07,[8,-3,5],[-.04,.05,-.03],sour[:3],.24,520); top+=word('of',1.45,1.52,1.08,.05,[-7,6],[0,-.03],sour[3:],.2,520)
+def glass():
+    m,nt,out=nodes('glass'); g=nt.nodes.new('ShaderNodeBsdfPrincipled'); g.inputs['Base Color'].default_value=col('#f2fffd'); g.inputs['Roughness'].default_value=.015; g.inputs['IOR'].default_value=1.47; g.inputs['Transmission Weight'].default_value=1; ab=nt.nodes.new('ShaderNodeVolumeAbsorption'); ab.inputs['Color'].default_value=col('#6fd6cf'); ab.inputs['Density'].default_value=.9; nt.links.new(g.outputs[0],out.inputs[0]); nt.links.new(ab.outputs[0],out.inputs[1]); return m
+GL=glass(); top=word('JAR',1.8,-1.3,1.16,.13,[7,-3,5],[-.04,.05,-.03],[GL]*3,.3,wall=.075); top+=word('of',1.36,1.58,1.2,.13,[-7,6],[0,-.03],[GL]*2,.27,wall=.07)
 big=word('WEIRDOS',2.0,0,-.62,.05,[6,-4,4,-5,5,0,-7],[-.05,.05,-.04,.06,-.05,.02,-.05],[gummy('g%d'%i,*q) for i,q in enumerate(C)],.34)
 O,ow,oh=big[5]; LID=plain('lid','#8a52f0',.2); looks={}
 for k,l in (('open',(-.12,-.06)),('left',(-.5,.05)),('right',(.45,-.25)),('shut',(0,0))):
@@ -100,7 +103,8 @@ area((-3.5,5,6),(2.6,1.8),300); area((5,1,5),(1,4),60,'#ffe2c0'); area((0,3.5,-5
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; nt=w.node_tree; nt.nodes.clear(); bg=nt.nodes.new('ShaderNodeBackground'); bg.inputs[0].default_value=col('#fff0e2'); bg.inputs[1].default_value=.6; wo2=nt.nodes.new('ShaderNodeOutputWorld'); lp=nt.nodes.new('ShaderNodeLightPath'); ma=nt.nodes.new('ShaderNodeMath'); ma.operation='MULTIPLY_ADD'; ma.inputs[1].default_value=1.0; ma.inputs[2].default_value=.6; nt.links.new(lp.outputs['Is Transmission Ray'],ma.inputs[0]); nt.links.new(ma.outputs[0],bg.inputs[1])  # sweets see a brighter room behind them, so they glow
 nt.links.new(bg.outputs[0],wo2.inputs[0])
 cam=bpy.data.cameras.new('c'); cam.lens=70; cam.sensor_width=36; co=bpy.data.objects.new('c',cam); co.location=(0,-1.0,18.6); co.rotation_euler=(Vector((0,.13,0))-co.location).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(co); sc.camera=co
-import json
+import json, os
+ONLY=sys.argv[5].split(',') if len(sys.argv)>5 else None  # just these pictures, e.g. 0,1,2
 from bpy_extras.object_utils import world_to_camera_view as see
 sc.render.image_settings.color_mode='RGBA'; r=sc.render; r.use_border=r.use_crop_to_border=True; where={}; bpy.context.view_layer.update()
 def family(o): return [o]+list(o.children_recursive)
@@ -115,6 +119,12 @@ def shoot(name,o,box=None):  # only this letter is seen; the others still colour
 def wear(k):
     for n,g in looks.items():
         for q in g: q.hide_render=n!=k
+bpy.ops.mesh.primitive_plane_add(size=1,location=(0,1.1,-2.2)); card=bpy.context.object; card.scale=(9,4.6,1); m,nt,out=nodes('card'); e=nt.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value=col('#e4fbf6'); e.inputs[1].default_value=1.12; nt.links.new(e.outputs[0],out.inputs[0]); card.data.materials.append(m)
+if ONLY and os.path.exists(OUT+'/where.json'): where=json.load(open(OUT+'/where.json'))
 wear('open')
-for i,l in enumerate(top+big): b=shoot(str(i),l[0]); ob=b if i==10 else (ob if i>10 else None)
-for k in ('left','right','shut'): wear(k); shoot(k,O,ob)
+for i,l in enumerate(top+big):
+    if ONLY and str(i) not in ONLY: continue
+    g=i<5; card.hide_render=not g; ma.inputs[1].default_value=-.12 if g else 1.0; b=shoot(str(i),l[0]); ob=b if i==10 else (ob if i>10 else None)
+for k in ('left','right','shut'):
+    if ONLY and k not in ONLY: continue
+    card.hide_render=True; wear(k); shoot(k,O,ob)

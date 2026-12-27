@@ -1,18 +1,20 @@
 # Packs the letters from logo.py: python logo-pack.py DIR WIDTH -> logo.webp (sheet), logo-all.webp (whole title), logo-shade.webp, and writes the letters into ../index.html
 import sys, json, re, os
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageChops
 D,W=sys.argv[1],int(sys.argv[2]); H=round(W*.46); A=os.path.dirname(os.path.abspath(__file__)); wh=json.load(open(D+'/where.json'))
 P={k:(Image.open(f'{D}/{k}.png').convert('RGBA'),round(b[0]*W),round((1-b[3])*H)) for k,b in wh.items()}
 for k,(im,x,y) in list(P.items()):
     if k in('10','left','right','shut'): continue
-    b=im.getbbox(); P[k]=(im.crop(b),x+b[0],y+b[1])
+    b=im.getbbox(); im=im.crop(b); x+=b[0]; y+=b[1]
+    if int(k)<5:  # glass letters: a dark line all round so they read on any background, and a little see-through
+        o=9; c=Image.new('RGBA',(im.width+2*o,im.height+2*o)); c.paste(im,(o,o)); a=c.getchannel('A'); big=a.resize((c.width*2,c.height*2),3).filter(ImageFilter.GaussianBlur(9)).point(lambda v:max(0,min(255,(v-14)*9))).resize(c.size,3); line=Image.new('RGBA',c.size,(14,10,22,255)); line.putalpha(ImageChops.subtract(big,a.point(lambda v:round(v*.86)))); c.putalpha(a.point(lambda v:round(v*.9))); im=Image.alpha_composite(line,c); x-=o; y-=o
+    P[k]=(im,x,y)
 b=[P[k][0].getbbox() for k in ('10','left','right','shut')]; b=(min(q[0] for q in b),min(q[1] for q in b),max(q[2] for q in b),max(q[3] for q in b))
 for k in ('10','left','right','shut'): im,x,y=P[k]; P[k]=(im.crop(b),x+b[0],y+b[1])
 m=26; x0=min(x for _,x,_ in P.values())-m; y0=min(y for _,_,y in P.values())-m; x1=max(x+i.width for i,x,_ in P.values())+m; y1=max(y+i.height for i,_,y in P.values())+m; w,h=x1-x0,y1-y0
 flat=Image.new('RGBA',(w,h))
 for i in range(12): im,x,y=P[str(i)]; t=Image.new('RGBA',(w,h)); t.paste(im,(x-x0,y-y0)); flat=Image.alpha_composite(flat,t)
 a=flat.getchannel('A'); sh=Image.new('RGBA',(w,h),(26,8,24,0)); d=Image.new('L',(w,h)); d.paste(a,(0,9)); near=d.filter(ImageFilter.GaussianBlur(5)); d.paste(0,(0,0,w,h)); d.paste(a,(0,14)); far=d.filter(ImageFilter.GaussianBlur(15))
-from PIL import ImageChops
 sh.putalpha(ImageChops.add(near.point(lambda v:v*.5),far.point(lambda v:v*.45))); sh.resize((w//2,h//2)).save(A+'/logo-shade.webp',quality=70); Image.alpha_composite(sh,flat).save(A+'/logo-all.webp',quality=88)
 # sheet
 SW=1300; x=y=rh=0; at={}
