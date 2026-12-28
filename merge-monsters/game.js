@@ -191,7 +191,7 @@ const PIC = { ice: 1, nap: 1, egg: 1, skinny: 1, lean: 1, shelf: 1 }, picture = 
 function lvCard(why) {
   const l = lv, nx = LEVELS[l.i + 1], big = jar.b.reduce((a, b) => b.stone || b.kind === EGG ? a : Math.max(a, b.kind), 0), T = store.lv?.[l.id]; lv.end = why; picture($('lvPic'), l); $('lvPic').hidden = why !== 'won' && why !== 'go'; $('lvTop').textContent = 'Level ' + (l.i + 1) + (l.stages?.length > 1 && why === 'stuck' ? `, jar ${l.stage + 1} of ${l.stages.length}` : '');
   $('lvName').textContent = { go: l.name, won: 'You did it!', full: 'Jar’s full!', stuck: l.drops === 1 ? 'So close!' : 'All out!', broke: 'Splat!' }[why]; $('lvHow').textContent = { go: l.how, won: (l.yay || `One ${KINDS[l.goal].name}, three at a time.`) + (l.bag || l.drops ? '' : ` It took you ${dropN} drops.` + (T < dropN ? ` Your best is ${T}.` : '')), full: 'Someone sat above the red line too long. Have another go.', stuck: (l.goal ? `You got as far as ${KINDS[big].name}. ` : '') + (l.lost || ''), broke: l.broke }[why];
-  $('lvGo').firstChild.textContent = why === 'go' ? 'Let’s play!' : why === 'won' ? nx ? 'Next level' : 'All levels' : 'Try again'; $('lvBack').textContent = why === 'won' ? 'Play it again' : 'All levels'; openPanel('lvCard'); $('lvGo').focus({ preventScroll: true });
+  $('lvGo').firstChild.textContent = why === 'go' ? 'Let’s play!' : why === 'won' ? nx ? 'Next level' : 'All levels' : 'Try again'; $('lvBack').textContent = why === 'won' ? 'Play it again' : 'All levels'; $('lvAll').hidden = why !== 'won' || !nx; openPanel('lvCard'); $('lvGo').focus({ preventScroll: true });
 }
 const retry = () => { closePanel(); if (jar.b.length) { for (const b of jar.b) splash(b.x, b.y, b.kind, 6, 6); Sound.pop(4); } const d = drops; reset(false); drops = d; cool = .2; play(true); };
 const again = () => { if (lv.stages) lv.stage = 0; retry(); };
@@ -434,7 +434,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pick').hidden) 
 for (const m of ['classic', 'xxl']) $('p-' + m).onclick = () => { Sound.unlock(); unpick(); begin(m, true); };
 $('toMenu').onclick = menu;
 $('lvCopy').onclick = copyLv; $('b-levels').onclick = () => { Sound.unlock(); Sound.pop(5); levels(); }; $('lvRetry').onclick = () => { if (!panel && state === 'play') retry(); };
-$('lvGo').onclick = () => { Sound.pop(4); const w = lv.end; if (w === 'go') closePanel(); else if (w === 'won') { if (LEVELS[lv.i + 1]) level(lv.i + 1); else levels(); } else retry(); }; $('lvBack').onclick = () => { Sound.pop(2); if (lv.end === 'won') again(); else levels(); };
+$('lvGo').onclick = () => { Sound.pop(4); const w = lv.end; if (w === 'go') closePanel(); else if (w === 'won') { if (LEVELS[lv.i + 1]) level(lv.i + 1); else levels(); } else retry(); }; $('lvAll').onclick = () => { Sound.pop(2); levels(); }; $('lvBack').onclick = () => { Sound.pop(2); if (lv.end === 'won') again(); else levels(); };
 let bye = 0; const unsplat = () => { if (panel !== 'splat' || bye) return; $('splat').classList.add('bye'); bye = setTimeout(() => { bye = 0; if (panel === 'splat') closePanel(); }, 210); }; // the jar waits while the goo is up
 $('cog').onclick = () => { if (panel) return; const t = state === 'title'; Sound.unlock(); $('splat').className = t ? 'solo' : ''; $('home').hidden = t; openPanel('splat'); Sound.splat(); setTimeout(() => buzz([25, 30, 12]), 200); $('mute').focus({ preventScroll: true }); };
 $('splat').onclick = e => { if (!e.target.closest('nav button')) { Sound.pop(2); unsplat(); } }; $('home').onclick = () => { Sound.pop(4); closePanel(); menu(); };
