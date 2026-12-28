@@ -5,6 +5,7 @@
 // jar: who is already inside, [monster, x, y, state] with state 'ice', 'nap' or 'egg'   stages: several small jars in a row   calm: no powers   top: how steeply you must lean on the sleeper to count as sitting on it   soft: how fast a knock the egg forgives the first time somebody touches it
 // spread: every so many drops the ice catches a neighbor, who takes this many cracks: thick   all: the whole order has to be in the jar at the same time   want: win by having all of these at once for three seconds
 // planks: boards in the jar, { x, y, L: half as long, a: angle, go: [how far it slides, seconds], spin: turning speed, hp: merges next to it before it breaks }
+// count: what to call the drops that are left (Pip: 12 Pips left)
 // hp: how many cracks the egg takes   hatches: who comes out   win 'crack': the egg has to break
 export const EGG = 18;
 export const LEVELS = [
@@ -32,4 +33,5 @@ export const LEVELS = [
   { id: 'egg2', soft: 13, hp: 2, name: 'Egg on a shelf', pic: 'eggshelf', goal: 5, aim: 'Make a Mumble', how: 'Somebody put the egg on a shelf. It can roll off, and it won’t like the landing. Two cracks and it breaks. Make a Mumble before that.', broke: 'The egg took one knock too many. Leave it alone up there.', yay: 'Safe and sound. Happy birthday, little one.', planks: [{ x: 0, y: 3.2, L: 1.25 }], jar: [[18, 0, 4.2, 'egg']] },
   { id: 'crack', soft: 17, hp: 3, hatches: 17, win: 'crack', name: 'Crack it open', pic: 'egg', aim: 'Break the egg', how: 'Now the other way around. Crack the egg three times: land on it hard, roll into it, or let an ability loose. You only get a few drops.', lost: 'The egg is still in one piece. Big ones hit harder than small ones.', yay: 'Look who was in there!', drops: 10, jar: [[18, 0, .85, 'egg']] },
   { id: 'crack2', soft: 16, hp: 4, hatches: 16, win: 'crack', name: 'Buried egg', pic: 'buried', aim: 'Break the egg', how: 'The egg is at the bottom of the pile and it takes four cracks. Dig down to it, or shake up the whole jar.', lost: 'The egg slept right through it. Try an ability.', yay: 'Look who was in there!', drops: 18, jar: [[18, 0, .85, 'egg'], [3, -1.9, .95], [4, 1.85, 1.15], [2, -.5, 2.4], [3, .9, 3], [1, -1.7, 2.4], [4, -1.2, 4], [2, 2.2, 3.4]] },
+  { id: 'pips', name: 'Pips only', pic: 'g0', goal: 8, aim: 'Make an Opal', how: 'Nobody comes but Pip. A whole Opal is 256 Pips, and you get 300, so there are a few to spare. Keep the little ones together and don’t bury them.', lost: 'That was the last Pip.', yay: 'All that, out of little Pips.', odds: [1, 1], drops: 300, count: 'Pip' },
 ];
