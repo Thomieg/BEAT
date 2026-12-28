@@ -32,7 +32,7 @@ export class Jar {
         const hop = this.need < 3 && this.pow?.k === 3 && this.pow.b; if (hop && (a === hop || b === hop) && this.pair(a, b)) { this.soak(hop, a === hop ? b : a); continue; }
         this.push(a, b, dx / d, dy / d, o, Math.min(a.R, b.R), h, hits);
       }
-      for (const b of B) { this.walls(b, h, hits); if (this.M.shelf) this.plank(b, h, hits); if (b.stone === 'nap') { b.a = b.w = 0; } }
+      for (const b of B) { this.walls(b, h, hits); if (this.M.blocks) for (const q of this.M.blocks) this.block(b, q, h, hits); if (b.stone === 'nap') { b.a = b.w = 0; } }
       for (const b of B) { if (b.y > L + (up ? 3.25 : 1.65) && b.y > b.py) b.y = b.py; const q = b.R * .7, m = this.M.W - q; b.x = Math.max(-m, Math.min(m, b.x)); b.y = Math.max(q, b.y); b.vx = (b.x - b.px) / h; b.vy = (b.y - b.py) / h; }
       for (const c of hits) this.rub(c, h);
       const f = Math.exp(-h * 1.6), fv = Math.exp(-h * .25);
@@ -68,10 +68,13 @@ export class Jar {
     if (b.x + r > this.M.W) this.push(b, null, 1, 0, b.x + r - this.M.W, r, h, hits);
     if (b.y - r < 0) this.push(b, null, 0, -1, r - b.y, r, h, hits);
   }
-  shelfAt(b) { const p = this.M.shelf, x = Math.max(-this.M.W, Math.min(p.x, b.x)), y = Math.max(p.y - p.t, Math.min(p.y, b.y)), dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy); return d > 1e-4 ? [dx / d, dy / d, d] : [0, -1, b.y - p.y]; }
-  plank(b, h, hits) { const [nx, ny, d] = this.shelfAt(b); if (d < b.R) this.push(b, null, nx, ny, b.R - d, b.R, h, hits); }
+  blockAt(b, [x0, x1, y0, y1]) { // direction and distance from b's middle to the nearest side of a block; from inside, the shortest way out
+    const x = Math.max(x0, Math.min(x1, b.x)), y = Math.max(y0, Math.min(y1, b.y)), dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy); if (d > 1e-4) return [dx / d, dy / d, d];
+    const W = this.M.W, o = [[0, -1, y1 - b.y], [0, 1, y0 > .3 ? b.y - y0 : 99], [1, 0, x0 > -W ? b.x - x0 : 99], [-1, 0, x1 < W ? x1 - b.x : 99]].sort((p, q) => p[2] - q[2])[0]; return [o[0], o[1], -o[2]];
+  }
+  block(b, q, h, hits) { const [nx, ny, d] = this.blockAt(b, q); if (d < b.R) this.push(b, null, nx, ny, b.R - d, b.R, h, hits); }
   wallsNear(b) {
-    const r = b.R, n = b.near; if (this.M.shelf) { const [nx, ny, d] = this.shelfAt(b); if (d < r * 1.4) n.push(nx, ny, d / r); }
+    const r = b.R, n = b.near; if (this.M.blocks) for (const q of this.M.blocks) { const [nx, ny, d] = this.blockAt(b, q); if (d < r * 1.4 && d > 0) n.push(nx, ny, d / r); }
     if (r < this.M.RC && b.y < this.M.RC && Math.abs(b.x) > this.M.W - this.M.RC) { const cx = Math.sign(b.x) * (this.M.W - this.M.RC), dx = b.x - cx, dy = b.y - this.M.RC, d = Math.hypot(dx, dy) || 1e-4; n.push(dx / d, dy / d, (this.M.RC - d) / r); return; }
     if (b.x < 0) { n.push(-1, 0, (b.x + this.M.W) / r); } else n.push(1, 0, (this.M.W - b.x) / r);
     if (r > 1.4) n.push(b.x < 0 ? 1 : -1, 0, (this.M.W - Math.abs(b.x) + 2 * Math.abs(b.x)) / r);
@@ -79,9 +82,9 @@ export class Jar {
   }
   // Snork mid-hop is a rubber ball: what comes in goes back out, a little less each time.
   bounce(a, b, nx, ny) {
-    const p = this.pow, me = p.b, s = a === me ? 1 : -1, o = s > 0 ? b : a, mx = nx * s, my = ny * s, vo = o ? o.ux * mx + o.uy * my : 0, v0 = me.ux * mx + me.uy * my - vo; if (o && p.t < .3) { const k = me.vx * mx + me.vy * my - (o.vx * mx + o.vy * my); if (k > 0) { o.vx += mx * k * 1.1; o.vy += my * k * 1.1; me.vx -= mx * k * .12; me.vy -= my * k * .12; } return true; } /* taking off: shoulder through */ if (v0 < 2.2) return v0 < 0; p.hits ??= 0;
+    const p = this.pow, me = p.b, s = a === me ? 1 : -1, o = s > 0 ? b : a, mx = nx * s, my = ny * s, vo = o ? o.ux * mx + o.uy * my : 0, v0 = me.ux * mx + me.uy * my - vo; if (o && p.t < .3) { const k = me.vx * mx + me.vy * my - (o.vx * mx + o.vy * my); if (k > 0) { this.on.shove?.(o, k); o.vx += mx * k * 1.1; o.vy += my * k * 1.1; me.vx -= mx * k * .12; me.vy -= my * k * .12; } return true; } /* taking off: shoulder through */ if (v0 < 2.2) return v0 < 0; p.hits ??= 0;
     const e = Math.max(.66, .94 - p.hits * .035), vn = me.vx * mx + me.vy * my, dv = vo - e * v0 - vn; me.vx += mx * dv; me.vy += my * dv; me.w += (me.vx * -my + me.vy * mx) * .25; if (o) { const k = v0 * .45 * Math.min(1.6, o.im / me.im); o.vx += mx * k; o.vy += my * k; }
-    if (this.t - (p.hitT ?? -1) > .07) { p.hitT = this.t; p.hits++; this.poke(me, mx, my, Math.min(11, v0 * .85)); if (o) this.poke(o, mx, my, Math.min(6, v0 * .45)); p.v0 = v0; p.nx = mx; p.ny = my; this.on.power?.('boing', p); } return true;
+    if (this.t - (p.hitT ?? -1) > .07) { if (o) this.on.shove?.(o, v0); p.hitT = this.t; p.hits++; this.poke(me, mx, my, Math.min(11, v0 * .85)); if (o) this.poke(o, mx, my, Math.min(6, v0 * .45)); p.v0 = v0; p.nx = mx; p.ny = my; this.on.power?.('boing', p); } return true;
   }
   rub([a, b, nx, ny, jn], h) {
     if (this.pow?.k === 3 && (a === this.pow.b || b === this.pow.b) && this.bounce(a, b, nx, ny)) return;

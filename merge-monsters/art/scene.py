@@ -145,6 +145,23 @@ if KIND=='shelf': # half a round plank across the back of the jar, its front lip
     vs=[(px,pz,h) for h in (-.3,0) for (px,pz) in pts]; m=len(pts); fs=[tuple(range(m))[::-1],tuple(range(m,2*m))]+[(i,(i+1)%m,(i+1)%m+m,i+m) for i in range(m)]
     me=bpy.data.meshes.new('shelf'); me.from_pydata(vs,[],fs); me.update(); ob=bpy.data.objects.new('shelf',me); sc.collection.objects.link(ob); ob.location=P(0,sy,0); bv=ob.modifiers.new('b','BEVEL'); bv.width=.06; bv.segments=4; bv.limit_method='ANGLE'; w2=wood.copy(); w2.node_tree.nodes
     add(ob,w2)
+if KIND=='crates': # two stacks of little pine crates, wedged where the floor curves up; must match MODES.crates
+    pine=[mat('pine'+str(i),c,.62) for i,c in enumerate(('#c48a4c','#b67a3d','#cf9a5c'))]; dark=mat('gap','#4a2a14',.8); nail=mat('nail','#8b8f96',.35,metal=1)
+    def crate(cx,cy,sz,turn,seed):
+        rn=random.Random(seed); g=[]; q=sz/2; e=.07
+        def add_(x,y,z,w,h,d,m,b): g.append((x,y,z,w,h,d,m,b))
+        add_(0,0,0,sz-.16,sz-.10,sz-.16,dark,.01)
+        for fz in (1,-1):
+            for i in range(4): add_(0,-q+sz*(i+.5)/4,fz*(q-.055),sz-.06,sz/4-.035,.06,rn.choice(pine),.018)
+            for sx in (1,-1): add_(sx*(q-.10),0,fz*(q-.018),.17,sz-.01,.05,rn.choice(pine),.018)
+        for fx in (1,-1):
+            for i in range(4): add_(fx*(q-.055),-q+sz*(i+.5)/4,0,.06,sz/4-.035,sz-.14,rn.choice(pine),.018)
+        for i in range(4): add_(0,q-.03,-q+sz*(i+.5)/4,sz-.02,.06,sz/4-.03,rn.choice(pine),.018)
+        for sx in (1,-1):
+            for i in range(4): add_(sx*(q-.10),-q+sz*(i+.5)/4,q+.008,.035,.035,.02,nail,.008)
+        c,s_=math.cos(turn),math.sin(turn)
+        for x,y,z,w,h,d,m,b in g: box(cx+x*c+z*s_,cy+y,-x*s_+z*c,w,h,d,m,b,(0,0,turn))
+    for i,(cx,cy,tn) in enumerate([(-1.95,.68,.05),(-1.95,1.78,-.10),(1.95,.68,-.06),(1.95,1.78,.09)]): crate(cx,cy,1.1,tn,i+3)
 # ---- camera: must match CAM in gl.js
 cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co
 eye=P(0,10*K,40*K); tgt=P(0,5.5*K,0); co.location=eye; co.rotation_euler=(tgt-eye).to_track_quat('-Z','Y').to_euler()
