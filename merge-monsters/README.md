@@ -6,6 +6,8 @@ A one-thumb physics puzzle: drop gummy monsters into a jar, two of a kind melt i
 
 Playground (button on the title once unlocked): drag any monster from the shelf row (only shown here) into either jar. No score, no game over, powers recharge, a Shiny switch, and nothing is written to best scores, saved games or discoveries (`free` in `game.js`).
 
+Test Levels (button at the top left of the menu): puzzles listed in `levels.js`, each a few rules (how many it takes to melt, a fixed tray of monsters, who starts in the jar, which monster wins). Nothing in them counts towards scores, the book or achievements (`lv` in `game.js`). `art/paper.webp` is made by `art/paper.py`; `art/opal.webp` was cut out like `pals.webp`.
+
 Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder with any static server and open `index.html`.
 
 - `monsters.js`: `MODES` (the two jars), `LADDER` (merge order per jar), the monsters and specials, the power names (size, colour, shape, eyes, mouth, name) and the code that turns shapes into meshes. Add or restyle monsters here.
