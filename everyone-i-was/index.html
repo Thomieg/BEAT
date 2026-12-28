@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Everyone I Was</title>
+<meta name="claude:search" content="Everyone I Was is a story puzzle game set in a strange house. You solve each room by ringing a bell that restarts time while your earlier selves repeat what they did, so past versions of you hold doors open for the next one. It has 23 small 3D rooms, a voice on a telephone, choices that come back later, and more than one ending. A time loop, clone or echo puzzle game with a soft diorama look.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<canvas id="c" aria-label="The room"></canvas>
+<header id="top" hidden><button id="menu" aria-label="Rooms and settings"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="name"><b></b><span></span></div><button id="hint" aria-label="Ask for a hint"><svg viewBox="0 0 24 24"><path d="M9 9.5a3 3 0 1 1 4.4 2.6c-1 .6-1.4 1.1-1.4 2.2M12 17.6v.1"/></svg></button></header>
+<button id="cap" hidden aria-live="polite"><i></i><span></span></button>
+<div id="toast" role="status"></div>
+<footer id="bar" hidden><div id="rows"></div><nav>
+<button id="undo"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg><span>Undo</span></button>
+<button id="wait"><svg viewBox="0 0 24 24"><path d="M7 4h10M7 20h10M8 4c0 5 8 6 8 8s-8 3-8 8M16 4c0 5-8 6-8 8s8 3 8 8"/></svg><span>Wait</span></button>
+<button id="bell"><svg viewBox="0 0 24 24"><path d="M12 4a6 6 0 0 0-6 6c0 5-2 6-2 7h16c0-1-2-2-2-7a6 6 0 0 0-6-6ZM10 20a2 2 0 0 0 4 0"/></svg><span>Ring the bell</span></button>
+<button id="again"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/></svg><span>Restart</span></button>
+</nav></footer>
+<div id="over"></div>
+<main id="title"><div><h1>Everyone I Was</h1><p>A puzzle story about getting out.</p><button id="play">Pick up the phone</button><p id="loadmsg">Best with sound. 23 small rooms.</p></div></main>
+<script type="module" src="main.js"></script>
+</body></html>
