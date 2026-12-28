@@ -60,12 +60,19 @@ export const KINDS = [
   { name: 'Spritz', R: .92, tint: [1, .24, .52], hot: [1, .75, .88], res: 52, pts: 40, glitter: 16, special: 'fizz', note: 'Shaken. Definitely going to pop.',
     parts: [...both(s => orb([s * .36, .82, 0], .34, .1)), orb([0, 1.04, .05], .34, .1), orb([.24, 1.42, 0], .1, .03), ...both(s => orb([s * .98, -.12, 0], .17, .12))],
     eyes: [[-.34, .12, .29], [.34, .12, .29]], iris: [.1, .55, .75], mouth: [0, -.34, .4], teeth: 2, blush: .6, lid: 0 },
+  // Test levels only: not a monster yet
+  { name: 'Egg', R: .84, tint: [.96, .86, .7], hot: [1, .9, .6], res: 44, pts: 0, glitter: 17, note: '', parts: [orb([0, .42, 0], .74, .22), orb([0, .78, 0], .46, .3)], eyes: [], iris: [0, 0, 0], mouth: [0, -9, .1], teeth: 0, blush: 0, lid: 0 },
 ];
-export const LADDER = { classic: [0, 1, 2, 3, 4, 5, 6, 7, 8], xxl: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12] }, SPECIAL = [9, 13, 14, 15, 16, 17];
+export const LADDER = { classic: [0, 1, 2, 3, 4, 5, 6, 7, 8], xxl: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12] }; for (const k of ['skinny', 'lean', 'shelf']) LADDER[k] = LADDER.classic;
+export const SPECIAL = [9, 13, 14, 15, 16, 17];
 // Sizes of the two jars. K is how far the camera pulls back; it must match art/scene.py.
 export const MODES = {
   classic: { id: 'classic', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1, dir: 'art/', cool: .42 },
   xxl: { id: 'xxl', W: 4.5, RC: 1.4, LINE: 11.9, DROP: 14, K: 1.5, dir: 'art/xxl/', cool: .3 },
+  // The odd jars of the test levels. lean: tipped this far to the left, its middle moved by dx, dy. shelf: a plank from the left wall to x, top at y, t thick.
+  skinny: { id: 'skinny', W: 2.05, RC: .9, LINE: 8.45, DROP: 10.1, K: 1.12, dir: 'art/skinny/', cool: .42 },
+  lean: { id: 'lean', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1.25, dir: 'art/lean/', cool: .42, lean: 9 * Math.PI / 180, dx: .6, dy: .302 },
+  shelf: { id: 'shelf', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1, dir: 'art/shelf/', cool: .42, shelf: { x: .15, y: 3.3, t: .3 } },
 };
 export const WILD = 9; // Whoops
 // What a glowing monster does when tapped.

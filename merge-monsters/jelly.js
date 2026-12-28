@@ -16,11 +16,11 @@ export class Jar {
       b.age += dt; b.near.length = 0; b.press *= .8;
       b.gv += ((1 - b.grow) * 420 - b.gv * 17) * dt; b.grow = Math.max(.4, b.grow + b.gv * dt); b.R = b.R0 * b.grow;
     }
-    const L = this.M.LINE, pairs = [], up = this.pow || this.calm > 0;
+    const ls = Math.sin(this.M.lean || 0), lc = Math.cos(this.M.lean || 0), L = this.M.LINE, pairs = [], up = this.pow || this.calm > 0;
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j], r = (a.R + b.R) * 1.36, dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy < r * r) pairs.push([a, b]); }
     for (const m of this.merges) m.t += dt;
     for (let s = 0; s < SUB; s++) {
-      for (const b of B) { b.ux = b.vx; b.uy = b.vy; if (!b.bub) { b.vy -= G * this.gy * this.g0 * this.sg * h; b.vx += G * this.gx * h; } b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; }
+      for (const b of B) { b.ux = b.vx; b.uy = b.vy; if (!b.bub) { const g = G * this.gy * this.g0 * this.sg * h; b.vy -= g * lc; b.vx += G * this.gx * h - g * ls; } b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; }
       for (const m of this.merges) { // drawn together, faster and faster
         const { a, b } = m, k = 1 - Math.exp(-h * (5 + m.t * 75)), dx = b.x - a.x, dy = b.y - a.y, wa = m.home ? +(m.home === b) : a.im / (a.im + b.im); if (m.home) { const e = Math.exp(-h * 16), g = m.home; m.me.vx = g.vx + (m.me.vx - g.vx) * e; m.me.vy = g.vy + (m.me.vy - g.vy) * e; } a.x += dx * k * wa; a.y += dy * k * wa; b.x -= dx * k * (1 - wa); b.y -= dy * k * (1 - wa); if (m.c) { const c = m.c, q = 1 - Math.exp(-h * (8 + m.t * 75)); c.x += ((a.x + b.x) / 2 - c.x) * q; c.y += ((a.y + b.y) / 2 - c.y) * q; }
       }
@@ -32,11 +32,11 @@ export class Jar {
         const hop = this.need < 3 && this.pow?.k === 3 && this.pow.b; if (hop && (a === hop || b === hop) && this.pair(a, b)) { this.soak(hop, a === hop ? b : a); continue; }
         this.push(a, b, dx / d, dy / d, o, Math.min(a.R, b.R), h, hits);
       }
-      for (const b of B) this.walls(b, h, hits);
+      for (const b of B) { this.walls(b, h, hits); if (this.M.shelf) this.plank(b, h, hits); if (b.stone === 'nap') { b.a = b.w = 0; } }
       for (const b of B) { if (b.y > L + (up ? 3.25 : 1.65) && b.y > b.py) b.y = b.py; const q = b.R * .7, m = this.M.W - q; b.x = Math.max(-m, Math.min(m, b.x)); b.y = Math.max(q, b.y); b.vx = (b.x - b.px) / h; b.vy = (b.y - b.py) / h; }
       for (const c of hits) this.rub(c, h);
       const f = Math.exp(-h * 1.6), fv = Math.exp(-h * .25);
-      for (const b of B) { b.w = (b.w - Math.sin(b.a) * 9 * h) * f; b.vx *= fv; b.vy *= fv; if (b.vy > 0 && b.y + b.R > L + (up ? 2.85 : .35)) b.vy = b.y > L + (up ? 2.85 : .85) ? 0 : b.vy * Math.exp(-h * 30); /* the lid: lifted while a power runs */ const v = Math.hypot(b.vx, b.vy); if (v > 26) { b.vx *= 26 / v; b.vy *= 26 / v; } }
+      for (const b of B) { b.w = (b.w - Math.sin(b.a + (this.M.lean || 0)) * 9 * h) * f; b.vx *= fv; b.vy *= fv; if (b.vy > 0 && b.y + b.R > L + (up ? 2.85 : .35)) b.vy = b.y > L + (up ? 2.85 : .85) ? 0 : b.vy * Math.exp(-h * 30); /* the lid: lifted while a power runs */ const v = Math.hypot(b.vx, b.vy); if (v > 26) { b.vx *= 26 / v; b.vy *= 26 / v; } }
     }
     if (this.need > 2) for (const b of B) (b.pals ??= []).length = 0;
     for (const [a, b] of pairs) {
@@ -49,7 +49,7 @@ export class Jar {
     for (const b of B) { this.wallsNear(b); this.shape(b, dt); }
     for (const m of [...this.merges]) { const d = Math.hypot(m.a.x - m.b.x, m.a.y - m.b.y); if ((m.t > .19 && d < m.a.R * .5) || m.t > .4) { this.merges.splice(this.merges.indexOf(m), 1); this.fuse(m); } }
   }
-  pair(a, b) { return ((a.kind === b.kind && !a.special) || (a.wild && (!b.special || b.wild)) || (b.wild && !a.special)) && !(a.gilt && b.kind === 12) && !(b.gilt && a.kind === 12) && !a.bub && !b.bub && !a.merging && !b.merging && !a.held && !b.held && a.age > (a.wait || .06) && b.age > (b.wait || .06); }
+  pair(a, b) { return ((a.kind === b.kind && !a.special) || (a.wild && (!b.special || b.wild)) || (b.wild && !a.special)) && !(a.gilt && b.kind === 12) && !(b.gilt && a.kind === 12) && !a.bub && !b.bub && !a.stone && !b.stone && !a.merging && !b.merging && !a.held && !b.held && a.age > (a.wait || .06) && b.age > (b.wait || .06); }
   melt(a, b) { const m = { a, b, t: 0, kind: a.wild ? (b.wild ? 3 : b.kind) : a.kind }; a.merging = b.merging = m; this.merges.push(m); this.on.start?.(m); return m; }
   // Snork hops into a match: the one sitting there swallows him whole, and the hop is over.
   soak(me, o) { const m = this.melt(me, o), dx = o.x - me.x, dy = o.y - me.y, d = Math.hypot(dx, dy) || 1; m.home = o; m.me = me; m.nx = dx / d; m.ny = dy / d; me.w *= .2; this.poke(o, m.nx, m.ny, 3.2); this.poke(me, m.nx, m.ny, 3); this.pow = null; this.gx = 0; this.gy = 1; this.calm = 1.6; }
@@ -68,8 +68,10 @@ export class Jar {
     if (b.x + r > this.M.W) this.push(b, null, 1, 0, b.x + r - this.M.W, r, h, hits);
     if (b.y - r < 0) this.push(b, null, 0, -1, r - b.y, r, h, hits);
   }
+  shelfAt(b) { const p = this.M.shelf, x = Math.max(-this.M.W, Math.min(p.x, b.x)), y = Math.max(p.y - p.t, Math.min(p.y, b.y)), dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy); return d > 1e-4 ? [dx / d, dy / d, d] : [0, -1, b.y - p.y]; }
+  plank(b, h, hits) { const [nx, ny, d] = this.shelfAt(b); if (d < b.R) this.push(b, null, nx, ny, b.R - d, b.R, h, hits); }
   wallsNear(b) {
-    const r = b.R, n = b.near;
+    const r = b.R, n = b.near; if (this.M.shelf) { const [nx, ny, d] = this.shelfAt(b); if (d < r * 1.4) n.push(nx, ny, d / r); }
     if (r < this.M.RC && b.y < this.M.RC && Math.abs(b.x) > this.M.W - this.M.RC) { const cx = Math.sign(b.x) * (this.M.W - this.M.RC), dx = b.x - cx, dy = b.y - this.M.RC, d = Math.hypot(dx, dy) || 1e-4; n.push(dx / d, dy / d, (this.M.RC - d) / r); return; }
     if (b.x < 0) { n.push(-1, 0, (b.x + this.M.W) / r); } else n.push(1, 0, (this.M.W - b.x) / r);
     if (r > 1.4) n.push(b.x < 0 ? 1 : -1, 0, (this.M.W - Math.abs(b.x) + 2 * Math.abs(b.x)) / r);
@@ -91,6 +93,7 @@ export class Jar {
     a.vx -= tx * jt * wa; a.vy -= ty * jt * wa; a.w -= jt * 2 * wa / a.R; if (b) { b.vx += tx * jt * wb; b.vy += ty * jt * wb; b.w -= jt * 2 * wb / b.R; }
   }
   shape(b, dt) {
+    if (b.stone === 'ice' || b.stone === 'egg') { for (let i = 0; i < N; i++) { b.s[i] += (1 - b.s[i]) * .4; b.v[i] = 0; b.gap[i] = 1; b.con[i] *= .8; } b.zs = 1; return; } // too stiff to wobble
     const lim = b._l || (b._l = new Float32Array(N)), n = b.near, sp = Math.hypot(b.vx, b.vy), rub = this.pow?.k === 3 && this.pow.b === b, st = Math.min(rub ? .3 : .15, sp * (rub ? .019 : .009)), va = Math.atan2(b.vy, b.vx), ca = Math.cos(2 * va), sa = Math.sin(2 * va);
     let A = 0;
     for (let i = 0; i < N; i++) {
@@ -124,9 +127,9 @@ export class Jar {
     if (k === 3) { end = p.n ? Math.max(p.n + .75, 2.9) : 9; if (p.b.vy < -3) p.f = 1; if (!p.n && ((p.f && p.b.vy > -1.5) || t > 1.5 || (t > .3 && !p.f && p.b.y - p.y0 < .3))) { p.n = t; for (const o of B) if (o !== p.b) { const j = 6.5 + Math.random() * 3; o.vy += j; o.vx += (Math.random() - .5) * 5; this.poke(o, 0, 1, 4); } this.on.power?.('slam', p); } }
     if (k === 4) { end = 1.7; const e = Math.sin(Math.min(1, t / end) * Math.PI); this.gx = Math.sin(t * 7.4) * 1.5 * e; this.gy = 1 - .35 * e; }
     if (k === 5) { end = 1.35; if (t < 1.05) { p.b.vx *= Math.exp(-dt * 14); p.b.vy *= Math.exp(-dt * 14); p.y = Math.min(p.y, this.M.LINE - 2.35); for (const o of B) if (o !== p.b) { const dx = p.x - o.x, dy = p.y + .4 - o.y, d = Math.hypot(dx, dy) || 1, a = 46 * dt; o.vx += dx / d * a + -dy / d * a * .45; o.vy += dy / d * a + dx / d * a * .45; } this.gy = .25; } else if (!p.n) { p.n = 1; this.blast(p.x, p.y, 4.5, 8, p.b); this.on.power?.('sneeze', p); } }
-    if (k === 6) { end = 1.5; const q = p.q || (p.q = B.filter(o => !o.merging && !o.special && o !== p.b && o.kind < 3).sort((a, b) => a.kind - b.kind || a.y - b.y).slice(0, 7)); if (t > .3 + p.n * .13 && p.n < q.length) { const o = q[p.n++]; if (B.includes(o) && !o.merging) this.on.grow?.(o, p); } }
+    if (k === 6) { end = 1.5; const q = p.q || (p.q = B.filter(o => !o.merging && !o.special && !o.stone && o !== p.b && o.kind < 3).sort((a, b) => a.kind - b.kind || a.y - b.y).slice(0, 7)); if (t > .3 + p.n * .13 && p.n < q.length) { const o = q[p.n++]; if (B.includes(o) && !o.merging) this.on.grow?.(o, p); } }
     if (k === 7) { end = 2.7; const e = Math.min(1, t * 4, (end - t) * 2.5); this.gy = 1 - e; for (const o of B) { const c = Math.cos(o.x / this.M.W * Math.PI * .95), up = o.y > this.M.LINE + 1.05 ? -1 : c, a = dt * 15 * e; o.vy += (up * 3.6 - o.vy) * dt * 3.4 * e; o.vx += (Math.sin(t * 2.6 + o.id * 1.7) * 2.6 * (o.y > this.M.LINE - 3.35 ? 1 : .7) - o.vx) * dt * 3 * e; o.w += Math.sin(t * 3 + o.id) * a * .3; } }
-    if (k === 8) { end = 2.4; this.gy = .12; for (const o of B) { let m = null, bd = 1e9; for (const r of B) if (r !== o && r.kind === o.kind && !o.merging && !o.special) { const d = Math.hypot(r.x - o.x, r.y - o.y); if (d < bd) { bd = d; m = r; } } o.mate = m; if (m) { const a = 58 * dt; o.vx += (m.x - o.x) / bd * a; o.vy += (m.y - o.y) / bd * a; } else { o.vx *= Math.exp(-dt * 3); o.vy *= Math.exp(-dt * 3); } o.vx += Math.sin(t * 9 + o.id * 2) * dt * 16; } }
+    if (k === 8) { end = 2.4; this.gy = .12; for (const o of B) { let m = null, bd = 1e9; for (const r of B) if (r !== o && r.kind === o.kind && !o.merging && !o.special && !o.stone && !r.stone) { const d = Math.hypot(r.x - o.x, r.y - o.y); if (d < bd) { bd = d; m = r; } } o.mate = m; if (m) { const a = 58 * dt; o.vx += (m.x - o.x) / bd * a; o.vy += (m.y - o.y) / bd * a; } else { o.vx *= Math.exp(-dt * 3); o.vy *= Math.exp(-dt * 3); } o.vx += Math.sin(t * 9 + o.id * 2) * dt * 16; } }
     if (k === 10) { end = 2.6; const u = t / end, go = u < .5 ? u * 2 : 2 - u * 2, dir = u < .5 ? 1 : -1, xf = p.xf = -this.M.W - 1.2 + (2 * this.M.W + 2.4) * go; for (const o of B) { const d = Math.abs(o.x - xf); if (d < 1.5) { const f = 1 - d / 1.5; o.vy += (9 - o.vy) * Math.min(1, dt * 16 * f); o.vx += dir * 26 * f * dt; } } }
     if (k === 11) { if (!p.q) { const n = {}; for (const o of B) if (!o.special && !o.merging && o.kind < 6) (n[o.kind] ??= []).push(o); p.q = Object.values(n).sort((a, b) => b.length - a.length || a[0].kind - b[0].kind)[0]?.slice(0, 8) || []; } end = 1.75 + p.q.length * .17; for (const o of B) if (Math.random() < dt * 5) this.poke(o, Math.random() - .5, Math.random() - .5, 2.4); if (t > .85 + p.n * .17 && p.n < p.q.length) { const o = p.q[p.n++]; if (this.b.includes(o) && !o.merging) this.on.zap?.(o, p); } }
     if (k === 12) { end = 1.7; const q = p.q || (p.q = B.filter(o => !o.special && !o.merging && o !== p.b && o.kind > 0 && o.kind < 7).sort(() => Math.random() - .5).slice(0, 3)); if (t > .35 + p.n * .3 && p.n < q.length) { const o = q[p.n++]; if (this.b.includes(o) && !o.merging) this.on.gild?.(o, p); } }

@@ -1,7 +1,7 @@
 # Renders the shelf, jar and reflection map for Merge Monsters. Game axes: x right, y up, z to viewer.
 import bpy, math, random, sys, numpy as np
 from mathutils import Vector
-OUT=sys.argv[1]; S=float(sys.argv[2]); SPP=int(sys.argv[3]); WHAT=sys.argv[4] if len(sys.argv)>4 else 'bfe'; XL=len(sys.argv)>5 and sys.argv[5]=='xxl'; K=1.5 if XL else 1.0  # XXL: bigger jar, camera pulled back by K
+OUT=sys.argv[1]; S=float(sys.argv[2]); SPP=int(sys.argv[3]); WHAT=sys.argv[4] if len(sys.argv)>4 else 'bfe'; XL=len(sys.argv)>5 and sys.argv[5]=='xxl'; KIND=sys.argv[5] if len(sys.argv)>5 else ''; K={'xxl':1.5,'lean':1.25,'skinny':1.12}.get(KIND,1.0)  # XXL: bigger jar, camera pulled back by K
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.cycles.use_denoising=True
 sc.cycles.max_bounces=14; sc.cycles.transmission_bounces=12; sc.cycles.transparent_max_bounces=16; sc.cycles.sample_clamp_indirect=6
@@ -113,6 +113,7 @@ bg.inputs[0].default_value=col('#8d7a90'); bg.inputs[1].default_value=.8
 # ---- jar: inner half width 3, inner floor y=0, corner radius 1
 IN=3.0; T=.17; RC=1.0; H=8.15
 if XL: IN=4.5; T=.24; RC=1.4; H=12.8
+if KIND=='skinny': IN=2.05; RC=.9; H=9.3; T=.15
 def prof():
     a=[(0,-T-.1),(IN-RC*.6,-T-.1)]
     for i in range(1,9): t=-math.pi/2+math.pi/2*i/8; a.append((IN+T-RC*.9+RC*.9*math.cos(t),RC*.9-T-.1+RC*.9*math.sin(t)))
@@ -130,6 +131,20 @@ refl=bpy.data.materials.new('refl'); refl.use_nodes=True; n=refl.node_tree; n.no
 gl=n.nodes.new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value=.015; t=n.nodes.new('ShaderNodeBsdfTransparent'); fr=n.nodes.new('ShaderNodeFresnel'); fr.inputs[0].default_value=1.5; mx=n.nodes.new('ShaderNodeMixShader'); o=n.nodes.new('ShaderNodeOutputMaterial')
 n.links.new(fr.outputs[0],mx.inputs[0]); n.links.new(t.outputs[0],mx.inputs[1]); n.links.new(gl.outputs[0],mx.inputs[2]); n.links.new(mx.outputs[0],o.inputs[0])
 front=spin(prof(),refl,half='front'); front.hide_render=True
+if KIND=='lean': # propped up on a book, leaning left; LEAN and SHIFT must match MODES.lean in monsters.js
+    LEAN=math.radians(9); SHIFT=.6
+    for ob in (back,front): ob.location=P(SHIFT,0,0); ob.rotation_euler=(0,-LEAN,0)
+    ux,uy=IN*.62,-T-.1; hx=SHIFT+ux*math.cos(LEAN)-uy*math.sin(LEAN); hy=ux*math.sin(LEAN)+uy*math.cos(LEAN); low=SHIFT+(-IN*.8)*math.cos(LEAN),-IN*.8*math.sin(LEAN)-(T+.1)*math.cos(LEAN)
+    dy=top-low[1]
+    for ob in (back,front): ob.location=P(SHIFT,dy,0)
+    h=hy+dy-top; print('lean dy',dy,'book',h); pages=mat('pages','#f3e6c8',.8); cover=mat('cover','#b23a6e',.45)
+    box(hx+1.7,top+h/2,.2,3.3,h-.16,4.2,pages,.02); box(hx+1.72,top+h-.05,.2,3.5,.1,4.4,cover,.04); box(hx+1.72,top+.05,.2,3.5,.1,4.4,cover,.04); box(hx+3.46,top+h/2,.2,.12,h,4.4,cover,.05)
+if KIND=='shelf': # half a round plank across the back of the jar, its front lip where the monsters rest; must match MODES.shelf
+    sy,sx1=3.3,.15; r=IN-.03; n=40; pts=[]
+    a1=math.acos(sx1/r); pts=[(sx1,-.32)]+[(r*math.cos(a),r*math.sin(a)) for a in [a1+(math.pi-a1)*i/n for i in range(n+1)]]+[(-math.sqrt(r*r-.32**2),-.32)]
+    vs=[(px,pz,h) for h in (-.3,0) for (px,pz) in pts]; m=len(pts); fs=[tuple(range(m))[::-1],tuple(range(m,2*m))]+[(i,(i+1)%m,(i+1)%m+m,i+m) for i in range(m)]
+    me=bpy.data.meshes.new('shelf'); me.from_pydata(vs,[],fs); me.update(); ob=bpy.data.objects.new('shelf',me); sc.collection.objects.link(ob); ob.location=P(0,sy,0); bv=ob.modifiers.new('b','BEVEL'); bv.width=.06; bv.segments=4; bv.limit_method='ANGLE'; w2=wood.copy(); w2.node_tree.nodes
+    add(ob,w2)
 # ---- camera: must match CAM in gl.js
 cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co
 eye=P(0,10*K,40*K); tgt=P(0,5.5*K,0); co.location=eye; co.rotation_euler=(tgt-eye).to_track_quat('-Z','Y').to_euler()
