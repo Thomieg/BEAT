@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Splat Gecko</title>
+<meta name="claude:search" content="Splat Gecko is a one-thumb 3D arcade game about a stretchy, sticky toy gecko. You pull him like a rubber slingshot, let go, and he splats onto the wall, eating bugs and smashing plates and picture frames as he climbs room after room ahead of a hungry vacuum cleaner. It plays like an endless climber or slingshot jumper, on a phone or a computer.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Modak&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="Splat Gecko game view"></canvas>
+<div id="fx"></div>
+<div id="hud"><div id="score" hidden>0</div><div id="combo"></div></div>
+<button id="snd" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="w" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+<div id="pops"></div>
+<div id="room" aria-live="polite"></div>
+<div id="tip"></div>
+<main id="menu">
+  <h1><span>Splat</span><span>Gecko</span></h1>
+  <div id="hand"><svg viewBox="0 0 60 80"><path d="M22 44V12a6 6 0 0 1 12 0v22l14 4c5 1.5 8 5 7 10l-3 18c-1 6-5 10-11 10H30c-5 0-8-2-11-6L7 52c-3-5 3-10 8-6Z" fill="#fff" stroke="#2b1230" stroke-width="4" stroke-linejoin="round"/></svg></div>
+  <div class="foot"><p id="say">Pull him down and let go</p><p id="best"></p><div id="skins" role="group" aria-label="Gecko"></div></div>
+</main>
+<section id="over" hidden><h2 id="ot">Slurped!</h2><div id="os">0</div><p id="ob"></p><p id="un"></p><button id="again">Fling again</button></section>
+<p id="load">Unsticking the gecko…</p>
+<script type="module" src="game.js"></script>
+</body>
+</html>
