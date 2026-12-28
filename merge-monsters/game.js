@@ -51,7 +51,6 @@ function think(b, dt, mood) { // every monster watches, blinks, squints and worr
   const sq = clamp((b.press - .75) * 1.3, 0, 1), dn = b.merging ? 0 : danger * clamp(1.15 - (M.LINE - b.y) * .13, .35, 1), falling = b.vy < -5 && !b.landed;
   let lid = 0, low = 0, eye = 1, pu = .36, open = .0, smile = .55, wide = 1, wob = 0, awake = k.lid > .3 ? .35 : 1;
   if (match) { open = .5; smile = .9; eye = 1.09; pu = .46; awake = 1; }
-  if (POWERS[b.kind] && !b.charge && !b.stone && !b.merging && b !== held && b !== nextB && !b.tiny && state === 'play' && !free && !tw('off') && !lv?.calm) { lid = Math.max(lid, .46); low = .5; pu = .3; awake = .3; smile = .25; } // no ability in this one, or it is used up: drowsy
   if (sq > .1) { lid = sq * .42; low = sq * .5; smile = .5 - sq * 1.1; wob = sq * .8; open = Math.max(0, open - sq); wide = 1 - sq * .15; }
   if (jar.need > 2 && b.pals?.length && !b.merging) { open = .45 + .15 * Math.sin(t * 7 + b.id); smile = 1; eye = 1.1; pu = .46; awake = 1; b.flash = Math.max(b.flash || 0, .1 + .08 * Math.sin(t * 7)); } // two together, waiting for a third
   if (falling) { open = 1; eye = 1.14; pu = .27; smile = .1; wide = .82; awake = 1; }
