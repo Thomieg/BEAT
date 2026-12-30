@@ -294,10 +294,10 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
     gl.disable(gl.CULL_FACE);
     if (eyeI.n) { use(P.eye); gl.bindVertexArray(eyeV); flush(eyeI); gl.drawElementsInstanced(gl.TRIANGLES, bi.length, gl.UNSIGNED_SHORT, 0, eyeI.n); }
   }
-  // New Graphics (real.js): loaded the first time it is switched on, then the two can be swapped at once
+  // New Graphics (juicy.js): loaded the first time it is switched on, then the two can be swapped at once
   const SHARP = [.3, .7], sharps = {}, sharp = M => sharps[M.dir] ??= Promise.all([`${M.id}-room`, `${M.id}-glass`, M.id === 'xxl' ? 'xxl-env' : 'env'].map(f => load(`art/hd/${f}.webp`).catch(() => null))), putSharp = im => { if (im[2]) real?.setEnv(im[2]); [9, 10].forEach((u, i) => { const p = real?.P[i ? 'front' : 'plate']; tex(u, im[i] || new ImageData(1, 1), gl.CLAMP_TO_EDGE, true); if (p) { gl.useProgram(p.p); gl.uniform2f(p.u.uHX, ...im[i] ? SHARP : [9, 10]); } }); };
   async function setReal(v, onP, ready) {
-    if (v && !real) { const [mod, im, env] = await Promise.all([import('./real.js'), sharp(scene), load(scene.dir + 'env.png').catch(() => load('art/env.png'))]); const r = await mod.createReal({ gl, start, finish, use, tex, rings, LIB, GOOV, QUAD, quadV, SP: { plate: PLATEF, front: FRONTF }, pxOf: b => { const w = VP[3] * b.x + VP[7] * b.y + VP[11] * (b.z || 0) + VP[15]; return b.R * VP[0] / w * pw / 2; } }, onP); r.setEnv(env); real = r; putSharp(im); }
+    if (v && !real) { const [mod, im, env] = await Promise.all([import('./juicy.js'), sharp(scene), load(scene.dir + 'env.png').catch(() => load('art/env.png'))]); const r = await mod.createReal({ gl, start, finish, use, tex, rings, LIB, GOOV, QUAD, quadV, SP: { plate: PLATEF, front: FRONTF, body: BODYF, eyeV: EYEV, goo: GOOF }, pxOf: b => { const w = VP[3] * b.x + VP[7] * b.y + VP[11] * (b.z || 0) + VP[15]; return b.R * VP[0] / w * pw / 2; } }, onP); r.setEnv(env); real = r; putSharp(im); }
     else if (v) putSharp(await sharp(scene)); ready?.(); on = v; }
   const quads = (p, va, I) => { if (!I.n) return; use(p); gl.bindVertexArray(va); flush(I); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, I.n); I.n = 0; };
   const full = p => { use(p); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };

@@ -13,7 +13,7 @@ Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder 
 - `monsters.js`: `MODES` (the two jars), `LADDER` (merge order per jar), the monsters and specials, the power names (size, colour, shape, eyes, mouth, name) and the code that turns shapes into meshes. Add or restyle monsters here.
 - `jelly.js`: soft-disc physics, plus the ring of 40 radii per monster that squashes and wobbles, and `runPower`, which moves the jar for each power
 - `gl.js`: renderer (gummy, eye, goo, glass and glow shaders; every look gets its own small shader, built in the background, which is what keeps phones smooth)
-- `real.js`: New Graphics (the button at the top of the menu, remembered in `store.gfx`): the same monsters with real skin, eyes, wet mouths and their own small movements. Loaded only when switched on; `gl.js` still draws everything else. Its looks are listed in `SKIN` and `SURF`. Watch for `pow` of a negative number: iPhones turn that black.
+- `juicy.js`: New Graphics (the button at the top of the menu, remembered as `store.gfx` 2): the same jelly monsters, clearer and glossier, with rounder bodies, ears that trail, and light and colour passing between neighbours. It patches the shaders in `gl.js` with `sub()`, which stops with a message if the text it looks for has changed. Loaded only when switched on. A first, realistic version (0.6.8) scared Tyler and is gone; keep this one cute. Watch for `pow` of a negative number: iPhones turn that black.
 - `plasma.js`: builds the ribbons of light for Rumble's plasma globe; `gl.js` draws them.
 - `game.js`: rules, `specials()`, menu, faces and moods, input, effects, saving
 - `extras.js`: monster bios, daily twists, achievements, room lights and the share picture
