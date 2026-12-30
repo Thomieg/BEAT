@@ -1,0 +1,6 @@
+// Screenshots of single screens. node looks.cjs URL OUTDIR
+const {chromium}=require('playwright');const [,,url,out]=process.argv;(async()=>{const b=await chromium.launch();
+for(const[n,w,h]of[['ph',390,760],['pad',1024,768],['ls',800,370]]){const p=await b.newPage({viewport:{width:w,height:h}});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto(url);await p.waitForFunction('window.__mo&&__mo.E.objs.length');
+ await p.evaluate(()=>{const M=__mo,S=M.S();M.E.paused=true;S.age=6;S.hat='cowboy';S.hats=['cowboy'];for(const[c,x]of[['dot',3],['gus',1],['fizz',2],['moss',3],['twig',0]])S.friends[c]={box:x,due:0};M.run=async s=>{for(let i=0;i<s*30;i++){M.step(1/30);await new Promise(r=>setTimeout(r))}M.draw()}});
+ for(const[k,f,s]of[['home','M.home',2.5],['book','M.book',2.5],['age','M.age',2],['visit',"()=>M.G.visit('gus')",7],['hide',"()=>M.G.hide()",5],['bed',"()=>M.G.bed({met:['dot'],ate:['pizza'],pots:{gus:['red']},first:'song',song:'dot'})",9.5],['egg',"()=>M.G.egg(null,'waffles')",3]]){await p.evaluate(([f,s])=>{const M=__mo;M.go(eval(f));return M.run(s)},[f,s]);await p.waitForTimeout(450);await p.screenshot({path:`${out}/${n}-${k}.png`})}
+ await p.evaluate(()=>__mo.grown());await p.screenshot({path:`${out}/${n}-grown.png`});await p.close()}await b.close()})()

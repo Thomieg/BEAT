@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Mo Forgot!</title>
+<meta name="claude:search" content="Mo Forgot! is a memory game for children aged 4 to 8. A clay mammoth forgets everything, so the player finds hidden friends, feeds Mo the right snacks, copies songs, spots who sneaked away and remembers what each new friend loves. Spoken aloud, claymation look, works on phones, tablets and computers. Similar to Simon, shell games and matching games.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<canvas id="c" aria-label="Mo Forgot! game"></canvas>
+<p id="cap" role="status" aria-live="polite"></p>
+<div id="load"><b>Mo is waking up</b><i><s id="bar"></s></i></div>
+<section id="grown" hidden aria-label="For grown-ups">
+<div class="sheet">
+<header><h1>For grown-ups</h1><button id="gx">Back to the game</button></header>
+<div class="two">
+<div><h2>Your child's age</h2><div class="row" id="ages"></div>
+<p class="small">This sets the starting level. After that each game gets harder or easier on its own.</p></div>
+<div><h2>Sound</h2><div class="row"><button id="t-voice" class="tog"></button><button id="t-music" class="tog"></button></div>
+<p class="small">On an iPhone or iPad, turn silent mode off to hear Mo.</p></div>
+</div>
+<h2>How it's going</h2><div id="stats"></div>
+<h2>What each part practices</h2>
+<ul>
+<li><b>Hide and seek:</b> remembering places, and following things as they move.</li>
+<li><b>Snack time:</b> holding a spoken list in mind, sometimes in order.</li>
+<li><b>Song time:</b> repeating a sequence.</li>
+<li><b>Who's missing:</b> noticing what changed in a group.</li>
+<li><b>Friends who visit:</b> learning facts and recalling them minutes, then days later.</li>
+<li><b>Bedtime:</b> thinking back over the day.</li>
+</ul>
+<h2>What to expect</h2>
+<p>Practice makes children better at the things they practice. Studies pooled in one review found that memory training games gave short-term gains in memory tasks, with no convincing sign of gains in reading, maths or attention (<a href="https://doi.org/10.1037/a0028228">Melby-Lervåg and Hulme, 2013</a>).</p>
+<p>Recalling something after a gap does help it stick. In a small study of 32 children around age five, new words lasted better over a week when children had to recall them after other words, not straight away (<a href="https://doi.org/10.1044/2018_JSLHR-L-18-0071">Haebig and others, 2019</a>). That is why friends come back to visit after other games, then on later days. Both papers were found through PubMed.</p>
+<p><b>A good way to use it:</b> one day with Mo, about five to ten minutes, then ask at dinner what each friend loves to eat.</p>
+<h2>Start over</h2><div class="row"><button id="reset" class="tog">Erase all progress</button></div>
+<p class="small">Progress is kept on this device only. There are no ads, no accounts, and nothing is collected.</p>
+</div></section>
+<script type="module" src="main.js"></script>
+</body></html>
