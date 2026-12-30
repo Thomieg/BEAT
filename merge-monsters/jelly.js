@@ -2,6 +2,7 @@
 export const N = 40, TAU = Math.PI * 2;
 const G = 24, SUB = 6, SOFT = .0011;
 const C = new Float32Array(N), S = new Float32Array(N); for (let i = 0; i < N; i++) { C[i] = Math.cos(i / N * TAU); S[i] = Math.sin(i / N * TAU); }
+export const feel = { k: 760, d: 8.5 }; // how the skin springs back; New Graphics uses a softer, longer wobble. Looks only: stacking never sees it
 let uid = 1;
 export function makeBody(kind, R, x, y) {
   return { id: uid++, kind, R0: R, R, x, y, px: x, py: y, vx: 0, vy: 0, a: 0, w: 0, im: 1 / (R ** 1.7), s: new Float32Array(N).fill(1), v: new Float32Array(N), gap: new Float32Array(N).fill(1), con: new Float32Array(N), near: [], press: 0, age: 0, grow: 1, gv: 0, merging: null, landed: false, over: 0, zs: 1, bub: 0 };
@@ -113,7 +114,7 @@ export class Jar {
       let M = 0; const s = b.s, v = b.v;
       for (let i = 0; i < N; i++) {
         const c2 = (2 * C[i] * C[i] - 1) * ca + 2 * S[i] * C[i] * sa, o = bulge * (1 + st * c2), l = lim[i], e = Math.max(.09 - Math.abs(o - l), 0), t = Math.min(o, l) - e * e / .36;
-        const lap = s[(i + 1) % N] + s[(i + N - 1) % N] - 2 * s[i]; v[i] += ((t - s[i]) * 760 - v[i] * 8.5 + lap * 900) * h;
+        const lap = s[(i + 1) % N] + s[(i + N - 1) % N] - 2 * s[i]; v[i] += ((t - s[i]) * feel.k - v[i] * feel.d + lap * 900) * h;
       }
       for (let i = 0; i < N; i++) { s[i] += v[i] * h; if (s[i] > lim[i] + .012) { s[i] = lim[i] + .012; if (v[i] > 0) v[i] = 0; } s[i] = Math.max(.45, Math.min(1.45, s[i])); M += s[i] * s[i]; }
       b.zs += (Math.min(1.25, Math.max(.85, N / M)) - b.zs) * .3;

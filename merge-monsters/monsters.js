@@ -85,13 +85,13 @@ export const POWERS = {
 export const ZS = .86; // bodies are a little flatter than balls, front to back
 
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
-function field(parts) {
+export function field(parts, bare) { // bare: only these parts, without the round body
   const pre = parts.map(p => {
     if (p.t !== 'cone') return p;
     const d = p.b.map((v, i) => v - p.a[i]); return { ...p, d, l2: d[0] ** 2 + d[1] ** 2 + d[2] ** 2 };
   });
   return (x, y, z) => {
-    let v = (Math.hypot(x, y, z / ZS) - 1) * .93;
+    let v = bare ? 9 : (Math.hypot(x, y, z / ZS) - 1) * .93;
     for (const p of pre) {
       let q;
       if (p.t === 'orb') q = Math.hypot(x - p.c[0], y - p.c[1], z - p.c[2]) - p.r;

@@ -1,5 +1,6 @@
 # Renders the shelf, jar and reflection map for Merge Monsters. Game axes: x right, y up, z to viewer.
-import bpy, math, random, sys, numpy as np
+import bpy, math, os, random, sys, numpy as np
+HD=bool(os.environ.get('HD'))  # New Graphics: only the middle .4 of the width, sharper, with finer wood and slightly used glass
 from mathutils import Vector
 OUT=sys.argv[1]; S=float(sys.argv[2]); SPP=int(sys.argv[3]); WHAT=sys.argv[4] if len(sys.argv)>4 else 'bfe'; XL=len(sys.argv)>5 and sys.argv[5]=='xxl'; KIND=sys.argv[5] if len(sys.argv)>5 else ''; K={'xxl':1.5,'lean':1.25,'skinny':1.12}.get(KIND,1.0)  # XXL: bigger jar, camera pulled back by K
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -52,6 +53,11 @@ nz=nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value=2.2; nz.
 rp=nt.nodes.new('ShaderNodeValToRGB'); rp.color_ramp.elements[0].position=.3; rp.color_ramp.elements[0].color=col('#4e2a17'); rp.color_ramp.elements[1].position=.72; rp.color_ramp.elements[1].color=col('#b87440')
 bp=nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.12
 for a,c in ((tc.outputs['Object'],mp.inputs[0]),(mp.outputs[0],nz.inputs['Vector']),(nz.outputs[0],rp.inputs[0]),(rp.outputs[0],b.inputs['Base Color']),(nz.outputs[0],bp.inputs['Height']),(bp.outputs[0],b.inputs['Normal'])): nt.links.new(a,c)
+if HD: # deeper grain, scratches and pores, worn varnish
+    nz.inputs['Detail'].default_value=15; bp.inputs['Strength'].default_value=.2
+    m2=nt.nodes.new('ShaderNodeMapping'); m2.inputs['Scale'].default_value=(.5,14,14); n2=nt.nodes.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value=3; n2.inputs['Detail'].default_value=8
+    b2=nt.nodes.new('ShaderNodeBump'); b2.inputs['Strength'].default_value=.10; mr=nt.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.35; mr.inputs[2].default_value=.7; mr.inputs[3].default_value=.26; mr.inputs[4].default_value=.5
+    for a,c in ((tc.outputs['Object'],m2.inputs[0]),(m2.outputs[0],n2.inputs['Vector']),(n2.outputs[0],b2.inputs['Height']),(bp.outputs[0],b2.inputs['Normal']),(b2.outputs[0],b.inputs['Normal']),(n2.outputs[0],mr.inputs[0]),(mr.outputs[0],b.inputs['Roughness'])): nt.links.new(a,c)
 # ---- set
 top=-.34
 box(0,top-.55*K,(4.9*K-7.7*K)/2,90,1.1*K,12.6*K,wood,.22)
@@ -130,6 +136,9 @@ back=spin(prof(),glass)
 refl=bpy.data.materials.new('refl'); refl.use_nodes=True; n=refl.node_tree; n.nodes.clear()
 gl=n.nodes.new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value=.015; t=n.nodes.new('ShaderNodeBsdfTransparent'); fr=n.nodes.new('ShaderNodeFresnel'); fr.inputs[0].default_value=1.5; mx=n.nodes.new('ShaderNodeMixShader'); o=n.nodes.new('ShaderNodeOutputMaterial')
 n.links.new(fr.outputs[0],mx.inputs[0]); n.links.new(t.outputs[0],mx.inputs[1]); n.links.new(gl.outputs[0],mx.inputs[2]); n.links.new(mx.outputs[0],o.inputs[0])
+if HD: # faint smears where fingers have been
+    tx=n.nodes.new('ShaderNodeTexCoord'); ns=n.nodes.new('ShaderNodeTexNoise'); ns.inputs['Scale'].default_value=.9; ns.inputs['Detail'].default_value=6; ns.inputs['Distortion'].default_value=1.5; mr=n.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.5; mr.inputs[2].default_value=.72; mr.inputs[3].default_value=.012; mr.inputs[4].default_value=.075
+    n.links.new(tx.outputs['Object'],ns.inputs['Vector']); n.links.new(ns.outputs[0],mr.inputs[0]); n.links.new(mr.outputs[0],gl.inputs['Roughness'])
 front=spin(prof(),refl,half='front'); front.hide_render=True
 if KIND=='lean': # propped up on a book, leaning left; LEAN and SHIFT must match MODES.lean in monsters.js
     LEAN=math.radians(9); SHIFT=.6
@@ -168,6 +177,7 @@ eye=P(0,10*K,40*K); tgt=P(0,5.5*K,0); co.location=eye; co.rotation_euler=(tgt-ey
 D=(tgt-eye).length; cam.sensor_fit='HORIZONTAL'; cam.angle=2*math.atan(12*K/D)
 cam.dof.use_dof=True; cam.dof.focus_distance=D-1.5*K; cam.dof.aperture_fstop=.0; 
 r=sc.render; r.resolution_x=int(2400*S); r.resolution_y=int(1800*S); r.resolution_percentage=100
+if HD: r.use_border=r.use_crop_to_border=True; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=.3,.7,0,1
 sc.view_settings.view_transform='Khronos PBR Neutral'; sc.view_settings.exposure=.0
 r.image_settings.file_format='PNG'
 cam.dof.aperture_fstop=(cam.lens/1000)/(2*1.0*K)   # lens radius .62 units
@@ -184,8 +194,8 @@ if 'e' in WHAT:
     cam.type='PANO'
     try: cam.panorama_type='EQUIRECTANGULAR'
     except Exception: cam.cycles.panorama_type='EQUIRECTANGULAR'
-    co.location=P(0,5*K,0); co.rotation_euler=(math.pi/2,0,0); r.resolution_x=512; r.resolution_y=256
+    co.location=P(0,5*K,0); co.rotation_euler=(math.pi/2,0,0); r.use_border=False; r.resolution_x,r.resolution_y=(2048,1024) if HD else (512,256)
     r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_mode='RGB'; r.filepath=f'{OUT}/env.exr'; bpy.ops.render.render(write_still=True)
-    im=bpy.data.images.load(f'{OUT}/env.exr'); a=np.array(im.pixels[:]).reshape(256,512,-1)[::-1,:,:3]; print('env max',a.max(),'mean',a.mean())
+    im=bpy.data.images.load(f'{OUT}/env.exr'); a=np.array(im.pixels[:]).reshape(r.resolution_y,r.resolution_x,-1)[::-1,:,:3]; print('env max',a.max(),'mean',a.mean())
     from PIL import Image
     Image.fromarray((np.clip(a/16,0,1)**.5*255+.5).astype('uint8')).save(f'{OUT}/env.png')

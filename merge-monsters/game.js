@@ -1,5 +1,5 @@
 import { KINDS, POWERS, LADDER, SPECIAL, MODES } from './monsters.js';
-import { Jar, makeBody, place } from './jelly.js';
+import { Jar, makeBody, place, feel } from './jelly.js';
 import { createRenderer } from './gl.js';
 import { Sound } from './sound.js';
 import { plasma } from './plasma.js';
@@ -274,6 +274,13 @@ async function begin(mode = M.id, playground = false) {
   if (mode !== M.id) { snap(); $('title').hidden = true; try { await R.setScene(MODES[mode]); } catch (e) { state = 'title'; $('title').hidden = false; melt(); $('err').hidden = false; $('err').textContent = 'That jar did not load. Check your connection and tap it again.'; setTimeout(() => $('err').hidden = true, 3500); return; } M = MODES[mode]; old.length = 0; build(); size(); melt(900); }
   free = playground; if (!lv) shelve(); if (run) unpack(run); else reset(false); for (const b of old) { splash(b.x, b.y, b.kind, 8 + b.kind * 3, 6); spark(1, b.x, b.y, b.R * 2, KINDS[b.kind].hot, .35, { a: .5 }); } Sound.pop(4); cool = .2; play(true); }
 function hush() { clearTimeout(toastT); toasts = []; nextToast(); }
+const sharpest = () => { dpr = Math.min(R.real ? store.gd || 3 : 2, devicePixelRatio || 1); sharp = false; Object.assign(feel, R.real ? { k: 560, d: 6 } : { k: 760, d: 8.5 }); meter = null; slowFrames = 0; };
+// New Graphics: a second look for everything, loaded the first time it is asked for. The old picture melts into the new one.
+let gfxBusy = false; const paintGfx = () => { const b = $('b-gfx'); b.setAttribute('aria-pressed', !!R?.real); b.classList.toggle('busy', gfxBusy); b.lastChild.textContent = gfxBusy ? 'Loading' : 'New Graphics'; };
+async function gfx(v = !R.real) {
+  if (gfxBusy || v === R.real) return; gfxBusy = true; paintGfx(); const b = $('b-gfx'); b.style.setProperty('--p', 0);
+  try { await R.setReal(v, p => b.style.setProperty('--p', p), snap); store.gfx = v ? 1 : 0; save(); sharpest(); size(); melt(900); if (v) Sound.ding(); } catch (e) { console.error(e); $('err').hidden = false; $('err').textContent = 'The new graphics did not load. Check your connection and try again.'; setTimeout(() => $('err').hidden = true, 3500); }
+  gfxBusy = false; paintGfx(); }
 function menu() { snap(); melt(450); hush(); keep(); free = false; if (lv) { lv = null; shelve(); size(); } $('hint').hidden = true; $('sign').style.visibility = ''; state = 'title'; document.body.className = ''; reset(true); show = null; $('reveal').className = ''; $('tip').hidden = true; $('hud').hidden = true; $('over').hidden = true; $('title').hidden = false; shot = null; paintMenu(); window.fresh?.(); }
 function paintCounts() { $('b-book').querySelector('small').textContent = BOOK.filter(k => store.seen.includes(k)).length + '/' + BOOK.length; $('b-goals').querySelector('small').textContent = Object.keys(store.ach).length + '/' + GOALS.length; }
 function paintMenu() { $('sign').style.visibility = 'hidden';
@@ -297,7 +304,7 @@ function step(dt) {
     b.x += (clamp(drag.x, -m, m) * drag.up + drag.x * (1 - drag.up) - b.x) * e; b.y += (Math.min(drag.up > .9 ? Math.max(drag.y, b.R0) : drag.y, M.DROP) - b.y) * e; const v = (b.x - x0) / dt, dv = clamp(v - b.vx, -20, 20); b.vx = v; b.w += (-b.a * 90 - b.w * 7 - dv * .55) * dt; b.a = clamp(b.a + b.w * dt, -.6, .6);
     b.near.length = 0; const vs = b.vx; b.vx = clamp(vs, -14, 14); b.vy = 0; jar.shape(b, Math.min(dt, .02)); b.vx = vs; think(b, dt, { top: 1 });
   } else if (held) { // hangs from your finger and swings a little
-    const b = held, x0 = b.x, m = M.W - b.R0 - .02; b.age += dt; b.gv += ((1 - b.grow) * 300 - b.gv * 17) * dt; b.grow += b.gv * dt; b.R = b.R0 * b.grow; b.x += (clamp(aim, -m, m) - b.x) * (1 - Math.exp(-dt * 24)); let lift = 0; if (jar.pow || jar.calm) for (const o of jar.b) if (Math.abs(o.x - b.x) < o.R + b.R && o !== lastDrop) lift = Math.max(lift, o.y + o.R + b.R * .9 - M.DROP); b.up = (b.up || 0) + (clamp(lift, 0, 1.7) - (b.up || 0)) * (1 - Math.exp(-dt * 14)); b.y = M.DROP + b.up + Math.sin(t * 2.2) * .06; const v = (b.x - x0) / dt; const dv = clamp(v - b.vx, -20, 20); b.vx = v; b.w += (-b.a * 90 - b.w * 7 - dv * .55) * dt; b.a = clamp(b.a + b.w * dt, -.6, .6); if (Math.abs(dv) > 3) jar.poke(b, 1, 0, clamp(-Math.abs(dv) * .05, -.8, 0)); b.near.length = 0; const vy = b.vy; b.vy = 0; const vs = b.vx; b.vx = clamp(vs, -14, 14); jar.shape(b, Math.min(dt, .02)); b.vx = vs; b.vy = vy; think(b, dt, { top: 1 });
+    const b = held, x0 = b.x, m = M.W - b.R0 - .02; b.age += dt; b.gv += ((1 - b.grow) * 300 - b.gv * 17) * dt; b.grow += b.gv * dt; b.R = b.R0 * b.grow; if (R.real) { const e = Math.exp(-dt * 44), d = b.x - clamp(aim, -m, m), c = ((b.fv || 0) + 44 * d) * dt; b.fv = ((b.fv || 0) - 44 * c) * e; b.x += (d + c) * e - d; } else b.x += (clamp(aim, -m, m) - b.x) * (1 - Math.exp(-dt * 24)); let lift = 0; if (jar.pow || jar.calm) for (const o of jar.b) if (Math.abs(o.x - b.x) < o.R + b.R && o !== lastDrop) lift = Math.max(lift, o.y + o.R + b.R * .9 - M.DROP); b.up = (b.up || 0) + (clamp(lift, 0, 1.7) - (b.up || 0)) * (1 - Math.exp(-dt * 14)); b.y = M.DROP + b.up + Math.sin(t * 2.2) * .06; const v = (b.x - x0) / dt; const dv = clamp(v - b.vx, -20, 20); b.vx = v; b.w += (-b.a * 90 - b.w * 7 - dv * .55) * dt; b.a = clamp(b.a + b.w * dt, -.6, .6); if (Math.abs(dv) > 3) jar.poke(b, 1, 0, clamp(-Math.abs(dv) * .05, -.8, 0)); b.near.length = 0; const vy = b.vy; b.vy = 0; const vs = b.vx; b.vx = clamp(vs, -14, 14); jar.shape(b, Math.min(dt, .02)); b.vx = vs; b.vy = vy; think(b, dt, { top: 1 });
   }
   if (nextB) { nextB.gv += ((1 - nextB.grow) * 300 - nextB.gv * 15) * dt; nextB.grow += nextB.gv * dt; nextB.R = nextB.R0 * nextB.grow; think(nextB, dt, { top: 1 }); }
   for (let n = Math.ceil(g / .0125), i = 0; i < n; i++) jar.step(g / n);
@@ -411,8 +418,8 @@ let last = 0, meter = null, sharp = false; function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (document.hidden || window.mm.manual) return;
   if (raw < .2 && !sharp) {
     slowFrames = raw > .024 ? slowFrames + 1 : Math.max(0, slowFrames - .5); if (meter && meter.n < 90) { meter.n++; meter.sum += raw; } const calm = !jar.merges.length && comboT <= 0;
-    if (meter?.n === 90 && calm) { if (meter.sum / 90 > meter.was * .92) { dpr = meter.dpr; sharp = true; size(); } meter = null; slowFrames = 0; }
-    else if (!meter && slowFrames > 50 && dpr > 1 && calm) { meter = { dpr, was: meanT, n: 0, sum: 0 }; dpr = Math.max(1, dpr - .3); slowFrames = 0; size(); }
+    if (meter?.n === 90 && calm) { if (meter.sum / 90 > meter.was * .92) { dpr = meter.dpr; sharp = true; size(); if (R.real) { delete store.gd; save(); } } meter = null; slowFrames = 0; }
+    else if (!meter && slowFrames > 50 && dpr > 1 && calm) { meter = { dpr, was: meanT, n: 0, sum: 0 }; dpr = Math.max(1, dpr - (dpr > 2 ? .5 : .3)); slowFrames = 0; size(); if (R.real) { store.gd = dpr; save(); } }
     meanT += (raw - meanT) * .03;
   }
   frame(clamp(raw, .001, .034));
@@ -458,7 +465,7 @@ $('pg').onclick = () => { Sound.unlock(); $('pick').hidden = false; $('p-classic
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pick').hidden) { unpick(); $('pg').focus(); } });
 for (const m of ['classic', 'xxl']) $('p-' + m).onclick = () => { Sound.unlock(); unpick(); begin(m, true); };
 $('toMenu').onclick = menu;
-$('lvAsk').onclick = () => { if (!panel && state === 'play') { Sound.pop(3); lvCard('rules'); } }; $('lvCopy').onclick = copyLv; $('b-levels').onclick = () => { Sound.unlock(); Sound.pop(5); levels(); }; $('lvRetry').onclick = () => { if (!panel && state === 'play') retry(); };
+$('lvAsk').onclick = () => { if (!panel && state === 'play') { Sound.pop(3); lvCard('rules'); } }; $('lvCopy').onclick = copyLv; $('b-gfx').onclick = () => { Sound.unlock(); Sound.pop(6); gfx(); }; $('b-levels').onclick = () => { Sound.unlock(); Sound.pop(5); levels(); }; $('lvRetry').onclick = () => { if (!panel && state === 'play') retry(); };
 $('lvGo').onclick = () => { Sound.pop(4); const w = lv.end; if (w === 'go' || w === 'rules') closePanel(); else if (w === 'won') { if (LEVELS[lv.i + 1]) level(lv.i + 1); else levels(); } else retry(); }; $('lvAll').onclick = () => { Sound.pop(2); levels(); }; $('lvBack').onclick = () => { Sound.pop(2); if (lv.end === 'won') again(); else levels(); };
 let bye = 0; const unsplat = () => { if (panel !== 'splat' || bye) return; $('splat').classList.add('bye'); bye = setTimeout(() => { bye = 0; if (panel === 'splat') closePanel(); }, 210); }; // the jar waits while the goo is up
 $('cog').onclick = () => { if (panel) return; const t = state === 'title'; Sound.unlock(); $('splat').className = t ? 'solo' : ''; $('home').hidden = t; openPanel('splat'); Sound.splat(); setTimeout(() => buzz([25, 30, 12]), 200); $('mute').focus({ preventScroll: true }); };
@@ -468,13 +475,13 @@ const root = document.documentElement, goFull = root.requestFullscreen || root.w
 const paintFull = () => { $('b-full').hidden = !site || isFull(); }; paintFull(); for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, paintFull);
 $('b-full').onclick = async () => { Sound.unlock(); Sound.pop(4); try { if (goFull) { await goFull.call(root, { navigationUI: 'hide' }); return; } } catch { } openPanel('fullCard'); $('fGo').focus({ preventScroll: true }); }; $('fGo').onclick = () => { Sound.pop(4); closePanel(); }; $('fullCard').onclick = e => { if (e.target === $('fullCard')) closePanel(); };
 let sure = 0; $('wipe').hidden = !site; $('wipe').onclick = () => { const b = $('wipe'); if (!sure) { b.textContent = 'Tap again to erase everything'; b.className = 'sure'; sure = setTimeout(() => { sure = 0; b.textContent = 'Reset all progress'; b.className = ''; }, 4000); return; } score = 0; const gone = () => localStorage.removeItem('merge-monsters'); addEventListener('pagehide', gone); gone(); location.reload(); };
-window.mm = { toast, shelf: () => shelf, frame, openBook, turn, openPanel, closePanel, openShare, track, today, get x() { return { daily, rolled, chain, pure, spinner, shot, nextShiny, panel }; }, step, draw, manual: false, get s() { return { M, jar, held, free, drag, fx, score, state, danger, next, dpr }; }, setAim: v => { aim = v; if (held) held.x = v; }, drop, play, reset, spawn, store, events, finish, fire, begin, menu, level, levels, choose, get lv() { return lv; }, keep, project: (...a) => R.project(...a) };
+window.mm = { gfx, get R() { return R; }, toast, shelf: () => shelf, frame, openBook, turn, openPanel, closePanel, openShare, track, today, get x() { return { daily, rolled, chain, pure, spinner, shot, nextShiny, panel }; }, step, draw, manual: false, get s() { return { M, jar, held, free, drag, fx, score, state, danger, next, dpr }; }, setAim: v => { aim = v; if (held) held.x = v; }, drop, play, reset, spawn, store, events, finish, fire, begin, menu, level, levels, choose, get lv() { return lv; }, keep, project: (...a) => R.project(...a) };
 (async () => {
   try {
-    R = await createRenderer(cv, M, p => $('bar').style.transform = `scaleX(${p})`); build(); size(); reset(true); for (let i = 0; i < 90; i++) jar.step(1 / 60);
+    R = await createRenderer(cv, M, p => $('bar').style.transform = `scaleX(${Math.min(1, p * (store.gfx ? .4 : 1))})`); if (store.gfx) { try { await R.setReal(true, p => $('bar').style.transform = `scaleX(${.4 + p * .6})`); sharpest(); } catch (e) { console.error(e); } } paintGfx(); build(); size(); reset(true); for (let i = 0; i < 90; i++) jar.step(1 / 60);
     if (!store.seen.length) { store.seen.push(0, 1, 2); store.prog[31] = 3; }
     const hot = window.claude?.hot; hot?.snapshot(() => { keep(); return state === 'play' ? { m: rid(), p: free } : {}; }); hot?.ready?.(d => { if (d?.m && (d.m === 'daily' || MODES[d.m]) && state === 'title') begin(d.m, !!d.p); });
     $('load').hidden = true; $('title').hidden = state !== 'title'; paintMenu(); setTimeout(() => R.preload(MODES.xxl), 1500); last = performance.now(); requestAnimationFrame(loop);
   } catch (e) { $('load').hidden = true; $('err').hidden = false; $('err').textContent = 'The jar would not open. ' + e.message; console.error(e); }
 })();
-cv.addEventListener('webglcontextlost', e => { e.preventDefault(); $('err').hidden = false; $('err').textContent = 'The picture was lost. Reload the page to carry on.'; });
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (store.gfx) { if (dpr > 2) store.gd = 2; else store.gfx = 0; save(); } /* too much for this phone: be gentler after the reload */ $('err').hidden = false; $('err').textContent = 'The picture was lost. Reload the page to carry on.'; });

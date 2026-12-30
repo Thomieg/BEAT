@@ -221,7 +221,7 @@ function view() { const f = TGT.map((v, i) => (v * K - EYE[i]) / DIST / K), r = 
 
 const FOIL = { 2: 13, 5: 14 }; // shinies that keep what makes them special; the rest are 12
 export async function createRenderer(cv, first, onProgress = () => { }) {
-  let V, pw = 0, ph = 0, last, tip = null, VP0; // tip: how the jar leans; everything in it, and the eye, are in the jar's own axes
+  let V, pw = 0, ph = 0, last, tip = null, VP0, real = null, on = false, scene = first; // tip: how the jar leans; everything in it, and the eye, are in the jar's own axes
   const gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw Error('This game needs WebGL 2.');
   const start = (v, f, d = '') => { const p = gl.createProgram(), hs = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, COMMON + d + s); gl.compileShader(h); gl.attachShader(p, h); return h; }); gl.linkProgram(p); return { p, hs }; };
   const finish = ({ p, hs }) => {
@@ -241,7 +241,7 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
   let done = 0; const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => { onProgress(++done / 6); ok(i); }; i.onerror = () => no(Error('Could not load ' + src)); i.src = src; });
   const cache = {}, fetchScene = dir => cache[dir] ??= Promise.all(['room.jpg', 'env.png', 'glass.jpg'].map(f => load(dir + f))).catch(e => { delete cache[dir]; throw e; });
   const texs = {}, tex = (unit, img, wrap, mip) => { const t = texs[unit] ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mip) gl.generateMipmap(gl.TEXTURE_2D); return t; };
-  async function setScene(M) { const im = await fetchScene(M.dir); tex(0, im[0], gl.CLAMP_TO_EDGE, true); tex(1, im[1], gl.REPEAT, true); tex(4, im[2], gl.CLAMP_TO_EDGE, true); K = M.K; EYE.splice(0, 3, 0, 10 * K, 40 * K); V = view(); tip = null; if (M.lean) { const c = Math.cos(M.lean), s = Math.sin(M.lean), x = -M.dx, y = EYE[1] - M.dy; tip = { m: new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, M.dx, M.dy, 0, 1]), eye: [x * c + y * s, -x * s + y * c, EYE[2]] }; } if (pw) resize(...last); }
+  async function setScene(M) { const im = await fetchScene(M.dir), hd = on && await sharp(M); scene = M; if (hd) putSharp(hd); tex(0, im[0], gl.CLAMP_TO_EDGE, true); tex(1, im[1], gl.REPEAT, true); tex(4, im[2], gl.CLAMP_TO_EDGE, true); K = M.K; EYE.splice(0, 3, 0, 10 * K, 40 * K); V = view(); tip = null; if (M.lean) { const c = Math.cos(M.lean), s = Math.sin(M.lean), x = -M.dx, y = EYE[1] - M.dy; tip = { m: new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, M.dx, M.dy, 0, 1]), eye: [x * c + y * s, -x * s + y * c, EYE[2]] }; } if (pw) resize(...last); }
   await setScene(first);
   const glowT = gl.createTexture(), glowF = gl.createFramebuffer(); let gw = 0, gh = 0;
   const ringT = gl.createTexture(), ringD = new Float32Array(RAYS * ROWS * 4); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, ringT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, RAYS, ROWS, 0, gl.RGBA, gl.FLOAT, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
@@ -273,10 +273,12 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
   }
   const project = (x, y, z = 0, m = VP) => { const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w + 1) / 2, (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) / 2]; };
   const unproject = (sx, sy, z = 0) => { let x = 0, y = 5; for (let i = 0; i < 6; i++) { const a = project(x, y, z), b = project(x + 1, y, z), c = project(x, y + 1, z); y += (sy - a[1]) / (c[1] - a[1]); x += (sx - a[0]) / (b[0] - a[0]); } return [x, y]; };
-  function bodies(list, row0) {
-    eyeI.n = 0;
+  function rings(list, row0) {
     list.forEach((b, r) => { const o = (row0 + r) * RAYS * 4; for (let i = 0; i < RAYS; i++) { const s = b.s, j = o + i * 4; ringD[j] = s[i]; ringD[j + 1] = (s[(i + 1) % RAYS] - s[(i + RAYS - 1) % RAYS]) / (2 * Math.PI * 2 / RAYS); ringD[j + 2] = b.gap[i]; ringD[j + 3] = b.con[i]; } });
     if (!list.length) return; gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row0, RAYS, list.length, gl.RGBA, gl.FLOAT, ringD, row0 * RAYS * 4);
+  }
+  function bodies(list, row0) {
+    if (on) { real.bodies(list, row0, time, !row0); return; } eyeI.n = 0; rings(list, row0); if (!list.length) return;
     const E = new Float32Array(16); let was = null, u; gl.enable(gl.CULL_FACE);
     list.forEach((b, r) => {
       const k = KINDS[b.kind], F = b.face, z = b.z || 0, ca = Math.cos(b.a), sa = Math.sin(b.a), sc = b.shrink ?? 1; E.fill(0);
@@ -292,22 +294,27 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
     gl.disable(gl.CULL_FACE);
     if (eyeI.n) { use(P.eye); gl.bindVertexArray(eyeV); flush(eyeI); gl.drawElementsInstanced(gl.TRIANGLES, bi.length, gl.UNSIGNED_SHORT, 0, eyeI.n); }
   }
+  // New Graphics (real.js): loaded the first time it is switched on, then the two can be swapped at once
+  const SHARP = [.3, .7], sharps = {}, sharp = M => sharps[M.dir] ??= Promise.all([`${M.id}-room`, `${M.id}-glass`, M.id === 'xxl' ? 'xxl-env' : 'env'].map(f => load(`art/hd/${f}.webp`).catch(() => null))), putSharp = im => { if (im[2]) real?.setEnv(im[2]); [9, 10].forEach((u, i) => { const p = real?.P[i ? 'front' : 'plate']; tex(u, im[i] || new ImageData(1, 1), gl.CLAMP_TO_EDGE, true); if (p) { gl.useProgram(p.p); gl.uniform2f(p.u.uHX, ...im[i] ? SHARP : [9, 10]); } }); };
+  async function setReal(v, onP, ready) {
+    if (v && !real) { const [mod, im, env] = await Promise.all([import('./real.js'), sharp(scene), load(scene.dir + 'env.png').catch(() => load('art/env.png'))]); const r = await mod.createReal({ gl, start, finish, use, tex, rings, LIB, GOOV, QUAD, quadV, SP: { plate: PLATEF, front: FRONTF }, pxOf: b => { const w = VP[3] * b.x + VP[7] * b.y + VP[11] * (b.z || 0) + VP[15]; return b.R * VP[0] / w * pw / 2; } }, onP); r.setEnv(env); real = r; putSharp(im); }
+    else if (v) putSharp(await sharp(scene)); ready?.(); on = v; }
   const quads = (p, va, I) => { if (!I.n) return; use(p); gl.bindVertexArray(va); flush(I); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, I.n); I.n = 0; };
   const full = p => { use(p); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   return {
-    gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, VP0), unproject, meshEyes: k => mesh[k].eyes,
+    gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, VP0), unproject, setReal, get real() { return on; }, realBusy: () => real?.busy() ?? 0, pump: () => real.idle(true), meshEyes: k => mesh[k].eyes,
     frame({ t, jar, goo, drops, sprites, top, topSprites, lights, bolts, idle, planks }) {
       time = t; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, glowF); gl.viewport(0, 0, gw, gh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
       glowI.n = 0; for (const b of jar) push(glowI, b.x, b.y, 0, b.R, ...(KINDS[b.kind].glow || KINDS[b.kind].tint).map(v => v * v), .7); for (const l of lights) push(glowI, ...l); quads(P.glow, glowV, glowI);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowT); gl.disable(gl.BLEND);
-      gl.clear(gl.DEPTH_BUFFER_BIT); full(P.plate); if (planks?.length) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); plI.n = 0; for (const d of planks) push(plI, ...d); quads(P.plank, plVa, plI); gl.disable(gl.BLEND); } gl.enable(gl.DEPTH_TEST); build(idle);
+      gl.clear(gl.DEPTH_BUFFER_BIT); full(on ? real.P.plate : P.plate); if (planks?.length) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); plI.n = 0; for (const d of planks) push(plI, ...d); quads(P.plank, plVa, plI); gl.disable(gl.BLEND); } gl.enable(gl.DEPTH_TEST); if (on) real.idle(idle || !goo.length && jar.length < 2 || undefined); else build(idle);
       bodies(jar.slice(0, 229), 0);
-      for (const g of goo) { const k = KINDS[g.kind], u = use(look(k.sugar || 0, k.glitter || 0)?.goo || P.goo); const x0 = Math.min(g.x1, g.x2) - Math.max(g.r1, g.r2) * 1.95, x1 = Math.max(g.x1, g.x2) + Math.max(g.r1, g.r2) * 1.95, y0 = Math.min(g.y1, g.y2) - Math.max(g.r1, g.r2) * 1.95, y1 = Math.max(g.y1, g.y2) + Math.max(g.r1, g.r2) * 1.95; gl.uniform4f(u.uBox, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2); gl.uniform4f(u.uS1, g.x1, g.y1, g.r1, g.k); gl.uniform4f(u.uS2, g.x2, g.y2, g.r2, 0); gl.uniform3fv(u.uTint, g.tint); gl.uniform3fv(u.uHot, g.hot); gl.uniform4f(u.uFx, k.sugar || 0, k.glitter || 0, g.glow, 0); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      for (const g of goo) { const k = KINDS[g.kind], u = (on && real.goo(g.kind)) || use(look(k.sugar || 0, k.glitter || 0)?.goo || P.goo); const x0 = Math.min(g.x1, g.x2) - Math.max(g.r1, g.r2) * 1.95, x1 = Math.max(g.x1, g.x2) + Math.max(g.r1, g.r2) * 1.95, y0 = Math.min(g.y1, g.y2) - Math.max(g.r1, g.r2) * 1.95, y1 = Math.max(g.y1, g.y2) + Math.max(g.r1, g.r2) * 1.95; gl.uniform4f(u.uBox, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2); gl.uniform4f(u.uS1, g.x1, g.y1, g.r1, g.k); gl.uniform4f(u.uS2, g.x2, g.y2, g.r2, 0); gl.uniform3fv(u.uTint, g.tint); gl.uniform3fv(u.uHot, g.hot); gl.uniform4f(u.uFx, k.sugar || 0, k.glitter || 0, g.glow, 0); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
       gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); drI.n = 0; for (const d of drops) push(drI, ...d); gl.disable(gl.DEPTH_TEST); quads(P.drop, drVa, drI);
       if (bolts && BOLTS.n) { gl.blendFunc(gl.ONE, gl.ONE); use(P.bolt); gl.bindVertexArray(boltV); gl.bindBuffer(gl.ARRAY_BUFFER, boltB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, BOLTS.d, 0, BOLTS.n * 9); gl.drawArrays(gl.TRIANGLE_STRIP, 0, BOLTS.n); }
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); full(P.front);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); full(on ? real.P.front : P.front);
       gl.blendFunc(gl.ONE, gl.ONE); spI.n = 0; for (const d of sprites) push(spI, ...d); quads(P.sp, spVa, spI);
       if (top.length) { for (const d of topSprites) push(spI, ...d); quads(P.sp, spVa, spI); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); bodies(top, 230); }
       gl.depthMask(true);
