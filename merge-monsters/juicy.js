@@ -1,4 +1,4 @@
-// New Graphics: the same jelly monsters, only juicier. Rounder bodies, clearer jelly with light and bubbles moving inside, crisp shine, colours that spill onto the neighbours,
+// New Graphics: the same jelly monsters, only juicier. Rounder bodies, clearer jelly with light moving inside, crisp shine, colours that spill onto the neighbours,
 // ears and spikes that jiggle after them. Never realistic: Tyler found real skin terrifying (0.6.8), so no pores, wrinkles, gums or veins. Loaded only when switched on; gl.js stays the original look.
 import { KINDS, field, ZS } from './monsters.js';
 import { N as RAYS, place } from './jelly.js';
@@ -43,7 +43,8 @@ export function fineMesh(kind, n) {
 // ---- the original shaders with better jelly. sub() stops the build if gl.js changed underneath
 const sub = (s, ...r) => { for (const [a, b] of r) { if (!s.includes(a)) throw Error('juicy.js: not found: ' + a); s = s.replace(a, () => b); } return s; };
 const better = LIB => sub(LIB,
-  ['vec3 outc(vec3 c)', `uniform sampler2D uEnvH; uniform float uPx; vec2 gSl=vec2(0.); // gSl: how far the bubbles have drifted
+  [LIB.slice(LIB.indexOf('  // tiny air bubbles held inside'), LIB.indexOf('  if(glit>.5&&(glit<1.5')), ''], // no air bubbles here: they blinked on the phone, and Tyler wanted them gone
+  ['vec3 outc(vec3 c)', `uniform sampler2D uEnvH; uniform float uPx;
 vec3 envh(vec3 d,float l){vec3 c=textureLod(uEnvH,vec2(.5+atan(d.x,-d.z)/TAU,acos(clamp(d.y,-1.,1.))/3.14159),max(l+1.,uPx)).rgb;return c*c*16.;}
 vec3 outc(vec3 c)`],
   // the room seen upside down through the jelly, as in a glass marble
@@ -56,9 +57,6 @@ vec3 outc(vec3 c)`],
   ['*foc*1.7+', '*(foc*1.0+cre*1.5)+'],
   ['.16*(p-n)+1.', '.09*(p-n)+1.'],
   ['c+=mix(H,T,.5)*pow(1.-nv,2.2)*(.05+.2*wr);', 'c+=mix(H,T,.6)*pow(1.-nv,2.6)*(.08+.42*wr*wr);'],
-  // bubbles: more of them, drifting, and they swing when the monster moves
-  ['for(int i=0;i<7;i++){vec3 q=(h3(vec3(float(i)*7.3,T.g*31.,T.b*17.))-.5)*1.25;q.z*=.5;', 'for(int i=0;i<11;i++){float fi=float(i);vec3 q=(h3(vec3(fi*7.3,T.g*31.,T.b*17.))-.5)*1.3;q.z*=.5;q.xy+=.05*vec2(sin(uTime*.35+fi*2.1),cos(uTime*.45+fi*1.3))+gSl*(.6+.06*fi);'],
-  ['if(t>0.&&l<1.){float rim=smoothstep(.55,.95,l)*smoothstep(1.,.93,l);c=mix(c,c*1.12+rim*H*.35,.8);c+=smoothstep(.35,.1,length(e/r-vec3(-.35,.4,0.)))*.55;}', 'if(t>0.&&l<1.){float vis=smoothstep(.0,.25,t),rim=smoothstep(.55,.95,l)*smoothstep(1.,.90,l);c=mix(c,c*1.10+rim*H*.30,.8*vis);c+=smoothstep(.40,.1,length(e/r-vec3(-.35,.4,0.)))*.40*vis;}'], // they fade in and out, never pop
   ['env(rr,sug>0.?2.2:glit>1.5&&glit<2.5?3.:.4)*fr*1.75', '(sug>0.?env(rr,2.2):glit>1.5&&glit<2.5?env(rr,3.):envh(rr,log2(length(fwidth(N))*420.+1.)-1.))*fr*2.1']);
 const RBV = `
 uniform mat4 uVP; uniform sampler2D uRing; uniform float uRow,uTime; uniform vec4 uPos,uA,uSw; uniform mat3 uT; // uSw: how far ears trail (x, y), ripple, breath
@@ -75,8 +73,8 @@ void main(){
   vN=vec3(nn,n.z/uA.z); vP=uPos.xyz+vec3(er*k,q.z*uA.z)*uPos.w; vO=aP; vC=vec2(clamp(g.w,0.,1.)*w,r); vD=aD; gl_Position=uVP*vec4(vP,1.);
 }`;
 const skinOf = BODYF => sub(BODYF,
-  ['in vec2 vC;', `in vec2 vC; in vec4 vD; uniform vec2 uSl; uniform vec4 uNb[${MAXN}]; uniform vec3 uNc[${MAXN}];`],
-  ['float ao=1.-.72*vC.x', 'gSl=uSl;float ao=mix(.55,1.,vD.x)*(1.-.5*vC.x'],
+  ['in vec2 vC;', `in vec2 vC; in vec4 vD; uniform vec4 uNb[${MAXN}]; uniform vec3 uNc[${MAXN}];`],
+  ['float ao=1.-.72*vC.x', 'float ao=mix(.55,1.,vD.x)*(1.-.5*vC.x'],
   ['(1.-.55*max(N.z,0.));', '(1.-.55*max(N.z,0.)));'],
   ['float d=length(vO.xy-uE[i].xy)-uE[i].z*uE[i].w;ey=max(ey,smoothstep(.13,-.02,d));} ao*=1.-.42*ey;', 'float d=length(vO.xy-uE[i].xy-vec2(.03,-.05)*uE[i].z*2.)-uE[i].z*uE[i].w;ey=max(ey,smoothstep(.17,-.04,d));} ao*=1.-.36*ey;'],
   ['uTint,uHot,uPos.w,ao,SUGAR,GLIT);', `uTint,uHot,uPos.w,ao,SUGAR,GLIT);
@@ -136,7 +134,7 @@ export async function createReal(x, onProgress = () => { }) {
   // eyeballs
   const bp = [], bi = [], U = 40, W = 26; for (let j = 0; j <= W; j++) for (let i = 0; i <= U; i++) { const a = j / W * Math.PI, b = i / U * Math.PI * 2; bp.push(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)); if (j < W && i < U) { const q = j * (U + 1) + i; bi.push(q, q + U + 1, q + 1, q + 1, q + U + 1, q + U + 2); } }
   const eD = new Float32Array(700 * 16); let eN = 0; const eV = gl.createVertexArray(); gl.bindVertexArray(eV); const mk = (d, t = gl.ARRAY_BUFFER, u = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; }; mk(new Float32Array(bp)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); mk(new Uint16Array(bi), gl.ELEMENT_ARRAY_BUFFER); const eB = mk(eD, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(1 + i); gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 64, i * 16); gl.vertexAttribDivisor(1 + i, 1); } gl.bindVertexArray(null);
-  // ---- small life: the face turns a little after the eyes, ears trail behind, bubbles swing, a knock sends a ripple, and now and then somebody yawns, giggles, looks about or shimmies
+  // ---- small life: the face turns a little after the eyes, ears trail behind, a knock sends a ripple, and now and then somebody yawns, giggles, looks about or shimmies
   const life = new WeakMap(); let now = 0;
   function live(b, F, dt) {
     let s = life.get(b); const vx = b.vx || 0, vy = b.vy || 0, bw = b.w || 0, R0 = b.R0 || 1; if (!s || !(s.sx + s.sy + s.yaw + s.pit < 9)) life.set(b, s = { yaw: 0, pit: 0, yv: 0, pv: 0, sx: 0, sy: 0, svx: 0, svy: 0, vx, vy, w: bw, rip: 0, rt: 9, bx: 0, by: 0, act: 0, at: 3 + Math.random() * 12, ap: 0, len: 1, br: Math.random() * 6, seed: hash(b.id || Math.random() * 99), lo: 0, la: 0 });
@@ -145,7 +143,6 @@ export async function createReal(x, onProgress = () => { }) {
     const st = 50 + 80 * big, dm = 2 * Math.sqrt(st) * .55; s.yv += ((clamp(s.lo * .6, -.27, .27) - s.yaw) * st - s.yv * dm) * dt; s.pv += ((clamp(-s.la * .4, -.16, .18) - s.pit) * st - s.pv * dm) * dt; s.yaw += s.yv * dt; s.pit += s.pv * dt;
     const ax = clamp((vx - s.vx) / dt, -260, 260), ay = clamp((vy - s.vy) / dt, -260, 260), aw = clamp((bw - s.w) / dt, -60, 60), hit = Math.hypot(vx - s.vx, vy - s.vy); s.vx = vx; s.vy = vy; s.w = bw; const lx = ax * ca + ay * sa, ly = -ax * sa + ay * ca, g = .008 / Math.max(.6, R0 ** .4), shim = s.act === 4 ? Math.sin(s.ap * 25) * Math.sin(s.ap * Math.PI) * 60 : 0;
     s.svx += (-s.sx * 300 - s.svx * 5 + (-lx * g + aw * .018) * 60 * still - s.yv * 6 + shim) * dt; s.svy += (-s.sy * 380 - s.svy * 6.5 - ly * g * 34 * still) * dt; s.sx = clamp(s.sx + s.svx * dt, -.42, .42); s.sy = clamp(s.sy + s.svy * dt, -.4, .4);
-    const bk = 1 - Math.exp(-dt * 1.6); s.bx += (clamp(-(vx * ca + vy * sa) * .012, -.07, .07) - s.bx) * bk; s.by += (clamp((vx * sa - vy * ca) * .012, -.07, .07) - s.by) * bk; // bubbles drift after a fall slowly: tied to the ears they blinked (0.6.11)
     if (hit > 2.4 && s.rt > .12 && !stone) { s.rip = Math.min(1, hit * .09); s.rt = 0; } s.rt += dt; s.br += dt * (1.5 + 1.4 * big);
     if (s.act) { s.ap += dt / s.len; if (s.ap >= 1) { s.act = 0; s.at = 5 + Math.random() * 16; } } else if ((s.at -= dt) < 0) { if (F.open < .2 && F.lid < .3 && !b.merging && !b.held && still && Math.hypot(vx, vy) < 1) { s.act = 1 + Math.floor(Math.random() * 4); s.ap = 0; s.len = [0, 1.8, 1.1, 1.5, 1][s.act]; } else s.at = 2; }
     return s;
@@ -166,7 +163,7 @@ export async function createReal(x, onProgress = () => { }) {
       // who is close enough to matter
       NB.fill(0); if (!b.tiny) { const cand = []; for (const o of list) if (o !== b && Math.abs((o.z || 0) - z) < 1) { const d = Math.hypot(o.x - b.x, o.y - b.y) - o.R - b.R; if (d < 1.3) cand.push([d, o]); } cand.sort((a, b) => a[0] - b[0]); cand.slice(0, MAXN).forEach(([, o], i) => { NB.set([o.x, o.y, o.z || 0, o.R * .97 * (o.shrink ?? 1)], i * 4); NC.set(JUICE[o.kind], i * 3); }); }
       gl.uniform1f(u.uRow, row0 + r); gl.uniform4f(u.uPos, b.x, b.y, z, b.R * sc); gl.uniform4f(u.uA, ca, sa, b.zs, 0); gl.uniform3fv(u.uTint, k.tint); gl.uniform3fv(u.uHot, k.hot); gl.uniform4fv(u.uE, E); gl.uniform4fv(u.uNb, NB); gl.uniform3fv(u.uNc, NC); gl.uniformMatrix3fv(u.uT, false, T3);
-      gl.uniform2f(u.uSl, s.bx, s.by); gl.uniform4f(u.uSw, s.sx, s.sy, s.rip * Math.exp(-s.rt * 5) * (s.rt < 1.3 ? 1 : 0), bre); gl.uniform4f(u.uM, k.mouth[0], k.mouth[1], k.mouth[2] * wide, open); gl.uniform4f(u.uM2, smile, k.teeth, k.blush, F.wob); gl.uniform4f(u.uFx, sug, 0, b.flash || 0, b.hidden ? 1 : b.frost || 0); gl.uniform1f(u.uPx, Math.max(0, Math.log2(326 / Math.max(8, rp))));
+      gl.uniform4f(u.uSw, s.sx, s.sy, s.rip * Math.exp(-s.rt * 5) * (s.rt < 1.3 ? 1 : 0), bre); gl.uniform4f(u.uM, k.mouth[0], k.mouth[1], k.mouth[2] * wide, open); gl.uniform4f(u.uM2, smile, k.teeth, k.blush, F.wob); gl.uniform4f(u.uFx, sug, 0, b.flash || 0, b.hidden ? 1 : b.frost || 0); gl.uniform1f(u.uPx, Math.max(0, Math.log2(326 / Math.max(8, rp))));
       const g = rp > 70 && me.hi || me.lo; gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0);
     });
     gl.disable(gl.CULL_FACE); if (eN) { const v = use(P.eye); gl.uniform1f(v.uPx, 1.5); gl.bindVertexArray(eV); gl.bindBuffer(gl.ARRAY_BUFFER, eB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, eD, 0, eN * 16); gl.drawElementsInstanced(gl.TRIANGLES, bi.length, gl.UNSIGNED_SHORT, 0, eN); }
