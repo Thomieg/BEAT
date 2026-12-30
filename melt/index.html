@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hot Pan</title>
+<meta name="claude:search" content="A small melting toy. Glossy jelly monsters sit in a glass pan on a stove; turn the knob and they soften, sag and swirl together like syrup while their eyes and mouths drift apart. Tap one to melt only that one, drag them about, or pull a copper press down to squeeze them tight. When it cools they pull themselves back together. A soft-body physics playground.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#6b4a34">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=Titan+One&display=swap">
+<style>
+:root{--milk:#fff3dc;--ink:#2a1712;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#3a2a22;font-family:Nunito,system-ui,sans-serif;color:var(--milk);touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+#tip{position:fixed;left:50%;top:calc(var(--st) + 66px);transform:translateX(-50%);width:min(88vw,360px);text-align:center;font-weight:900;font-size:17px;line-height:1.25;text-shadow:0 1px 0 rgba(42,23,18,.8),0 2px 12px rgba(42,23,18,.9);transition:opacity .5s;pointer-events:none}
+#tip.off{opacity:0}
+#bar{position:fixed;left:0;right:0;bottom:calc(var(--sb)*.6 + 8px);display:grid;grid-template-columns:1fr 104px 1fr;align-items:end;justify-items:center;max-width:460px;margin:auto;pointer-events:none}
+#bar>*{pointer-events:auto}
+.b{min-width:92px;min-height:48px;padding:6px 14px 8px;font:400 17px/1.05 'Titan One',Nunito,sans-serif;text-shadow:0 2px 0 rgba(42,23,18,.65),0 3px 10px rgba(20,10,10,.6)}
+.b:active{transform:scale(.94)}
+.b[disabled]{opacity:.45}
+#knob{position:relative;width:104px;height:104px;touch-action:none;outline-offset:2px;border-radius:50%}
+#knob img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;clip-path:circle(47.5%)}
+#mark{position:absolute;left:50%;top:50%;width:7px;height:24px;margin:-34px 0 0 -3.5px;border-radius:4px;background:#fff3dc;transform-origin:50% 34px;box-shadow:0 1px 2px rgba(42,23,18,.5)}
+#heat{position:absolute;left:0;right:0;top:-17px;text-align:center;font:400 14px 'Titan One',Nunito,sans-serif;text-shadow:0 2px 0 rgba(42,23,18,.65),0 3px 10px rgba(20,10,10,.6);pointer-events:none}
+#mute{position:fixed;right:10px;top:calc(var(--st) + 8px);width:46px;height:46px}
+#mute svg{width:26px;height:26px;filter:drop-shadow(0 2px 3px rgba(42,23,18,.8))}
+#mute.off .w{display:none}#mute:not(.off) .x{display:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#3a2a22;font:400 22px 'Titan One',Nunito,sans-serif;transition:opacity .5s;padding:30px;text-align:center}
+#load.off{opacity:0;pointer-events:none}
+@media (max-height:639px){#bar{grid-template-columns:1fr 80px 1fr;bottom:calc(var(--sb)*.6 + 4px)}#knob{width:80px;height:80px}#mark{height:18px;margin-top:-26px;transform-origin:50% 26px}#tip{top:calc(var(--st) + 14px);width:min(70vw,360px)}.b{font-size:15px;min-width:84px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A glass pan full of jelly monsters on a stove"></canvas>
+<div id="tip" role="status"></div>
+<div id="bar">
+  <button class="b" id="add">Add one</button>
+  <div id="knob" role="slider" tabindex="0" aria-label="Heat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="heat">Off</span><img src="art/knob.webp" alt=""><i id="mark"></i></div>
+  <button class="b" id="again">Start over</button>
+</div>
+<button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="#fff3dc" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="#fff3dc"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
+<div id="load">Warming up…</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
