@@ -8,25 +8,26 @@
 // seed: which fixed row of monsters the level hands out (without it, made from the id). Everybody gets the same row on every try, so check with a bot that a new one can be won
 // count: what to call the drops that are left (Pip: 12 Pips left)
 // hp: how many cracks the egg takes   hatches: who comes out   win 'crack': the egg has to break
-// intro: part of the intro chapter, which comes first, has its own numbers, starts without a card and explains itself with speech bubbles
+// intro: the intro chapter: its stages follow each other without any card, and explain themselves with speech bubbles
 // row: the first monsters handed out, after that it starts over   talk: the speech bubbles, one step after the other: { say: [[who, text], ...], til: g => when it is over }
 //   who: a kind in the jar (the topmost one), 'held', 'next', 'line' or 'glow' (someone with an ability)   g: { drops, made: merges, used: abilities used, t: seconds this step has been up }
 // state 'glow': starts with its ability ready
 export const EGG = 18;
 export const LEVELS = [
-  { id: 'in-twins', intro: 1, name: 'Two of a kind', pic: 'g0', goal: 2, aim: 'Make a Zizi', how: 'Two of the same monsters merge together into a bigger one. Two Pips make a Bobo, and two Bobos make a Zizi.', yay: 'Two of the same always merge into the next one up.', row: [0, 0, 0, 1], jar: [[0, 1.15, .39]], talk: [
-    { say: [[0, 'Two of the same monsters merge together!'], ['held', 'Slide me over my twin, then let go.']], til: g => g.made > 0 },
-    { say: [[1, 'Two Pips make a Bobo. Now make me a twin!'], ['next', 'Here’s who comes next.']], til: g => g.made > 1 },
-    { say: [[1, 'We only merge when we touch.']], til: g => g.made > 2 }] },
-  { id: 'in-chain', intro: 1, name: 'One leads to another', pic: 'g4', goal: 4, aim: 'Make a Tugg', how: 'A new monster can land right next to its own twin, and then they merge too. That’s a chain.', yay: 'One drop, three merges. Build your jar so everybody sits next to the size above.', row: [1, 0, 0], jar: [[5, -1.69, 1.31], [3, 2.11, .89], [2, .42, .7], [1, .9, 2]], talk: [
-    { say: [[1, 'Drop it on me and watch what happens.']], til: g => g.made > 0 }] },
-  { id: 'in-line', intro: 1, name: 'The red line', pic: 'g8', goal: 8, aim: 'Make an Opal', how: 'If anybody sits above the red line for a few seconds, the jar is full and it’s over. Merging makes room.', yay: 'Look at all that room. Merging is how you stay below the line.', row: [2, 0, 1, 1], jar: [[7, -1.46, 1.59], [6, 1.67, 1.35], [5, -1.7, 4.61], [4, .5, 3.65], [3, .35, 5.61], [2, -.98, 6.48]], talk: [
-    { say: [['line', 'Nobody may stay above this line!']], til: g => g.t > 4 || g.drops },
-    { say: [[2, 'Quick, make some room! Drop it on me.']], til: g => g.made > 0 }] },
-  { id: 'in-glow', intro: 1, name: 'Tap the glow', pic: 'g8', goal: 4, aim: 'Make a Tugg', how: 'A glowing monster has an ability. Tap it to use it, once. Every bigger monster has a different one.', yay: 'That was Matchmaker: Opal pulls twins together. From Snork up, everybody has an ability of their own.', row: [0, 1, 1, 2], jar: [[8, 0, 2.02, 'glow'], [1, -2.45, .55], [1, 2.45, .55], [2, -2.1, 3.6], [3, 1.9, 3.9]], talk: [
-    { say: [['glow', 'I’m glowing, so I have an ability. Tap me!']], til: g => g.used > 0 }] },
-  { id: 'in-finds', intro: 1, name: 'Special finds', pic: 'g5', goal: 7, aim: 'Make a Molto', how: 'Now and then somebody special turns up. Whoops is a wild card and merges with anybody.', yay: 'That’s all you need to know. Other special finds explode, eat, dance or fizz, so keep an eye on who’s next.', row: [9, 0, 1], jar: [[6, 1.4, 1.54], [5, -1.35, 1.31], [0, -.1, 3.4], [2, 2.2, 3.7]], talk: [
-    { say: [['held', 'I’m a special find. I merge with anybody!'], [5, 'Ooh, pick me!']], til: g => g.made > 0 }] },
+  { id: 'intro', intro: 1, name: 'Intro chapter', pic: 'g0', aim: 'Learn it in five little jars', stages: [
+    { name: 'Two of a kind', pic: 'g0', goal: 2, aim: 'Make a Zizi', how: 'Two of the same monsters merge together into a bigger one. Two Pips make a Bobo, and two Bobos make a Zizi.', yay: 'Two of the same always merge into the next one up.', row: [0, 0, 0, 1], jar: [[0, 1.15, .39]], talk: [
+      { say: [[0, 'Two of the same monsters merge together!'], ['held', 'Slide me over my twin, then let go.']], til: g => g.made > 0 },
+      { say: [[1, 'Two Pips make a Bobo. Now make me a twin!'], ['next', 'Here’s who comes next.']], til: g => g.made > 1 },
+      { say: [[1, 'We only merge when we touch.']], til: g => g.made > 2 }] },
+    { name: 'One leads to another', pic: 'g4', goal: 4, aim: 'Make a Tugg', how: 'A new monster can land right next to its own twin, and then they merge too. That’s a chain.', yay: 'One drop, three merges. Build your jar so everybody sits next to the size above.', row: [1, 0, 0], jar: [[5, -1.69, 1.31], [3, 2.11, .89], [2, .42, .7], [1, .9, 2]], talk: [
+      { say: [[1, 'Drop it on me and watch what happens.']], til: g => g.made > 0 }] },
+    { name: 'The red line', pic: 'g8', goal: 8, aim: 'Make an Opal', how: 'If anybody sits above the red line for a few seconds, the jar is full and it’s over. Merging makes room.', yay: 'Look at all that room. Merging is how you stay below the line.', row: [2, 0, 1, 1], jar: [[7, -1.46, 1.59], [6, 1.67, 1.35], [5, -1.7, 4.61], [4, .5, 3.65], [3, .35, 5.61], [2, -.98, 6.48]], talk: [
+      { say: [['line', 'Stay below\nthe red line!']], til: g => g.t > 4 || g.drops },
+      { say: [[2, 'Quick, make some room! Drop it on me.']], til: g => g.made > 0 }] },
+    { name: 'Tap the glow', pic: 'g8', goal: 4, aim: 'Make a Tugg', how: 'A glowing monster has an ability. Tap it to use it, once. Every bigger monster has a different one.', yay: 'That was Matchmaker: Opal pulls twins together. From Snork up, everybody has an ability of their own.', row: [0, 1, 1, 2], jar: [[8, 0, 2.02, 'glow'], [1, -2.45, .55], [1, 2.45, .55], [2, -2.1, 3.6], [3, 1.9, 3.9]], talk: [
+      { say: [['glow', 'I’m glowing, so I have an ability. Tap me!']], til: g => g.used > 0 }] },
+    { name: 'Special finds', pic: 'g5', goal: 7, aim: 'Make a Molto', how: 'Now and then somebody special turns up. Whoops is a wild card and merges with anybody.', yay: 'That’s all you need to know. Other special finds explode, eat, dance or fizz, so keep an eye on who’s next.', row: [9, 0, 1], jar: [[6, 1.4, 1.54], [5, -1.35, 1.31], [0, -.1, 3.4], [2, 2.2, 3.7]], talk: [
+      { say: [['held', 'I’m a special find. I merge with anybody!'], [5, 'Ooh, pick me!']], til: g => g.made > 0 }] }] },
   { id: 'three', name: 'Three’s a party', pic: 'g5', need: 3, goal: 5, aim: 'Make a Mumble', sub: '3 of a kind melt', how: 'Two won’t do it here. It takes three of the same monster, all touching, to melt into the next one. Make a Mumble before the jar fills up.', odds: [.4, .74] },
   { id: 'opal', name: 'Opal on a budget', pic: 'g8', goal: 8, aim: 'Make an Opal', sub: 'Only what’s in the tray', how: 'These are all the monsters you get. Tap one in the tray to pick who drops next, and turn everybody into one Opal.', lost: 'That was the last of them. Try a different order.', yay: 'One whole Opal, and right on budget.', bag: [[1, 3], [2, 3], [3, 4], [4, 3], [5, 2], [6, 1]], jar: [[1, 1.95, 1.2], [2, -1.25, 2.3], [3, .11, 3.4], [4, 1.27, 4.5]] }, // adds up to exactly one Opal. Biggest first and smallest first both fail; matching what is in the jar works
   { id: 'ice', name: 'Frozen friends', pic: 'ice', win: 'ice', spread: 3, thick: 2, aim: 'Free them all', how: 'Some friends are frozen solid. Merge right next to the ice to crack it. Two cracks and they’re free. But the ice creeps: every three drops it catches somebody new.', yay: 'Everybody’s warm again.', jar: [[3, -2.05, .95, 'ice'], [2, 2.25, .75, 'ice'], [4, .2, 1.15, 'ice'], [2, -1.15, 2.7, 'ice'], [3, 1.6, 2.75, 'ice']] },
