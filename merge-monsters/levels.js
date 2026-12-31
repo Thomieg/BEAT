@@ -11,6 +11,8 @@
 // intro: the intro chapter: its stages follow each other without any card, and explain themselves with tips
 // steady: the starters keep their places until the first merge   safe: so many drops nobody can lose, the red line only makes everybody nervous   lock: nothing to drop until an ability has been used
 // tally: shows how many merges so far instead of a goal
+// tips: instead of talk, for a whole game: { id, when: g => is it time, say: [who, text] }, each shown once, at most one per drop, the first that fits wins
+//   g also has held, high: how far the pile is over the red line (less than 0 is below), over: seconds over it, glow, ago(id): drops since that tip   finds: after the row, one special find in every ten, in this order
 // keep: this stage goes on with the winner of the one before, jar is only for starting over
 // row: the first monsters handed out, after that it starts over   talk: the tips, one step after the other: { say: [[who, text], ...], til: g => when it is over }
 //   the game says these, never a monster. who: 'open' (in the free space, pointing at nothing), or what it points at: a kind in the jar (the topmost one), 'held', 'next', 'line', 'top' (the biggest) or 'glow' (someone with an ability)   g: { top: the biggest kind in the jar, drops, made: merges, used: abilities used, t: seconds this step has been up }
@@ -34,6 +36,23 @@ export const LEVELS = [
     { keep: 1, safe: 30, name: 'Special finds', pic: 'g0', goal: 6, aim: 'Make a Gala', how: 'Now and then somebody special turns up. Whoops is a wild card and merges with anybody.', yay: 'That’s all you need to know. Other special finds explode, eat, dance or fizz, so keep an eye on who’s next.', row: [9, 3, 2, 1, 1, 3, 2, 9, 2, 1], jar: [[4, -.6, 1.09]], talk: [
       { say: [['held', 'This is a special find. It merges with any monster!']], til: g => g.drops },
       { say: [['open', 'Now keep combining until you form a big purple guy with a crown!']], til: g => g.drops > 1 }] }] },
+  { id: 'first', intro: 1, name: 'First game', pic: 'g1', aim: 'Just play, tips pop up as you go', stages: [ // the other way to learn it: a whole game, and everything is explained the first time it happens
+    { tally: 1, name: 'First game', pic: 'g1', aim: 'Keep merging', how: 'Two of the same monsters merge into the next one up. Keep going until the jar is full.', row: [0, 0, 0, 1, 1, 2, 1, 0, 0, 2, 9], finds: [16, 13, 15, 14, 17, 9], jar: [[0, 1.15, .39]], tips: [
+      { id: 'bomb', when: g => g.held === 13, say: ['held', 'A special find! It explodes and pops whoever it touches.'] },
+      { id: 'eat', when: g => g.held === 14, say: ['held', 'A special find! It eats up to six small monsters.'] },
+      { id: 'disco', when: g => g.held === 15, say: ['held', 'A special find! It makes the whole jar dance.'] },
+      { id: 'spin', when: g => g.held === 16, say: ['held', 'A special find! It spins the whole jar around.'] },
+      { id: 'fizz', when: g => g.held === 17, say: ['held', 'A special find! It floats the small ones up in bubbles.'] },
+      { id: 'wild', when: g => g.held === 9, say: ['held', 'This is a special find. It merges with any monster!'] },
+      { id: 'over', when: g => g.over > .3 && g.ago('line') > 0, say: ['line', 'Too full! Merge monsters to make room, quick!'] },
+      { id: 'line', when: g => g.high > -1, grace: 8, say: ['line', 'Stay below\nthe red line!'] }, // comes before anybody is over it, and then nobody can lose for so many drops: grace
+      { id: 'glow', when: g => g.glow, say: ['glow', 'This one is glowing. Tap it to see what it can do!'] },
+      { id: 'glow2', when: g => g.glow && !g.used && g.ago('glow') > 7, say: ['glow', 'Tap a glowing monster to use its ability!'] },
+      { id: 'two', when: g => !g.made, say: ['open', 'Two of the same monsters merge together!'] },
+      { id: 'miss', when: g => !g.made && g.drops > 1, say: ['open', 'They only merge when they touch.'] },
+      { id: 'bobo', when: g => g.made && g.top === 1, say: ['open', 'Two Pips make a Bobo!'] },
+      { id: 'next', when: g => g.made && g.drops > 1, say: ['next', 'This one comes next.'] },
+      { id: 'go', when: g => g.made > 2, say: ['open', 'Keep going and see how many you can combine!'] }] }] },
   { id: 'three', name: 'Three’s a party', pic: 'g5', need: 3, goal: 5, aim: 'Make a Mumble', sub: '3 of a kind melt', how: 'Two won’t do it here. It takes three of the same monster, all touching, to melt into the next one. Make a Mumble before the jar fills up.', odds: [.4, .74] },
   { id: 'opal', name: 'Opal on a budget', pic: 'g8', goal: 8, aim: 'Make an Opal', sub: 'Only what’s in the tray', how: 'These are all the monsters you get. Tap one in the tray to pick who drops next, and turn everybody into one Opal.', lost: 'That was the last of them. Try a different order.', yay: 'One whole Opal, and right on budget.', bag: [[1, 3], [2, 3], [3, 4], [4, 3], [5, 2], [6, 1]], jar: [[1, 1.95, 1.2], [2, -1.25, 2.3], [3, .11, 3.4], [4, 1.27, 4.5]] }, // adds up to exactly one Opal. Biggest first and smallest first both fail; matching what is in the jar works
   { id: 'ice', name: 'Frozen friends', pic: 'ice', win: 'ice', spread: 3, thick: 2, aim: 'Free them all', how: 'Some friends are frozen solid. Merge right next to the ice to crack it. Two cracks and they’re free. But the ice creeps: every three drops it catches somebody new.', yay: 'Everybody’s warm again.', jar: [[3, -2.05, .95, 'ice'], [2, 2.25, .75, 'ice'], [4, .2, 1.15, 'ice'], [2, -1.15, 2.7, 'ice'], [3, 1.6, 2.75, 'ice']] },
