@@ -31,10 +31,13 @@ const spawn = (k, x, y) => { const b = makeBody(k, KINDS[k].R, x, y); b.special 
 const juice = k => KINDS[k].glow || KINDS[k].tint;
 let SR = .2;
 const SPECIAL_ODDS = [[.26, 9], [.44, 13], [.59, 14], [.72, 15], [.86, 16], [1, 17]], pickSpecial = r => SPECIAL_ODDS.find(o => r < o[0])[1];
-const roll = () => { const n = rolled++; if (lv) { nextShiny = false; const r = Math.random(); const m = jar.b.reduce((a, b) => b.stone ? a : Math.max(a, b.kind), 0), [p, q] = lv.odds || [.36, .66]; return lv.bag ? 0 : r < p ? 0 : r < q ? 1 : r < .9 || m < 4 || lv.odds ? 2 : 3; } if (daily) return rollDaily(n); nextShiny = false;
+const roll = () => { const n = rolled++; if (lv) { nextShiny = false; return lv.bag ? 0 : rollLevel(lv, n); } if (daily) return rollDaily(n); nextShiny = false;
   if (++sinceWild > 7 && Math.random() < .2) { sinceWild = 0; return pickSpecial(Math.random()); }
   nextShiny = Math.random() < 1 / 60; const r = Math.random(), m = jar.b.reduce((a, b) => b.special ? a : Math.max(a, rank(b.kind)), 0); if (M.id === 'xxl' && m > 5 && r > .86) return 4;
   return r < .36 ? 0 : r < .66 ? 1 : r < .88 || m < 3 ? 2 : 3; };
+// A level hands out the same monsters in the same order to everybody, on every try: only its id and the count matter, never the jar.
+const lvSeed = l => l.seed ?? [...l.id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
+function rollLevel(l, n) { const r = seeded(lvSeed(l) + n * 104729)(), [p, q] = l.odds || [.36, .66]; return r < p ? 0 : r < q ? 1 : r < .9 || n < 12 || l.odds ? 2 : 3; }
 // The daily jar never looks at your jar, only at the date and how many monsters came before, so everyone gets the same row of monsters.
 function rollDaily(n) {
   const q = seeded(daily.day * 7919 + n * 104729 + 11), len = tw('party') ? 4 : tw('spin') ? 11 : 9, block = Math.floor(n / len), qb = seeded(daily.day * 6007 + block * 31337 + 5), at = Math.floor(qb() * len); nextShiny = false;
@@ -259,7 +262,7 @@ function keep() { if (!free && !lv && state === 'play' && score > 0) { store.run
 function unpack(d) { reset(false, daily ? d.n : 0); if (daily) jar.b.length = 0; pure = d.pure ?? false; chain = d.chain || 0; fused = d.m || 0; played = d.s || 0; score = shown = d.score; bested = score > best(rid()); for (const [k, x, y, c, s, w] of d.b) { const b = spawn(k, x, y); b.landed = true; b.charge = c; b.shiny = !!s; b.back = w || 0; jar.add(b); } jar.calm = 2; }
 
 function reset(withPals, at = 0) { played = 0;
-  if (withPals) daily = null; jar = new Jar(events, M); jar.need = lv?.need || 2; if (lv) lvReset(); jar.planks = (lv?.planks || []).map((p, i) => ({ T: .17, a: 0, seed: i * 3.7 + 1, max: p.hp, ...p })); rolled = at; pure = true; chain = 0; fused = 0; bested = false; dropN = 0; spinner = null; if (tw('moon')) jar.g0 = .3; sinceWild = 0; dance = 0; lift = soda = null; reveals.length = 0; drops = []; fx = []; score = shown = 0; combo = comboT = danger = over = 0; lastDrop = null; aim = 0; $('score').textContent = '0';
+  if (withPals) daily = null; jar = new Jar(events, M); if (lv || daily) jar.luck = seeded(lv ? lvSeed(lv) : daily.day * 53 + 3); jar.need = lv?.need || 2; if (lv) lvReset(); jar.planks = (lv?.planks || []).map((p, i) => ({ T: .17, a: 0, seed: i * 3.7 + 1, max: p.hp, ...p })); rolled = at; pure = true; chain = 0; fused = 0; bested = false; dropN = 0; spinner = null; if (tw('moon')) jar.g0 = .3; sinceWild = 0; dance = 0; lift = soda = null; reveals.length = 0; drops = []; fx = []; score = shown = 0; combo = comboT = danger = over = 0; lastDrop = null; aim = 0; $('score').textContent = '0';
   if (withPals) for (const [k, x, y] of PALS[M.id]) { const b = spawn(k, x, y); b.landed = true; jar.add(b); }
   if (tw('full')) { const q = seeded(daily.day * 131 + 7); for (let i = 0; i < 16; i++) { const b = spawn(Math.floor(q() * 4), (i % 4 - 1.5) * 1.35 + q() * .2, .9 + Math.floor(i / 4) * 1.35); b.landed = true; jar.add(b); } jar.calm = 2; }
   if (lv?.jar) { for (const [k, x, y, s] of lv.jar) { const b = spawn(k, x, y); b.landed = true; if (s) { b.stone = s; b.hp = s === 'egg' ? lv.hp || 3 : 2; if (s === 'nap') b.im *= .1; if (s === 'egg') lv.egg = b; } jar.add(b); } jar.calm = 1.5; }
