@@ -2,7 +2,7 @@
 import bpy, math, os, random, sys, numpy as np
 HD=bool(os.environ.get('HD'))  # New Graphics: only the middle .4 of the width, sharper, with finer wood and slightly used glass
 from mathutils import Vector
-OUT=sys.argv[1]; S=float(sys.argv[2]); SPP=int(sys.argv[3]); WHAT=sys.argv[4] if len(sys.argv)>4 else 'bfe'; XL=len(sys.argv)>5 and sys.argv[5]=='xxl'; KIND=sys.argv[5] if len(sys.argv)>5 else ''; K={'xxl':1.5,'lean':1.25,'skinny':1.12}.get(KIND,1.0)  # XXL: bigger jar, camera pulled back by K
+OUT=sys.argv[1]; S=float(sys.argv[2]); SPP=int(sys.argv[3]); WHAT=sys.argv[4] if len(sys.argv)>4 else 'bfe'; XL=len(sys.argv)>5 and sys.argv[5]=='xxl'; KIND=sys.argv[5] if len(sys.argv)>5 else ''; K={'xxl':1.5,'lean':1.25,'skinny':1.12,'flask':1.12}.get(KIND,1.0)  # XXL: bigger jar, camera pulled back by K
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.cycles.use_denoising=True
 sc.cycles.max_bounces=14; sc.cycles.transmission_bounces=12; sc.cycles.transparent_max_bounces=16; sc.cycles.sample_clamp_indirect=6
@@ -120,6 +120,7 @@ bg.inputs[0].default_value=col('#8d7a90'); bg.inputs[1].default_value=.8
 IN=3.0; T=.17; RC=1.0; H=8.15
 if XL: IN=4.5; T=.24; RC=1.4; H=12.8
 if KIND=='skinny': IN=2.05; RC=.9; H=9.3; T=.15
+if KIND=='flask': IN=3.45; RC=.9; H=8.9; T=.15; NECK=1.8; NY=5.9  # an Erlenmeyer flask: round corner, a slope that touches it, then a straight neck from NY up; must match MODES.flask
 def prof():
     a=[(0,-T-.1),(IN-RC*.6,-T-.1)]
     for i in range(1,9): t=-math.pi/2+math.pi/2*i/8; a.append((IN+T-RC*.9+RC*.9*math.cos(t),RC*.9-T-.1+RC*.9*math.sin(t)))
@@ -128,6 +129,15 @@ def prof():
     a+=[(IN+.06,H-.07),(IN,H-.16)]
     for i in range(0,9): t=-math.pi/2*i/8; a.append((IN-RC+RC*math.cos(t),RC+RC*math.sin(t)))
     a.append((0,0)); return a
+def flask():
+    vx,vy=NECK-(IN-RC),NY-RC; ph=math.atan2(vy,vx)-math.acos(RC/math.hypot(vx,vy)); q=ph/2; f=1.4*math.tan(q); d=(math.sin(ph),-math.cos(ph)); m=lambda t:(math.cos(t),math.sin(t))
+    c=(NECK+1.4,NY+f); a=[(IN-RC+RC*m(t)[0],RC+RC*m(t)[1]) for t in [-math.pi/2+(ph+math.pi/2)*i/12 for i in range(13)]]; n=[m(-math.pi/2+(ph+math.pi/2)*i/12) for i in range(13)]
+    for i in range(9): t=ph*(1-i/8); n.append(m(t)); a.append((c[0]-1.4*m(t)[0],c[1]-1.4*m(t)[1]))  # the shoulder, a little rounded
+    out=[(x+u*T,y+v*T*(1 if v>-.5 else 1.6)) for (x,y),(u,v) in zip(a,n)]
+    p=[(0,-T*1.6)]+out+[(NECK+T,H-.5)]
+    for i in range(17): t=-math.pi/2+math.pi*i/16; p.append((NECK+T+.03+.2*math.cos(t),H-.26+.2*math.sin(t)))
+    return p+[(NECK+.05,H-.06),(NECK,H-.16)]+a[::-1]+[(0,0)]
+if KIND=='flask': prof=flask
 glass=bpy.data.materials.new('glass'); glass.use_nodes=True; n=glass.node_tree; n.nodes.clear()
 g=n.nodes.new('ShaderNodeBsdfGlass'); g.inputs['Color'].default_value=(.93,.985,.965,1); g.inputs['Roughness'].default_value=0; g.inputs['IOR'].default_value=1.46
 tr=n.nodes.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value=(.9,.95,.93,1); lp=n.nodes.new('ShaderNodeLightPath'); mx=n.nodes.new('ShaderNodeMixShader'); o=n.nodes.new('ShaderNodeOutputMaterial')
@@ -140,6 +150,23 @@ if HD: # faint smears where fingers have been
     tx=n.nodes.new('ShaderNodeTexCoord'); ns=n.nodes.new('ShaderNodeTexNoise'); ns.inputs['Scale'].default_value=.9; ns.inputs['Detail'].default_value=6; ns.inputs['Distortion'].default_value=1.5; mr=n.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.5; mr.inputs[2].default_value=.72; mr.inputs[3].default_value=.012; mr.inputs[4].default_value=.075
     n.links.new(tx.outputs['Object'],ns.inputs['Vector']); n.links.new(ns.outputs[0],mr.inputs[0]); n.links.new(mr.outputs[0],gl.inputs['Roughness'])
 front=spin(prof(),refl,half='front'); front.hide_render=True
+marks=[]
+if KIND=='flask': # white print on the front of the glass; only in the reflections picture, so it lies over the monsters
+    ink=mat('ink','#ffffff',1,emit=.42); vx,vy=NECK-(IN-RC),NY-RC; ph=math.atan2(vy,vx)-math.acos(RC/math.hypot(vx,vy))
+    rad=lambda y:(RC+(IN-RC)*math.cos(ph)-(y-RC)*math.sin(ph))/math.cos(ph)+T*1.1
+    def arc(y,x0,x1,h):
+        vs=[];fs=[];N=14
+        for i in range(N+1):
+            x=x0+(x1-x0)*i/N
+            for yy in (y-h/2,y+h/2): r=rad(yy); vs.append(tuple(P(x,yy,math.sqrt(r*r-x*x)+.01)))
+        for i in range(N): fs.append((2*i,2*i+2,2*i+3,2*i+1))
+        me=bpy.data.meshes.new('mark'); me.from_pydata(vs,[],fs); o=bpy.data.objects.new('mark',me); sc.collection.objects.link(o); add(o,ink); marks.append(o)
+    for i in range(10): arc(1.3+i*.4,.1,.1+(.46 if i%3==0 else .24),.04)
+    for i,w in enumerate(('a few','some','plenty','too many')):
+        y=1.3+i*1.2; x=.66+(.3,.29,.31,.47)[i]; r=rad(y); bpy.ops.object.text_add(location=P(x,y-.1,math.sqrt(r*r-x*x)+.03)); o=bpy.context.object; o.data.body=w; o.data.size=.3; o.data.align_x='CENTER'
+        if os.environ.get('FONT'): o.data.font=bpy.data.fonts.load(os.environ['FONT'])
+        o.rotation_euler=(math.pi/2-ph,0,math.asin(x/r)); bpy.ops.object.convert(target='MESH'); o=bpy.context.object; o.data.materials.clear(); add(o,ink); marks.append(o)
+    for o in marks: o.hide_render=True
 if KIND=='lean': # propped up on a book, leaning left; LEAN and SHIFT must match MODES.lean in monsters.js
     LEAN=math.radians(9); SHIFT=.6
     for ob in (back,front): ob.location=P(SHIFT,0,0); ob.rotation_euler=(0,-LEAN,0)
@@ -185,10 +212,12 @@ def shoot(name): r.filepath=f'{OUT}/{name}.png'; bpy.ops.render.render(write_sti
 if 'b' in WHAT: shoot('back')
 if 'f' in WHAT:
     back.hide_render=True; front.hide_render=False; r.film_transparent=True
+    for ob in marks: ob.hide_render=False
     for ob in sc.objects:
-        if ob.type=='MESH' and ob is not front: ob.visible_camera=False
+        if ob.type=='MESH' and ob is not front and ob not in marks: ob.visible_camera=False
     cam.dof.use_dof=False; sc.view_settings.view_transform='Standard'; r.image_settings.color_mode='RGBA'; shoot('front')
 if 'e' in WHAT:
+    for ob in marks: ob.hide_render=True
     front.hide_render=back.hide_render=True; front.hide_render=False; r.film_transparent=False; cam.dof.use_dof=False
     for ob in list(sc.objects): ob.visible_camera=not ob.name.startswith('Area')
     cam.type='PANO'

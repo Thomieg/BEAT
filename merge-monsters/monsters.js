@@ -63,7 +63,7 @@ export const KINDS = [
   // Test levels only: not a monster yet
   { name: 'Egg', R: .84, tint: [.96, .86, .7], hot: [1, .9, .6], res: 44, pts: 0, glitter: 17, note: '', parts: [orb([0, .42, 0], .74, .22), orb([0, .78, 0], .46, .3)], eyes: [], iris: [0, 0, 0], mouth: [0, -9, .1], teeth: 0, blush: 0, lid: 0 },
 ];
-export const LADDER = { classic: [0, 1, 2, 3, 4, 5, 6, 7, 8], xxl: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12] }; for (const k of ['skinny', 'lean', 'shelf', 'crates']) LADDER[k] = LADDER.classic;
+export const LADDER = { classic: [0, 1, 2, 3, 4, 5, 6, 7, 8], xxl: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12] }; for (const k of ['skinny', 'flask', 'lean', 'shelf', 'crates']) LADDER[k] = LADDER.classic;
 export const SPECIAL = [9, 13, 14, 15, 16, 17];
 // Sizes of the two jars. K is how far the camera pulls back; it must match art/scene.py.
 export const MODES = {
@@ -71,10 +71,15 @@ export const MODES = {
   xxl: { id: 'xxl', W: 4.5, RC: 1.4, LINE: 11.9, DROP: 14, K: 1.5, dir: 'art/xxl/', cool: .3 },
   // The odd jars of the test levels. lean: tipped this far to the left, its middle moved by dx, dy. blocks: things that never move, [left, right, bottom, top].
   skinny: { id: 'skinny', W: 2.05, RC: .9, LINE: 8.45, DROP: 10.1, K: 1.12, dir: 'art/skinny/', cool: .42 },
+  // The Erlenmeyer flask: neck is [half its width, where the slope ends]. The slope touches the round corner of the floor.
+  flask: { id: 'flask', W: 3.45, RC: .9, LINE: 8.05, DROP: 9.75, K: 1.12, dir: 'art/flask/', cool: .42, neck: [1.8, 5.9] },
   lean: { id: 'lean', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1.25, dir: 'art/lean/', cool: .42, lean: 9 * Math.PI / 180, dx: .6, dy: .302 },
   shelf: { id: 'shelf', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1, dir: 'art/shelf/', cool: .42, blocks: [[-3, .15, 3, 3.3]] },
   crates: { id: 'crates', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1, dir: 'art/crates/', cool: .42, blocks: [[-3, -1.4, 0, 2.33], [1.4, 3, 0, 2.33]] },
 };
+{ const M = MODES.flask, [N, y] = M.neck, x = N - (M.W - M.RC), h = y - M.RC, a = Math.atan2(h, x) - Math.acos(M.RC / Math.hypot(x, h)); M.nx = Math.cos(a); M.ny = Math.sin(a); M.nc = N * M.nx + y * M.ny; } // the slope: nx x + ny y = nc
+// How far from the middle something of size r can be at height y; and how far at the top, where monsters are dropped.
+export const halfAt = (M, y, r = 0) => M.neck ? Math.max(M.neck[0] - r, y < M.neck[1] ? Math.min(M.W - r, (M.nc - r - M.ny * y) / M.nx) : 0) : M.W - r, topW = M => M.neck ? M.neck[0] : M.W;
 export const WILD = 9; // Whoops
 // What a glowing monster does when tapped.
 export const POWERS = {

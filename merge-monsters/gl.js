@@ -1,5 +1,5 @@
 // Renderer. The room, shelf and jar are pre-rendered in Blender (art/scene.py) from the same camera; everything that moves is shaded live.
-import { KINDS, buildMesh, ZS } from './monsters.js';
+import { KINDS, MODES, buildMesh, ZS } from './monsters.js';
 import { N as RAYS, place } from './jelly.js';
 import { verts as BOLTS } from './plasma.js';
 let K = 1; const EYE = [0, 10, 40], TGT = [0, 5.5, 0], DIST = Math.hypot(40, 4.5), ROWS = 256; // K pulls the camera back for the XXL jar
@@ -181,11 +181,12 @@ void main(){vec2 s=vU*.5+.5;vec3 c=lin(texture(uFront,pl(s)).rgb)*mix(vec3(1),uM
 const GLOWV = `uniform mat4 uVP; layout(location=0) in vec2 aP; layout(location=1) in vec4 iPos; layout(location=2) in vec4 iCol; out vec2 vU; out vec4 vCo; void main(){vU=aP;vCo=iCol;gl_Position=uVP*vec4(iPos.xyz+vec3(aP*iPos.w*2.4,0.),1.);}`;
 const GLOWF = `in vec2 vU; in vec4 vCo; out vec4 o; void main(){float d=length(vU);float f=pow(max(0.,1.-d),2.);o=vec4(vCo.rgb*f*.62,smoothstep(.8,.25,d)*vCo.a);}`;
 const SPV = `uniform mat4 uVP; layout(location=0) in vec2 aP; layout(location=1) in vec4 iPos; layout(location=2) in vec4 iCol; layout(location=3) in vec4 iT; out vec2 vU; flat out vec4 vCo,vT; void main(){vU=aP;vCo=iCol;vT=iT;float c=cos(iT.y),s=sin(iT.y);vec2 p=aP*vec2(1.,iT.z);gl_Position=uVP*vec4(iPos.xyz+vec3(p.x*c-p.y*s,p.x*s+p.y*c,0.)*iPos.w,1.);}`;
+const FL = (({ W, RC, neck, nx, ny }) => ({ c: (1 - RC / W).toFixed(5), r: (RC / W).toFixed(5), x: nx.toFixed(5), y: ny.toFixed(5), h: (neck[1] / W).toFixed(5), n: (neck[0] / W).toFixed(5) }))(MODES.flask); // the flask's outline, one unit = half its width
 const SPF = `in vec2 vU; flat in vec4 vCo,vT; out vec4 o; void main(){float d=length(vU),a=0.;int t=int(vT.x+.5);
   if(t==0)a=pow(max(0.,1.-d),2.2); else if(t==1)a=smoothstep(.16,0.,abs(d-.82))*.8; else if(t==2)a=max(0.,1.-abs(vU.x*vU.y)*90.)*pow(max(0.,1.-d),1.5)+smoothstep(.22,0.,d);
   else if(t==3){float g=atan(vU.y,vU.x);a=(.5+.5*sin(g*11.+vT.w))*(.6+.4*sin(g*5.-vT.w*.7))*pow(max(0.,1.-d),1.3)+pow(max(0.,1.-d),3.);} else if(t==5){float w=(abs(fract(vU.y*1.7+vT.w)-.5)-.25)*.55+(abs(fract(vU.y*4.3+vT.w*3.)-.5)-.25)*.25;w*=1.-vU.y*vU.y;float e=abs(vU.x-w);a=smoothstep(.07,.0,e)*1.6+exp(-e*11.)*.6*smoothstep(1.,.7,abs(vU.x));} else if(t==8)a=smoothstep(.55,.92,d)*smoothstep(1.,.92,d)*.85+smoothstep(.34,.12,length(vU-vec2(-.34,.38)))*.9+smoothstep(1.,.9,d)*.10; else a=smoothstep(1.,.6,d);
-  if(t==7){ // the jar full of soda: a wavy top, the round corners of the glass
-    float y=(vU.y+1.)*vT.z,top=2.*vT.z-.06+.018*sin(vU.x*7.+vT.w*4.)+.012*sin(vU.x*15.-vT.w*6.),k=smoothstep(.012,-.012,y-top);vec2 q=max(vec2(abs(vU.x)-.67,.33-y),0.);k*=smoothstep(.33,.315,length(q));o=vec4(vCo.rgb*vCo.a*k*(.45+.55*smoothstep(top-.9,top,y)+1.6*smoothstep(.05,.0,abs(y-top))),0.);return;}
+  if(t==7||t==10){ // the jar full of soda: a wavy top, the round corners of the glass
+    float y=(vU.y+1.)*vT.z,top=2.*vT.z-.06+.018*sin(vU.x*7.+vT.w*4.)+.012*sin(vU.x*15.-vT.w*6.),k=smoothstep(.012,-.012,y-top);if(t==7){vec2 q=max(vec2(abs(vU.x)-.67,.33-y),0.);k*=smoothstep(.33,.315,length(q));}else{vec2 q=vec2(abs(vU.x)-${FL.c},y-${FL.r}),n=vec2(${FL.x},${FL.y});float e=q.x>0.&&n.x*q.y<n.y*q.x?length(q)-${FL.r}:max(-y,y>${FL.h}?abs(vU.x)-${FL.n}:dot(n,q)-${FL.r});k*=smoothstep(.01,-.005,e);}o=vec4(vCo.rgb*vCo.a*k*(.45+.55*smoothstep(top-.9,top,y)+1.6*smoothstep(.05,.0,abs(y-top))),0.);return;}
   if(t==6){float an=atan(vU.y,vU.x),w=d+.012*sin(an*3.+vT.w*5.);if(w>1.)discard;vec3 ir=.5+.5*cos(TAU*(w*1.7+vU.y*.35+an*.08+vT.w*.22+vec3(0.,.33,.67)));float rim=pow(w,7.)*smoothstep(1.,.965,w);vec2 q=vU-vec2(-.42,.5),q2=vU-vec2(.46,-.52);
     float hl=smoothstep(.23,.12,length(q*mat2(.8,.6,-.6,.8)*vec2(1.,2.1))),h2=smoothstep(.16,.05,length(q2*mat2(.75,.66,-.66,.75)*vec2(1.,2.4)));vec3 c=mix(vec3(.8,.95,1.),ir*1.35,.7)*rim*.95+ir*.10*w*w+vec3(1.)*hl*.75+vec3(.8,.95,1.)*h2*.4+.02;o=vec4(c*vCo.a,0.);return;}
   if(t==9){ // a lump of ice: seven rough sides, bevelled, with a crack once it has been knocked

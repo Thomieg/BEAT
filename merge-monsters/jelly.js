@@ -1,3 +1,4 @@
+import { halfAt } from './monsters.js';
 // Soft-disc physics. Each monster is a springy disc for stacking, plus a ring of 40 radii that squashes and wobbles for looks.
 export const N = 40, TAU = Math.PI * 2;
 const G = 24, SUB = 6, SOFT = .0011;
@@ -35,7 +36,7 @@ export class Jar {
         this.push(a, b, dx / d, dy / d, o, Math.min(a.R, b.R), h, hits);
       }
       for (const b of B) { this.walls(b, h, hits); if (this.M.blocks) for (const q of this.M.blocks) this.block(b, q, h, hits); for (const p of this.planks) this.board(b, p, h, hits); if (b.stone === 'nap') { b.a = b.w = 0; } }
-      for (const b of B) { if (b.y > L + (up ? 3.25 : 1.65) && b.y > b.py) b.y = b.py; const q = b.R * .7, m = this.M.W - q; b.x = Math.max(-m, Math.min(m, b.x)); b.y = Math.max(q, b.y); b.vx = (b.x - b.px) / h; b.vy = (b.y - b.py) / h; }
+      for (const b of B) { if (b.y > L + (up ? 3.25 : 1.65) && b.y > b.py) b.y = b.py; const q = b.R * .7, m = Math.max(0, halfAt(this.M, b.y, q)); b.x = Math.max(-m, Math.min(m, b.x)); b.y = Math.max(q, b.y); b.vx = (b.x - b.px) / h; b.vy = (b.y - b.py) / h; }
       for (const c of hits) this.rub(c, h);
       const f = Math.exp(-h * 1.6), fv = Math.exp(-h * .25);
       for (const b of B) { b.w = (b.w - Math.sin(b.a + (this.M.lean || 0)) * 9 * h) * f; b.vx *= fv; b.vy *= fv; if (b.vy > 0 && b.y + b.R > L + (up ? 2.85 : .35)) b.vy = b.y > L + (up ? 2.85 : .85) ? 0 : b.vy * Math.exp(-h * 30); /* the lid: lifted while a power runs */ const v = Math.hypot(b.vx, b.vy); if (v > 26) { b.vx *= 26 / v; b.vy *= 26 / v; } }
@@ -62,13 +63,22 @@ export class Jar {
     a.press += o / a.R / SUB; hits.push([a, b, nx, ny, l / h]);
   }
   walls(b, h, hits) {
-    const r = b.R;
+    const r = b.R; if (this.M.neck) { for (const [nx, ny, d] of this.flask(b)) if (d < r) this.push(b, null, nx, ny, r - d, r, h, hits); return; }
     if (r < this.M.RC && b.y < this.M.RC && Math.abs(b.x) > this.M.W - this.M.RC) {
       const cx = Math.sign(b.x) * (this.M.W - this.M.RC), dx = b.x - cx, dy = b.y - this.M.RC, d = Math.hypot(dx, dy) || 1e-4, o = d + r - this.M.RC; if (o > 0) this.push(b, null, dx / d, dy / d, o, r, h, hits); return;
     }
     if (b.x - r < -this.M.W) this.push(b, null, -1, 0, -this.M.W - b.x + r, r, h, hits);
     if (b.x + r > this.M.W) this.push(b, null, 1, 0, b.x + r - this.M.W, r, h, hits);
     if (b.y - r < 0) this.push(b, null, 0, -1, r - b.y, r, h, hits);
+  }
+  // The flask's glass around b: [towards it, how far]. The slope or the neck on b's side (whichever is nearer), the floor, and for somebody big the other side too.
+  flask(b) {
+    const M = this.M, [N, Y] = M.neck, s = b.x < 0 ? -1 : 1, x = Math.abs(b.x), y = b.y, r = b.R, o = [], cx = x - (M.W - M.RC), cy = y - M.RC;
+    if (r < M.RC && cx > 0 && M.nx * cy < M.ny * cx) { const d = Math.hypot(cx, cy) || 1e-4; o.push([s * cx / d, cy / d, M.RC - d]); return o; }
+    for (const q of [1, -1]) { // u: how far along the slope, 0 where it meets the neck
+      const X = x * q, u = (X - N) * M.ny - (y - Y) * M.nx; if (u >= 0) o.push([s * q * M.nx, M.ny, M.nc - M.nx * X - M.ny * y]); else if (y >= Y) o.push([s * q, 0, N - X]); else { const dx = N - X, dy = Y - y, d = Math.hypot(dx, dy) || 1e-4; o.push([s * q * dx / d, dy / d, d]); }
+    }
+    o.push([0, -1, y]); return o;
   }
   blockAt(b, [x0, x1, y0, y1]) { // direction and distance from b's middle to the nearest side of a block; from inside, the shortest way out
     const x = Math.max(x0, Math.min(x1, b.x)), y = Math.max(y0, Math.min(y1, b.y)), dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy); if (d > 1e-4) return [dx / d, dy / d, d];
@@ -81,6 +91,7 @@ export class Jar {
   board(b, p, h, hits) { const [nx, ny, d, px, py] = this.boardAt(b, p); if (d < b.R) p.jam = Math.max(p.jam || 0, 1 - d / b.R); if (d < b.R) this.push(b, { plank: p, im: 0, R: 1, w: 0, press: 0, x: 0, y: 0, vx: (p.vx || 0) - (p.w || 0) * (py - p.y), vy: (p.w || 0) * (px - p.x) }, nx, ny, b.R - d, b.R, h, hits); }
   wallsNear(b) {
     const r = b.R, n = b.near; for (const p of this.planks) { const [nx, ny, d] = this.boardAt(b, p); if (d < r * 1.4) n.push(nx, ny, d / r); } if (this.M.blocks) for (const q of this.M.blocks) { const [nx, ny, d] = this.blockAt(b, q); if (d < r * 1.4 && d > 0) n.push(nx, ny, d / r); }
+    if (this.M.neck) { for (const [nx, ny, d] of this.flask(b)) if (d < r * 1.6) n.push(nx, ny, d / r); return; }
     if (r < this.M.RC && b.y < this.M.RC && Math.abs(b.x) > this.M.W - this.M.RC) { const cx = Math.sign(b.x) * (this.M.W - this.M.RC), dx = b.x - cx, dy = b.y - this.M.RC, d = Math.hypot(dx, dy) || 1e-4; n.push(dx / d, dy / d, (this.M.RC - d) / r); return; }
     if (b.x < 0) { n.push(-1, 0, (b.x + this.M.W) / r); } else n.push(1, 0, (this.M.W - b.x) / r);
     if (r > 1.4) n.push(b.x < 0 ? 1 : -1, 0, (this.M.W - Math.abs(b.x) + 2 * Math.abs(b.x)) / r);
