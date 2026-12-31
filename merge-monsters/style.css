@@ -54,6 +54,8 @@ body:not(.play) #title[hidden]~#cog{display:none}
 #reveal{top:58%;opacity:0}#reveal.go{animation:rv 1.85s both}#rName{font-size:52px;line-height:1;display:block;text-shadow:0 3px 0 rgba(42,23,18,.7),0 8px 26px rgba(20,12,20,.9)}#rNote{font-size:18px;font-weight:900;text-shadow:0 1px 3px #1c0f14,0 0 14px #1c0f14}
 @keyframes rv{0%{opacity:0;transform:translateY(30px) scale(.7)}18%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(40px) scale(.6)}}
 #over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(42,18,24,.72),rgba(42,18,24,.25));animation:fade .4s}@keyframes fade{from{opacity:0}}
+/* Home after a jar: the same orange as in the cog menu */
+#toMenu{display:inline-flex;align-items:center;gap:7px;padding:0 20px 0 15px;color:#fff;font-size:17px;background:linear-gradient(#ffc04d,#f58a1f);text-shadow:0 1px 2px rgba(90,40,0,.6)}#toMenu svg{width:21px;fill:#fff}#over .row{margin-top:6px}
 #over h2{font-size:40px;text-shadow:var(--sh)}#oScore{font-size:clamp(64px,22vw,104px);line-height:1;color:#ffd34d;text-shadow:0 4px 0 #a5541a,0 12px 34px rgba(20,12,20,.7)}#oBest{font-size:19px;font-weight:900}
 #again{font:400 26px/1 'Titan One',Nunito,sans-serif;color:var(--milk);background:var(--jam);border:0;border-radius:24px;min-height:72px;padding:0 34px;margin-top:20px;box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -5px 0 rgba(90,5,25,.45),0 10px 26px rgba(20,12,20,.5);cursor:pointer;transition:transform .1s}#again:active{transform:scale(.95)}
 @keyframes pg{0%,16%,100%{transform:none}3%{transform:rotate(-9deg)}7%{transform:rotate(7deg)}11%{transform:rotate(-4deg)}14%{transform:rotate(2deg)}}
