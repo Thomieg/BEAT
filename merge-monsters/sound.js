@@ -1,21 +1,23 @@
 // Everything is synthesised: wet blorps for merges, soft thuds for landings, a slow music-box loop underneath.
-let ac, out, mus, sfx, noise, on = true, next = 0, step = 0, lastHit = 0, hush = 1;
+let ac, out, mus, sfx, noise, on = true, next = 0, step = 0, lastHit = 0, hush = 1, off = 0;
 const P = [0, 2, 4, 7, 9], hz = n => 261.63 * 2 ** (n / 12), deg = n => P[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5);
 function osc(type, f0, f1, glide, len, vol, t, dest = sfx, att = .005) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + glide); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0006, t + len); o.connect(g); g.connect(dest); o.start(t); o.stop(t + len + .02); }
 function nz(t, len, f0, f1, vol, type = 'lowpass', q = 1, dest = sfx) { const s = ac.createBufferSource(), g = ac.createGain(), b = ac.createBiquadFilter(); s.buffer = noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0006, t + len); s.connect(b); b.connect(g); g.connect(dest); s.start(t, Math.random() * .5); s.stop(t + len + .02); }
 const bell = (n, v, t, d = mus) => { osc('sine', hz(n), hz(n), 0, 1.1, v, t, d); osc('sine', hz(n) * 4, hz(n) * 4, 0, .16, v * .22, t, d); };
 const ready = () => ac && ac.state === 'running';
 export const Sound = {
-  get on() { return on; }, set(v) { on = v; if (ac) out.gain.setTargetAtTime(v ? .85 : 0, ac.currentTime, .03); },
+  get on() { return on; }, set(v) { on = v; clearTimeout(off); if (!ac) return; out.gain.setTargetAtTime(v ? .85 : 0, ac.currentTime, .03); if (v) this.unlock(); else off = setTimeout(() => ac.suspend(), 180); },
+  // With the sound off nothing is ever opened, so music from another app keeps playing. With it on, the game mixes in with that music (and follows the iPhone's silent switch).
   unlock() {
+    if (!on) return;
     if (!ac) {
-      const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { }
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { }
       ac = new A(); out = ac.createGain(); out.gain.value = on ? .85 : 0; const c = ac.createDynamicsCompressor(); c.threshold.value = -15; c.ratio.value = 5; mus = ac.createGain(); mus.gain.value = .55; sfx = ac.createGain(); mus.connect(c); sfx.connect(c); c.connect(out); out.connect(ac.destination);
       noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; next = ac.currentTime + .1; setInterval(sched, 80);
     }
     if (ac.state !== 'running') ac.resume().catch(() => { });
   },
-  pause(p) { if (ac) p ? ac.suspend() : ac.resume(); },
+  pause(p) { if (ac) p || !on ? ac.suspend() : ac.resume(); },
   danger(v) { hush = 1 - v * .7; if (ac) mus.gain.setTargetAtTime(.55 * hush, ac.currentTime, .2); },
   drop() { if (!ready()) return; const t = ac.currentTime; osc('sine', 520, 260, .09, .13, .16, t); },
   hit(size, v) { if (!ready()) return; const t = ac.currentTime; if (t - lastHit < .035) return; lastHit = t; const a = Math.min(1, v / 14); osc('sine', 260 - size * 85, 90 - size * 22, .07, .12 + size * .05, .05 + a * .28, t); nz(t, .06 + size * .02, 900 - size * 200, 200, .05 + a * .16); },
