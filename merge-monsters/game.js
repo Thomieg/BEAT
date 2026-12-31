@@ -417,16 +417,23 @@ function melt(ms = 600) { requestAnimationFrame(() => requestAnimationFrame(() =
 // The first jar explains itself, one line at a time.
 // Speech bubbles of the intro levels: each one points at somebody and stays with them.
 const SAY = [0, 1].map(i => $('says').children[i]).map(e => ({ e, p: e.firstChild, tail: e.lastChild, s: '' })); let talkT = 0;
-function whoAt(who) { // where the tail points, in pixels, and whether the bubble hangs below it
+function whoAt(who, q) { // where the tail points, in pixels, and whether the bubble hangs below it
   if (who === 'next') { const r = $('next').getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top - 2] : null; }
   if (who === 'line') { const s = held && held.x > .3 ? -1 : held && held.x < -.3 ? 1 : whoAt.s || 1; whoAt.s = s; const [x, y] = R.project(s * M.W * .55, M.LINE); return [x * vw, y * vh - 3]; }
-  const b = who === 'held' ? held : who === 'glow' ? jar.b.find(b => b.charge) : jar.b.filter(b => b.kind === who && !b.merging && !b.stone).sort((a, c) => c.y - a.y)[0]; if (!b || (who === 'held' && cool > 0)) return null;
+  const b = q.b ??= who === 'held' ? held : who === 'glow' ? jar.b.find(b => b.charge) : jar.b.filter(b => b.kind === who && !b.merging && !b.stone).sort((a, c) => c.y - a.y)[0]; // whoever it starts with keeps it
+  if (!b || b.merging || (b !== held && !jar.b.includes(b)) || (who === 'held' && cool > 0)) return null;
   const low = who === 'held', [x, y] = R.project(b.x, b.y + b.R * (low ? -1.12 : b.kind > 4 ? 1.2 : 1.45)); return [x * vw, y * vh, low];
 }
+const SAYS = 4; // seconds a bubble stays, unless somebody is dropped first
 function talk(dt) {
-  let T = null; if (lv?.talk && state === 'play' && !panel) { lv.stepT += dt; const g = { drops: dropN, made: lv.made, used: lv.used, t: lv.stepT }; while ((T = lv.talk[lv.step]) && T.til(g)) { lv.step++; g.t = lv.stepT = 0; } } talkT += dt;
-  const set = SAY.map((q, i) => { const [who, s] = T?.say[i] || [], at = s && lv.stepT > .25 + i * .9 && !jar.pow ? whoAt(who) : null; if (!at) { q.e.hidden = true; q.s = ''; return null; }
-    if (q.s !== s) { q.s = s; q.p.textContent = s; q.line = who === 'line'; q.e.hidden = false; q.w = q.e.offsetWidth; q.h = q.e.offsetHeight; q.x = null; q.e.style.animation = 'none'; void q.e.offsetWidth; q.e.style.animation = ''; Sound.pop(6 + i * 2); }
+  let T = null; const on = lv?.talk && state === 'play' && !panel; if (on) { lv.stepT += dt; const g = { drops: dropN, made: lv.made, used: lv.used, t: lv.stepT }; while ((T = lv.talk[lv.step]) && T.til(g)) { lv.step++; g.t = lv.stepT = 0; } } talkT += dt;
+  const busy = jar.pow || jar.merges.length || (lastDrop && !lastDrop.landed); // let them land and merge first
+  const set = SAY.map((q, i) => {
+    const [who, s] = T?.say[i] || [], key = s && lv.stage + s; let at = null;
+    if (q.up) { q.t += dt; at = on && key === q.key && q.t < SAYS && dropN === q.n ? whoAt(who, q) : null; if (!at) { q.up = false; q.out = .16; q.e.classList.add('bye'); } }
+    else if (q.out > 0) { if ((q.out -= dt) <= 0 || !on) { q.out = 0; q.e.hidden = true; } }
+    else if (s && key !== q.key && !busy && lv.stepT > (lv.step ? .8 : .25) + i * .9) { q.b = null; at = whoAt(who, q); if (at) { q.key = key; q.up = true; q.t = 0; q.n = dropN; q.line = who === 'line'; q.p.textContent = s; q.e.hidden = false; q.e.className = ''; q.e.style.animation = 'none'; q.e.style.width = ''; const r = document.createRange(); r.selectNodeContents(q.p); const c = [...r.getClientRects()]; q.e.style.width = Math.ceil(Math.max(...c.map(r => r.right)) - Math.min(...c.map(r => r.left))) + 38 + 'px'; q.w = q.e.offsetWidth; q.h = q.e.offsetHeight; q.x = null; q.e.style.animation = ''; Sound.pop(6 + i * 2); } }
+    if (!T && !q.up) q.key = null; if (!at) return null;
     const [px, py, low] = at, w = q.w, h = q.h, x = clamp(px - w * (px > vw / 2 ? .62 : .38), 10, vw - w - 10), y = low ? py + 19 : py - h - 19, e = q.x === null || low ? 1 : 1 - Math.exp(-dt * 16); q.x = q.x === null ? x : q.x + (x - q.x) * e; q.y = e === 1 ? y : q.y + (y - q.y) * e; q.px = px; q.low = low; return q; });
   const [a, b] = set; if (a && b && Math.abs(a.x + a.w / 2 - b.x - b.w / 2) < (a.w + b.w) / 2 + 6 && Math.abs(a.y + a.h / 2 - b.y - b.h / 2) < (a.h + b.h) / 2 + 8) b.low ? b.y = Math.min(b.y, a.y - b.h - 8) : a.y = b.y - a.h - 26; // never on top of each other
   for (const q of set) if (q) { const tx = clamp(q.px - q.x, 24, q.w - 24), lean = clamp((q.px - q.x - tx) * .9 + (q.px > vw / 2 ? 5 : -5), -16, 16); q.e.style.translate = `${q.x.toFixed(1)}px ${(q.y + Math.sin(talkT * 2.6) * 2.5).toFixed(1)}px`; q.e.style.transformOrigin = `${tx}px ${q.low ? 0 : 100}%`; q.e.classList.toggle('low', !!q.low); q.tail.style.transform = `translateX(${(tx - 15).toFixed(1)}px) ${q.low ? 'scaleY(-1) ' : ''}skewX(${(-lean).toFixed(1)}deg)`; }

@@ -16,8 +16,8 @@ export const EGG = 18;
 export const LEVELS = [
   { id: 'intro', intro: 1, name: 'Intro chapter', pic: 'g0', aim: 'Learn it in five little jars', stages: [
     { name: 'Two of a kind', pic: 'g0', goal: 2, aim: 'Make a Zizi', how: 'Two of the same monsters merge together into a bigger one. Two Pips make a Bobo, and two Bobos make a Zizi.', yay: 'Two of the same always merge into the next one up.', row: [0, 0, 0, 1], jar: [[0, 1.15, .39]], talk: [
-      { say: [[0, 'Two of the same monsters merge together!'], ['held', 'Slide me over my twin, then let go.']], til: g => g.made > 0 },
-      { say: [[1, 'Two Pips make a Bobo. Now make me a twin!'], ['next', 'Here’s who comes next.']], til: g => g.made > 1 },
+      { say: [[0, 'Two of the same monsters merge together!']], til: g => g.made > 0 },
+      { say: [[1, 'Two Pips make a Bobo!'], ['next', 'Here’s who comes next.']], til: g => g.made > 1 },
       { say: [[1, 'We only merge when we touch.']], til: g => g.made > 2 }] },
     { name: 'One leads to another', pic: 'g4', goal: 4, aim: 'Make a Tugg', how: 'A new monster can land right next to its own twin, and then they merge too. That’s a chain.', yay: 'One drop, three merges. Build your jar so everybody sits next to the size above.', row: [1, 0, 0], jar: [[5, -1.69, 1.31], [3, 2.11, .89], [2, .42, .7], [1, .9, 2]], talk: [
       { say: [[1, 'Drop it on me and watch what happens.']], til: g => g.made > 0 }] },
