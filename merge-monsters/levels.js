@@ -39,7 +39,7 @@ export const LEVELS = [
   { id: 'first', intro: 1, name: 'First game', pic: 'g1', aim: 'Just play, tips pop up as you go', stages: [ // the other way to learn it: a whole game, and everything is explained the first time it happens
     { tally: 1, name: 'First game', pic: 'g1', aim: 'Keep merging', how: 'Two of the same monsters merge into the next one up. Keep going until the jar is full.', row: [0, 0, 0, 1, 1, 2, 1, 0, 0, 2, 9], finds: [16, 13, 15, 14, 17, 9], jar: [[0, 1.15, .39]], tips: [
       { id: 'bomb', when: g => g.held === 13, say: ['held', 'A special find! It explodes and pops whoever it touches.'] },
-      { id: 'eat', when: g => g.held === 14, say: ['held', 'A special find! It eats up to six small monsters.'] },
+      { id: 'eat', when: g => g.held === 14, say: ['held', 'A special find! It eats everyone smaller, and grows!'] },
       { id: 'disco', when: g => g.held === 15, say: ['held', 'A special find! It makes the whole jar dance.'] },
       { id: 'spin', when: g => g.held === 16, say: ['held', 'A special find! It spins the whole jar around.'] },
       { id: 'fizz', when: g => g.held === 17, say: ['held', 'A special find! It floats the small ones up in bubbles.'] },
