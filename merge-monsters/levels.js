@@ -20,7 +20,7 @@ export const LEVELS = [
       { say: [[0, 'Two of the same monsters merge together!']], til: g => g.made > 0 },
       { say: [[1, 'Two Pips make a Bobo!'], ['next', 'Here’s who comes next.']], til: g => g.made > 1 },
       { say: [[1, 'We only merge when we touch.']], til: g => g.made > 2 }] },
-    { calm: 1, keep: 1, name: 'Bigger and bigger', pic: 'g4', goal: 4, aim: 'Make a Tugg', how: 'Two Zizis make a Snork, and two Snorks make a Tugg. A new monster that touches its twin merges right away, so one drop can set off a whole chain.', row: [1, 1, 2, 1, 1, 2, 0, 0], jar: [[2, .9, .7]], talk: [
+    { calm: 1, keep: 1, name: 'Bigger and bigger', pic: 'g4', goal: 4, aim: 'Make a Tugg', how: 'Two Zizis make a Snork, and two Snorks make a Tugg. A new monster that touches its twin merges right away, so one drop can set off a whole chain.', row: [1, 1, 2, 1, 1, 2, 2], jar: [[2, .9, .7]], talk: [
       { say: [[2, 'Two Zizis make a Snork!']], til: g => g.top > 2 },
       { say: [[3, 'And two Snorks make a Tugg!']], til: g => g.top > 3 }] },
     { calm: 1, name: 'The red line', pic: 'g8', goal: 8, aim: 'Make an Opal', how: 'If anybody sits above the red line for a few seconds, the jar is full and it’s over. Merging makes room.', yay: 'Look at all that room. Merging is how you stay below the line.', row: [2, 0, 1, 1], jar: [[7, -1.46, 1.59], [6, 1.67, 1.35], [5, -1.7, 4.61], [4, .5, 3.65], [3, .35, 5.61], [2, -.98, 6.48]], talk: [
