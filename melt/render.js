@@ -2,7 +2,7 @@
 // and how thick it is. Cold, the thickness is the monster's own rounded shape; hot, it is a pool with a soft edge. The original gummy shader then lights either one.
 import { COMMON, LIB, EYEF, QUAD, SPV, SPF, EYE, DIST, mul, view } from './gummy.js';
 import { KINDS, field } from './monsters.js';
-import { N, X, Y, QX, QY, T, M, C, F, S, mon, PAN } from './sim.js';
+import { N, X, Y, QX, QY, T, M, C, F, Z, S, mon, PAN } from './sim.js';
 const HR = [-1.75, -1.5, 3.5, 3.5], HN = 160, PXU = 34, KS = .36, KW = .62;
 const PLATEF = LIB + `uniform sampler2D uHot; uniform float uHeat; in vec2 vU; out vec4 o;
 void main(){vec2 s=vU*.5+.5,p=pl(s);vec3 c=lin(texture(uPlate,p).rgb);vec4 g=texture(uGlow,s);c=c*(1.-.5*g.a)*(1.+g.rgb*1.5)+g.rgb*.10;c+=lin(texture(uHot,p).rgb)*mix(vec3(1.,.12,.1),vec3(1.,.62,.7),uHeat)*uHeat*1.05;o=vec4(outc(c),1);}`;
@@ -14,18 +14,30 @@ const GLF = `in vec2 vU; in vec4 vCo; out vec4 o; void main(){float d=length(vU)
 const FV = `uniform vec4 uBox; layout(location=0) in vec2 aP; layout(location=1) in vec4 iA; layout(location=2) in vec4 iF; layout(location=3) in vec4 iB; out vec2 vD; flat out vec4 vA,vF,vB;
 void main(){vD=aP*${KW}; vA=iA; vF=iF; vB=iB; gl_Position=vec4((iA.xy+vD-uBox.xy)/uBox.zw*2.-1.,0.,1.);}`;
 const FF = `uniform vec4 uAf,uAg; in vec2 vD; flat in vec4 vA,vF,vB; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
-void main(){float r2=dot(vD,vD),a=max(0.,1.-r2/${KS * KS}),b=max(0.,1.-r2/${KW * KW});a=a*a*a;b=b*b;vec2 q=vA.zw+vec2(vF.x*vD.x+vF.z*vD.y,vF.y*vD.x+vF.w*vD.y);vec2 w=vA.xy+vD-uAf.xy;q-=vec2(w.x*uAf.z+w.y*uAf.w,-w.x*uAf.w+w.y*uAf.z)+uAg.xy;o0=vec4(q*a,a,vB.x*a);o1=vec4(b,vB.y*a,vB.z*a,0.);}`;
+void main(){float zz=fract(vB.w);float r2=dot(vD,vD),a=max(0.,1.-r2/${KS * KS}),b=max(0.,1.-r2/${KW * KW});a=a*a*a*zz;b=b*b*zz;vec2 q=vA.zw+vec2(vF.x*vD.x+vF.z*vD.y,vF.y*vD.x+vF.w*vD.y);vec2 w=vA.xy+vD-uAf.xy;q-=vec2(w.x*uAf.z+w.y*uAf.w,-w.x*uAf.w+w.y*uAf.z)+uAg.xy;o0=vec4(q*a,a,vB.x*a);o1=vec4(b,vB.y*a,vB.z*a,0.);}`;
+// who is where: one channel for each monster, all in one go; then, for one monster, how strongly any other claims each spot
+const OF = `uniform vec4 uAf,uAg; in vec2 vD; flat in vec4 vA,vF,vB; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
+void main(){float a=max(0.,1.-dot(vD,vD)/${KS * KS});a=a*a*a*fract(vB.w);int k=int(vB.w);vec4 h=vec4(equal(ivec4(k%4),ivec4(0,1,2,3)))*a;k/=4;o0=k==0?h:vec4(0.);o1=k==1?h:vec4(0.);o2=k==2?h:vec4(0.);o3=k==3?h:vec4(0.);}`;
+const CV = `uniform vec4 uBox; layout(location=0) in vec2 aP; out vec2 vW; void main(){vW=uBox.xy+uBox.zw*(aP*.5+.5);gl_Position=vec4(aP,0.,1.);}`;
+const CF = `uniform sampler2D uO0,uO1,uO2,uO3; uniform vec4 uOB; uniform int uId; in vec2 vW; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+float mx(vec4 v,int k){if(uId/4==k)v*=vec4(notEqual(ivec4(uId%4),ivec4(0,1,2,3)));return max(max(v.x,v.y),max(v.z,v.w));}
+void main(){vec2 t=(vW-uOB.xy)/uOB.zw;o0=vec4(0.);o1=vec4(0.,0.,0.,max(max(mx(texture(uO0,t),0),mx(texture(uO1,t),1)),max(mx(texture(uO2,t),2),mx(texture(uO3,t),3))));}`;
 const BV = `uniform mat4 uVP; uniform vec4 uBox; layout(location=0) in vec2 aP; out vec2 vT,vW; void main(){vT=aP*.5+.5;vW=uBox.xy+uBox.zw*vT;gl_Position=uVP*vec4(vW,0.,1.);}`;
 const BF = LIB + `
-uniform sampler2D uF0,uF1,uShape; uniform vec4 uBox,uM,uM2,uMo,uE[4]; uniform vec3 uTint,uHot2; uniform vec4 uFS,uAf,uAg; uniform float uR,uHeat,uAng,uPx; in vec2 vT,vW; out vec4 o;
+uniform sampler2D uF0,uF1,uShape; uniform vec4 uBox,uM,uM2,uMo,uE[4]; uniform vec3 uTint,uHot2; uniform vec4 uFS,uAf,uAg; uniform float uR,uHeat,uAng,uPx,uLid; in vec2 vT,vW; out vec4 o;
 // uM: mouth stretch x,y, droop, open  uM2: smile,teeth,blush,wobble  uMo: mouth x,y,angle,size
 float wide_; vec4 a_; vec4 b_;
-vec2 q_;
+vec2 q_; float smin_(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float phi(vec2 t){
   vec4 a=texture(uF0,t),b=texture(uF1,t);a_=a;b_=b;if(a.z<.03)return -.5;vec2 w0=uBox.xy+uBox.zw*t/uFS.xy-uAf.xy;q_=(a.xy/a.z+vec2(w0.x*uAf.z+w0.y*uAf.w,-w0.x*uAf.w+w0.y*uAf.z)+uAg.xy)/uR;vec2 q=q_;float m=smoothstep(.12,.88,a.w/a.z);
   float co=texture(uShape,(q-vec2(${HR[0]},${HR[1]}))/${HR[2]}).r*uR*uR;
   float w=b.x*${(.0250 * 3 / (Math.PI * KW * KW)).toFixed(5)},e=a.z-.75,ho=e<0.?e*.22:.34*(1.-exp(-e*.8))*(.35+.95*smoothstep(.25,1.05,w));
-  return mix(co,ho,m);}
+  float f=mix(co,ho,m); if(f<=-.05)return f;
+  // pressed against a neighbour: both flatten along one shared border instead of lying over each other
+  float c=(a.z-b.w+.11)*.34+(1.-smoothstep(.02,.22,b.w)); f=smin_(f,c,.05);
+  // and against the glass, the floor and the press
+  vec2 W=uBox.xy+uBox.zw*t/uFS.xy; if(W.y<6.6){vec2 d=vec2(abs(W.x)-2.23,.77-W.y);float g=.80-length(max(d,0.))-min(max(d.x,d.y),0.);f=smin_(f,(g+.05)*.9,.05);} f=smin_(f,(uLid-W.y+.02)*1.1,.04);
+  return f;}
 void main(){
   vec2 t=vT*uFS.xy,uTx=uFS.zw,sz=uBox.zw/uFS.xy; // field spots per unit
   float f1=phi(t+vec2(uTx.x,0.)),f2=phi(t-vec2(uTx.x,0.)),f3=phi(t+vec2(0.,uTx.y)),f4=phi(t-vec2(0.,uTx.y)),f=phi(t); vec4 a=a_,b=b_; if(a.z<.03||f<-.05)discard; vec2 g=vec2((f1-f2)/(uTx.x*sz.x),(f3-f4)/(uTx.y*sz.y))*.5;
@@ -51,6 +63,7 @@ void main(){
       float te=9.; if(uM2.y>2.5){te=min(max(abs(abs(q.x)-.56)-.12*(1.-(q.y-lo)/.62),q.y-lo-.55),te);} else if(uM2.y>1.5){float z=abs(fract(q.x*2.6+.5)-.5)/2.6;te=max(z-.17*(1.-(up-q.y)/.42),up-q.y-.36);} else if(uM2.y>.5){te=max(abs(abs(q.x)-.135)-.115,up-q.y-.3*min(1.,uM.w*1.5+.25));}
       float show=uM2.y>2.5?1.:in_; mc=mix(mc,vec3(1.,.97,.9)*(.8+.2*N.y),show*smoothstep(px,-px,te)); mc+=env(reflect(-V,N),1.)*.03; c=mix(c,mc,mm); } }
   c=mix(min(c,T*.9+.12),c,smoothstep(.02,.16,z)); // no stray glints on the very rim
+  c*=1.-.45*smoothstep(.12,.5,b.w)*(1.-smoothstep(.0,.34,a.z-b.w)); // a soft shade where two press together
   o=vec4(outc(c)*al,al);
 }`;
 // eyes: flat cards that light themselves like balls
@@ -68,8 +81,8 @@ export async function create(cv, load) {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
   const prog = (v, f, d = '') => { const p = gl.createProgram(), a = sh(gl.VERTEX_SHADER, COMMON + v), b = sh(gl.FRAGMENT_SHADER, COMMON + d + f); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); return { p, a, b }; };
   const D0 = '#define GLIT 0.\n', plain = D0 + '#define SUGAR 0.\n';
-  const P = { plate: prog(QUAD, PLATEF, plain), front: prog(QUAD, FRONTF, plain), glow: prog(GLV, GLF), field: prog(FV, FF), body: prog(BV, BF, plain), sugar: prog(BV, BF, D0 + '#define SUGAR 1.\n'), stars: prog(BV, BF, '#define GLIT 1.\n#define SUGAR 0.\n'), eye: prog(EV, EF, plain), lid: prog(LV, LF), sp: prog(SPV, SPF) };
-  const unit = { uPlate: 0, uEnv: 1, uGlow: 2, uHot: 3, uFront: 4, uF0: 5, uF1: 6, uShape: 7, uTex: 8 };
+  const P = { plate: prog(QUAD, PLATEF, plain), front: prog(QUAD, FRONTF, plain), glow: prog(GLV, GLF), field: prog(FV, FF), own: prog(FV, OF), claim: prog(CV, CF), body: prog(BV, BF, plain), sugar: prog(BV, BF, D0 + '#define SUGAR 1.\n'), stars: prog(BV, BF, '#define GLIT 1.\n#define SUGAR 0.\n'), eye: prog(EV, EF, plain), lid: prog(LV, LF), sp: prog(SPV, SPF) };
+  const unit = { uPlate: 0, uEnv: 1, uGlow: 2, uHot: 3, uFront: 4, uF0: 5, uF1: 6, uShape: 7, uTex: 8, uO0: 9, uO1: 10, uO2: 11, uO3: 12 };
   for (const k in P) { const q = P[k]; if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) throw Error(k + ': ' + gl.getProgramInfoLog(q.p) + gl.getShaderInfoLog(q.a) + gl.getShaderInfoLog(q.b)); q.u = {}; for (let i = 0, n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i < n; i++) { const nm = gl.getActiveUniform(q.p, i).name.replace('[0]', ''); q.u[nm] = gl.getUniformLocation(q.p, nm); } gl.useProgram(q.p); for (const t in unit) if (q.u[t]) gl.uniform1i(q.u[t], unit[t]); }
   const par = (f, w, m) => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, m ? gl.LINEAR_MIPMAP_LINEAR : f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
   const tex = (u, im, w = gl.CLAMP_TO_EDGE) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); par(gl.LINEAR, w, true); return t; };
@@ -90,6 +103,8 @@ export async function create(cv, load) {
   const V = view(); let VP, crop, pw, ph, gw, gh, time = 0, glowT, f0, f1; const glowF = gl.createFramebuffer(), fF = gl.createFramebuffer();
   const FW = 256, FH = 400; f0 = blank(5, FW, FH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT); f1 = blank(6, FW, FH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, f0, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, f1, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error('field target');
+  const OB = [-3.7, -.5, 7.4, 11.4], OW = 192, OH = 296, oT = [0, 1, 2, 3].map(i => blank(9 + i, OW, OH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT)), oF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, oF);
+  oT.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers([0, 1, 2, 3].map(i => gl.COLOR_ATTACHMENT0 + i)); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error('claim target');
   const use = p => { gl.useProgram(p.p); const u = p.u; if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, VP); if (u.uCrop) gl.uniform4fv(u.uCrop, crop); if (u.uRes) gl.uniform2f(u.uRes, pw, ph); if (u.uEye) gl.uniform3fv(u.uEye, EYE); if (u.uTime) gl.uniform1f(u.uTime, time); if (u.uK) gl.uniform1f(u.uK, 1); if (u.uMood) gl.uniform3f(u.uMood, 1, 1, 1); if (u.uHeat) gl.uniform1f(u.uHeat, heat); return u; };
   let heat = 0;
   function resize(w, h, dpr) {
@@ -108,21 +123,25 @@ export async function create(cv, load) {
     for (const m of mon) { const c = KINDS[m.k].tint; for (let i = m.s; i < m.s + m.n; i += 2) I.glow.put(X[i], Y[i], 0, 1.7, c[0] * c[0] * .034, c[1] * c[1] * .034, c[2] * c[2] * .034, .034); }
     use(P.glow); I.glow.draw(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); bind(2, glowT);
     gl.disable(gl.BLEND); use(P.plate); quad(); gl.enable(gl.BLEND);
-    I.field.n = 0; for (const m of mon) { m.i0 = I.field.n; for (let i = m.s; i < m.s + m.n; i++) { const o = i * 4; I.field.put(X[i], Y[i], QX[i], QY[i], F[o], F[o + 1], F[o + 2], F[o + 3], M[i], Math.min(1, C[i] * .45), T[i], 0); } }
+    I.field.n = 0; let mi = 0; for (const m of mon) { m.ch = mi++ % 16; m.i0 = I.field.n; for (let i = m.s; i < m.s + m.n; i++) { const o = i * 4; I.field.put(X[i], Y[i], QX[i], QY[i], F[o], F[o + 1], F[o + 2], F[o + 3], M[i], Math.min(1, C[i] * .45), T[i], m.ch + Math.min(.998, Z[i])); } }
     gl.bindBuffer(gl.ARRAY_BUFFER, I.field.b); I.field.up();
+    for (let i = 0; i < 4; i++) bind(9 + i, null); gl.bindFramebuffer(gl.FRAMEBUFFER, oF); gl.viewport(0, 0, OW, OH); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE);
+    { const u = use(P.own); gl.uniform4fv(u.uBox, OB); gl.bindVertexArray(I.field.va); gl.bindBuffer(gl.ARRAY_BUFFER, I.field.b); for (let i = 0; i < 3; i++) gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 48, i * 16); if (I.field.n) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, I.field.n); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (let i = 0; i < 4; i++) bind(9 + i, oT[i]);
     for (const m of [...mon].sort((a, b) => (b.melt > .6) - (a.melt > .6))) { // runny ones first: a stray drop caught against a firm one goes behind it
       let x0 = 99, x1 = -99, y0 = 99, y1 = -99; for (let i = m.s; i < m.s + m.n; i++) { const x = X[i], y = Y[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       const pad = .42; box[0] = x0 - pad; box[1] = y0 - pad; box[2] = x1 - x0 + 2 * pad; box[3] = y1 - y0 + 2 * pad; const w = Math.min(FW, Math.ceil(box[2] * PXU)), h = Math.min(FH, Math.ceil(box[3] * PXU));
       bind(5, null); bind(6, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fF); gl.viewport(0, 0, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, Math.min(FW, w + 3), Math.min(FH, h + 3)); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); gl.blendFunc(gl.ONE, gl.ONE);
       let mx = 0, my = 0, qx = 0, qy = 0; for (let i = m.s; i < m.s + m.n; i++) { mx += X[i]; my += Y[i]; qx += QX[i]; qy += QY[i]; } const A0 = [mx / m.n, my / m.n, Math.cos(m.a), Math.sin(m.a)], A1 = [qx / m.n, qy / m.n, 0, 0];
       let u = use(P.field); gl.uniform4fv(u.uBox, box); gl.uniform4fv(u.uAf, A0); gl.uniform4fv(u.uAg, A1); gl.bindVertexArray(I.field.va); gl.bindBuffer(gl.ARRAY_BUFFER, I.field.b); for (let i = 0; i < 3; i++) gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 48, i * 16 + m.i0 * 48); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m.n);
+      u = use(P.claim); gl.uniform4fv(u.uBox, box); gl.uniform4fv(u.uOB, OB); gl.uniform1i(u.uId, m.ch); quad();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); bind(5, f0); bind(6, f1); bind(7, shapeOf(m.k));
       const k = KINDS[m.k], pr = k.sugar ? P.sugar : k.glitter ? P.stars : P.body, b = m.mouth; u = use(pr); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.uniform4fv(u.uBox, box); gl.uniform4fv(u.uAf, A0); gl.uniform4fv(u.uAg, A1); gl.uniform1f(u.uPx, 1 / (project(1, 2)[0] - project(0, 2)[0]) / pw); gl.uniform1f(u.uR, m.R); gl.uniform1f(u.uAng, m.a); gl.uniform3fv(u.uTint, k.tint); gl.uniform3fv(u.uHot2, k.hot);
-      E.fill(0); m.eyes.forEach((e, i) => E.set([e.x, e.y, e.r * (e.sc ?? 1), 1], i * 4)); gl.uniform4fv(u.uE, E);
-      gl.uniform4f(u.uMo, b.x, b.y, b.a, b.r); gl.uniform4f(u.uM, b.sx, b.sy, b.dr || 0, b.open || 0); gl.uniform4f(u.uM2, b.smile ?? .55, k.teeth, k.blush * (1 - b.m * .8), b.wob || 0); gl.uniform4f(u.uFS, w / FW, h / FH, 1 / FW, 1 / FH); quad();
+      gl.uniform4fv(u.uBox, box); gl.uniform4fv(u.uAf, A0); gl.uniform4fv(u.uAg, A1); gl.uniform1f(u.uPx, 1 / (project(1, 2)[0] - project(0, 2)[0]) / pw); gl.uniform1f(u.uR, m.R); gl.uniform1f(u.uLid, S.lid); gl.uniform1f(u.uAng, m.a); gl.uniform3fv(u.uTint, k.tint); gl.uniform3fv(u.uHot2, k.hot);
+      E.fill(0); m.eyes.forEach((e, i) => E.set([e.x, e.y, e.r * (e.sc ?? 1) * e.s, 1], i * 4)); gl.uniform4fv(u.uE, E);
+      gl.uniform4f(u.uMo, b.x, b.y, b.a, b.r * Math.max(.06, b.s)); gl.uniform4f(u.uM, Math.min(b.sx, b.fit), Math.min(b.sy, b.fiy), b.dr || 0, b.open || 0); gl.uniform4f(u.uM2, b.smile ?? .55, k.teeth, k.blush * (1 - b.m * .8), b.wob || 0); gl.uniform4f(u.uFS, w / FW, h / FH, 1 / FW, 1 / FH); quad();
     }
-    I.eye.n = 0; for (const m of mon) { const k = KINDS[m.k]; m.eyes.forEach((e, i) => { const c = Math.cos(e.a), s = Math.sin(e.a), lx = e.lx * c + e.ly * s, ly = -e.lx * s + e.ly * c; I.eye.put(e.x, e.y, 0, e.r * (e.sc ?? 1), lx, ly, 1.15 - e.lid * 1.2, -1.15 + e.low * 1.05, ...k.tint, e.a, ...k.iris, e.pu, e.full ? 1 : .94, .25 + .75 * e.m, e.j * 2.1 + e.t * .4, 0); }); }
+    I.eye.n = 0; for (const m of mon) { const k = KINDS[m.k]; m.eyes.forEach((e, i) => { const c = Math.cos(e.a), s = Math.sin(e.a), lx = e.lx * c + e.ly * s, ly = -e.lx * s + e.ly * c; I.eye.put(e.x, e.y, 0, e.r * (e.sc ?? 1) * e.s * Math.min(1, Math.max(0, e.s * 5 - .8)), lx, ly, 1.15 - e.lid * 1.2, -1.15 + e.low * 1.05, ...k.tint, e.a, ...k.iris, e.pu, e.full ? 1 : .94, .25 + .75 * e.m, e.j * 2.1 + e.t * .4, 0); }); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); use(P.eye); I.eye.draw();
     if (S.lid < 20) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const u = use(P.lid); bind(8, lidT); lid(u); }
     if (puffs.length) { gl.blendFunc(gl.ONE, gl.ONE); I.sp.n = 0; for (const p of puffs) I.sp.put(...p); use(P.sp); I.sp.draw(); }
