@@ -262,13 +262,17 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
   const boltV = gl.createVertexArray(); gl.bindVertexArray(boltV); const boltB = buf(BOLTS.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); attr(0, 3, 36, 0); attr(1, 2, 36, 12); attr(2, 3, 36, 20);
   const push = (I, ...v) => { if (I.n < I.max) I.d.set(v, I.f * I.n++); };
   const flush = I => { gl.bindBuffer(gl.ARRAY_BUFFER, I.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, I.d, 0, I.n * I.f); };
-  let VP, crop = [0, 0, 1, 1], time = 0, mood = [1, 1, 1];
+  let VP, dip = 0, cy0 = 0, flatVP, crop = [0, 0, 1, 1], time = 0, mood = [1, 1, 1];
   const use = p => { gl.useProgram(p.p); const u = p.u; if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, VP); if (u.uCrop) gl.uniform4fv(u.uCrop, crop); if (u.uRes) gl.uniform2f(u.uRes, pw, ph); if (u.uEye) gl.uniform3fv(u.uEye, tip ? tip.eye : EYE); if (u.uTime) gl.uniform1f(u.uTime, time); if (u.uK) gl.uniform1f(u.uK, K); if (u.uMood) gl.uniform3fv(u.uMood, mood); return u; };
+  // Which part of the room the screen shows. dip: how far the whole picture sits lower than while playing, in screen heights (the menu)
+  function frameUp() {
+    const [, , hx, hy] = crop, t = 12 / DIST, n = 10 * K, f = 70 * K, see = cy => mul(new Float32Array([1 / t / hx, 0, 0, 0, 0, 4 / 3 / t / hy, 0, 0, 0, cy / hy, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]), V);
+    crop[1] = Math.min(1 - hy, cy0 + dip * 2 * hy); flatVP = see(cy0); VP = VP0 = see(crop[1]); if (tip) VP = mul(VP0, tip.m);
+  }
   function resize(w, h, dpr, foot = 0) {
     last = [w, h, dpr, foot];    pw = cv.width = Math.round(w * dpr); ph = cv.height = Math.round(h * dpr);
     let hx = 3.5 / 12, hy = hx * 4 / 3 * h / w; if (hy < .722) { hy = .722; hx = hy * .75 * w / h; } if (hx > 1) { hy /= hx; hx = 1; } hy = Math.min(hy, .985); hx = hy * .75 * w / h;
-    const bottom = -2.35 - Math.max(0, hy - .722) * 3.6, cy = Math.max(-1 + hy, Math.min(1 - hy, (bottom - 5.5) / 9 + hy - foot * 2 * hy / h)); crop = [0, cy, hx, hy];
-    const t = 12 / DIST, n = 10 * K, f = 70 * K, p = new Float32Array([1 / t / hx, 0, 0, 0, 0, 4 / 3 / t / hy, 0, 0, 0, cy / hy, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]); VP = VP0 = mul(p, V); if (tip) VP = mul(VP0, tip.m);
+    const bottom = -2.35 - Math.max(0, hy - .722) * 3.6, cy = Math.max(-1 + hy, Math.min(1 - hy, (bottom - 5.5) / 9 + hy - foot * 2 * hy / h)); cy0 = cy; crop = [0, cy, hx, hy]; frameUp();
     gw = 48; gh = Math.max(24, Math.round(48 * h / w)); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gw, gh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, glowF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, glowT, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
@@ -303,7 +307,8 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
   const quads = (p, va, I) => { if (!I.n) return; use(p); gl.bindVertexArray(va); flush(I); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, I.n); I.n = 0; };
   const full = p => { use(p); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   return {
-    gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, VP0), unproject, setReal, get real() { return on; }, realBusy: () => real?.busy() ?? 0, lifeOf: b => real?.life.get(b), pump: () => real.idle(true), meshEyes: k => mesh[k].eyes,
+    gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, flatVP), unproject, sink: v => { if (v !== dip) { dip = v; frameUp(); } }, get room() { return (1 - crop[3] - cy0) / 2 / crop[3]; }, // flat: where things are while playing
+    setReal, get real() { return on; }, realBusy: () => real?.busy() ?? 0, lifeOf: b => real?.life.get(b), pump: () => real.idle(true), meshEyes: k => mesh[k].eyes,
     frame({ t, jar, goo, drops, sprites, top, topSprites, lights, bolts, idle, planks }) {
       time = t; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);

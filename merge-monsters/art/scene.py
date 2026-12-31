@@ -154,18 +154,20 @@ marks=[]
 if KIND=='flask': # white print on the front of the glass; only in the reflections picture, so it lies over the monsters
     ink=mat('ink','#ffffff',1,emit=.42); vx,vy=NECK-(IN-RC),NY-RC; ph=math.atan2(vy,vx)-math.acos(RC/math.hypot(vx,vy))
     rad=lambda y:(RC+(IN-RC)*math.cos(ph)-(y-RC)*math.sin(ph))/math.cos(ph)+T*1.1
-    def arc(y,x0,x1,h):
+    at=lambda y,f:tuple(P(rad(y)*math.sin(f)+.01*math.sin(f),y,(rad(y)+.01)*math.cos(f)))  # a spot on the glass: height, and the angle round to the right
+    def arc(y,f0,w,h):
         vs=[];fs=[];N=14
-        for i in range(N+1):
-            x=x0+(x1-x0)*i/N
-            for yy in (y-h/2,y+h/2): r=rad(yy); vs.append(tuple(P(x,yy,math.sqrt(r*r-x*x)+.01)))
+        for i in range(N+1): vs+=[at(yy,f0+w/rad(y)*i/N) for yy in (y-h/2,y+h/2)]
         for i in range(N): fs.append((2*i,2*i+2,2*i+3,2*i+1))
         me=bpy.data.meshes.new('mark'); me.from_pydata(vs,[],fs); o=bpy.data.objects.new('mark',me); sc.collection.objects.link(o); add(o,ink); marks.append(o)
-    for i in range(10): arc(1.3+i*.4,.1,.1+(.46 if i%3==0 else .24),.04)
+    F=math.radians(24)
+    for i in range(10): arc(1.2+i*1.1/3,F,.42 if i%3==0 else .22,.04)
     for i,w in enumerate(('a few','some','plenty','too many')):
-        y=1.3+i*1.2; x=.66+(.3,.29,.31,.47)[i]; r=rad(y); bpy.ops.object.text_add(location=P(x,y-.1,math.sqrt(r*r-x*x)+.03)); o=bpy.context.object; o.data.body=w; o.data.size=.3; o.data.align_x='CENTER'
+        y=1.2+i*1.1; bpy.ops.object.text_add(); o=bpy.context.object; o.data.body=w; o.data.size=.29
         if os.environ.get('FONT'): o.data.font=bpy.data.fonts.load(os.environ['FONT'])
-        o.rotation_euler=(math.pi/2-ph,0,math.asin(x/r)); bpy.ops.object.convert(target='MESH'); o=bpy.context.object; o.data.materials.clear(); add(o,ink); marks.append(o)
+        bpy.ops.object.convert(target='MESH'); o=bpy.context.object
+        for v in o.data.vertices: v.co=at(y-.1+v.co.y,F+(.5+v.co.x)/rad(y))
+        o.data.materials.clear(); add(o,ink); marks.append(o)
     for o in marks: o.hide_render=True
 if KIND=='lean': # propped up on a book, leaning left; LEAN and SHIFT must match MODES.lean in monsters.js
     LEAN=math.radians(9); SHIFT=.6
