@@ -25,7 +25,7 @@ export const GOALS = [
   ['Play the daily jar on 3 days', 'daily', null, 3, 3], ['Merge 6 in a row', 'chain', null, 6, 3], ['Make a Gala without using a power', 'pure', 6, 1, 4], ['Make an Opal', 'make', 8, 1, 4], ['Score 30,000 in one game', 'score', null, 30000, 3], ['Make a Splosh in the XXL jar', 'make', 10, 1, 4],
   ['Find 5 shinies', 'shiny', null, 5, 4], ['Make an Opal without using a power', 'pure', 8, 1, 6], ['Score 100,000 in one game', 'score', null, 100000, 4], ['Make a Rumble', 'make', 11, 1, 5], ['Make a Goldwin', 'make', 12, 1, 6], ['Set off a supernova', 'nova', null, 1, 6],
   ['Merge 60 monsters in one jar', 'jar', null, 60, 2, 'xxl'], ['Find 12 different monsters', 'found', null, 12, 2, 'pg'], ['Merge 150 monsters in one jar', 'jar', null, 150, 3], ['Merge 1,000 monsters in total', 'merged', null, 1000, 3], ['Play the daily jar on 7 days', 'daily', null, 7, 5], ['Fill 10 jars', 'filled', null, 10, 3],
-  ['Float 5 monsters with one Spritz', 'lift', null, 5, 3],
+  ['Float 10 monsters with one Spritz', 'lift', null, 10, 3],
 ];
 export const UNLOCKS = { xxl: 'XXL jar', pg: 'Playground' };
 export const LIGHTS = [

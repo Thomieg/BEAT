@@ -16,6 +16,8 @@ Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder 
 - `juicy.js`: New Graphics (the button at the top of the menu, remembered as `store.gfx` 2): the same jelly monsters, clearer and glossier, with rounder bodies, ears that trail, and light and colour passing between neighbours. It patches the shaders in `gl.js` with `sub()`, which stops with a message if the text it looks for has changed. Loaded only when switched on. A first, realistic version (0.6.8) scared Tyler and is gone; keep this one cute. Watch for `pow` of a negative number: iPhones turn that black.
 - `plasma.js`: builds the ribbons of light for Rumble's plasma globe; `gl.js` draws them.
 - `game.js`: rules, `specials()`, menu, faces and moods, input, effects, saving
+- The red line has one timer for the whole jar (`RED` in `game.js`): it fills while anybody is over the line and drains once everybody is below it. Powers and special finds stop it, but back to back only for a few seconds, otherwise firing them nonstop makes a game endless.
+- Splosh floods the jar and sorts everybody by size (`tide` in `jelly.js`); Rumble feeds up to 12 small ones to one that grows (`storm`); Spritz floats everybody smaller, anywhere in the jar.
 - Same monsters for everyone: the daily jar (by date) and every test level (by its id, or `seed` in `levels.js`) hand out one fixed row of monsters, on every try. Only the endless jars are random.
 - `extras.js`: monster bios, daily twists, achievements, room lights and the share picture
 - `phone.js`: vibration and handing over the picture. iPhone Safari has no web vibration, so a native app should set `window.nativeBuzz(ms)`.
