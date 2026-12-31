@@ -426,8 +426,8 @@ function whoAt(who, q) { // where the tail points, in pixels, and whether the bu
   if (who === 'next') { const r = $('next').getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top - 2] : null; }
   if (who === 'line') { const s = held && held.x > .3 ? -1 : held && held.x < -.3 ? 1 : whoAt.s || 1; whoAt.s = s; const [x, y] = R.project(s * M.W * .55, M.LINE); return [x * vw, y * vh - 3]; }
   const b = q.b ??= who === 'held' ? held : who === 'glow' ? jar.b.find(b => b.charge) : who === 'top' ? jar.b.filter(b => !b.merging && !b.special).sort((a, c) => c.kind - a.kind)[0] : jar.b.filter(b => b.kind === who && !b.merging && !b.stone).sort((a, c) => c.y - a.y)[0]; // whoever it starts with keeps it
-  if (!b || b.merging || (b !== held && !jar.b.includes(b)) || (who === 'held' && cool > 0)) return null;
-  const low = who === 'held', [x, y] = R.project(b.x, b.y + b.R * (low ? -1.12 : b.kind > 4 ? 1.2 : 1.45)); return [x * vw, y * vh, low];
+  if (!b || b.merging || (b !== held && !jar.b.includes(b)) || (b === held && cool > 0)) return null;
+  const low = b === held, [x, y] = R.project(b.x, b.y + b.R * (low ? -1.12 : b.kind > 4 ? 1.2 : 1.45)); return [x * vw, y * vh, low];
 }
 // A tip that points at nothing goes off to one side, now high, now low: clear of the monsters and the aiming dots, and not where the last one was.
 let spot = [1, 0]; const inLane = (q, x) => { if (!held) return false; const a = R.project(held.x, M.LINE)[0] * vw; return a > x - 7 && a < x + q.w + 7; };
@@ -439,8 +439,9 @@ function roomFor(q, two) { // two: another tip is down there, at the Next bubble
     if (c < least) { least = c; best = [x, y, side, row]; } }
   spot = [best[2], best[3]]; [q.x, q.y] = best; q.side = best[2];
 }
-const SAYS = 4; // seconds a bubble stays, unless somebody is dropped first
+const SAYS = 4, LINGER = 1.8; // seconds a bubble stays, and how much longer after a drop
 function topic() { // a whole first game: which tip fits what is going on right now
+  if (SAY[0].up && SAY[0].d && held?.special && lv.tips.some(q => !lv.seen.has(q.id) && q.say[0] === 'held' && q.when({ held: held.kind }))) SAY[0].d = LINGER; // a new special find does not wait for the last tip to go
   if (SAY[0].up && lv.tip) return { say: [lv.tip.say] }; const own = b => b.landed && !b.merging && !b.bub && b.age > .9, g = { top: jar.b.reduce((m, b) => b.special ? m : Math.max(m, b.kind), 0), drops: dropN, made: lv.made, used: lv.used, held: held?.kind, over, high: rest > 0 ? -99 : jar.b.reduce((m, b) => own(b) ? Math.max(m, b.y + b.R * .7 - M.LINE) : m, -99), glow: jar.b.some(b => b.charge && own(b)), ago: id => dropN - (lv.seen.get(id) ?? 1e9) };
   const T = lv.told !== dropN + 1 && lv.tips.find(q => !lv.seen.has(q.id) && q.when(g)) || null; if (T !== lv.tip) { lv.tip = T; lv.stepT = 0; } return T && { say: [T.say] };
 }
@@ -449,9 +450,9 @@ function talk(dt) {
   const busy = jar.pow || jar.merges.length || (lastDrop && !lastDrop.landed); // let them land and merge first
   const set = SAY.map((q, i) => {
     const [who, s] = T?.say[i] || [], key = s && lv.stage + s; let at = null;
-    if (q.up) { q.t += dt; at = on && key === q.key && (q.t < SAYS || (locked() && lv.talk[lv.step + 1]?.say[0][0] !== 'glow')) && dropN === q.n ? whoAt(who, q) : null; if (!at) { q.up = false; q.out = .16; q.e.classList.add('bye'); } }
+    if (q.up) { q.t += dt; if (q.d || dropN !== q.n) q.d += dt; const live = on && (q.d ? q.d < LINGER : key === q.key && (q.t < SAYS || (locked() && lv.talk[lv.step + 1]?.say[0][0] !== 'glow'))); at = live ? whoAt(q.who, q) : null; if (live && q.d && !at) { at = q.at; q.e.classList.add('loose'); } /* whoever it was about has merged: it stays put and points at nobody */ q.at = at; if (!at) { q.up = false; q.out = .16; q.e.classList.add('bye'); } }
     else if (q.out > 0) { if ((q.out -= dt) <= 0 || !on) { q.out = 0; q.e.hidden = true; } }
-    else if (s && key !== q.key && !busy && lv.stepT > (lv.step ? .8 : .25) + i * .9) { q.b = null; at = whoAt(who, q); if (at) { if (lv.tip) { lv.seen.set(lv.tip.id, dropN); lv.told = dropN + 1; lv.step = lv.seen.size; if (lv.tip.grace) lv.safe = dropN + lv.tip.grace; } q.key = key; q.up = true; q.t = 0; q.n = dropN; q.line = who === 'line'; q.p.textContent = s; q.e.hidden = false; q.e.className = `g${who === 'line' ? 0 : (lv.stage + lv.step + i * 2) % 4}${at[3] ? ' open' : ''}`; q.e.style.animation = 'none'; q.e.style.width = ''; const r = document.createRange(); r.selectNodeContents(q.p); const c = [...r.getClientRects()]; q.e.style.width = Math.ceil(Math.max(...c.map(r => r.right)) - Math.min(...c.map(r => r.left))) + 38 + 'px'; q.w = q.e.offsetWidth; q.h = q.e.offsetHeight; q.x = null; q.e.style.animation = ''; Sound.pop(6 + i * 2); } }
+    else if (s && key !== q.key && !busy && lv.stepT > (lv.step && who !== 'held' ? .8 : .25) + i * .9) { q.b = null; at = whoAt(who, q); if (at) { if (lv.tip) { lv.seen.set(lv.tip.id, dropN); lv.told = dropN + 1; lv.step = lv.seen.size; if (lv.tip.grace) lv.safe = dropN + lv.tip.grace; } q.key = key; q.up = true; q.t = q.d = 0; q.who = who; q.at = at; q.n = dropN; q.line = who === 'line'; q.p.textContent = s; q.e.hidden = false; q.e.className = `g${who === 'line' ? 0 : (lv.stage + lv.step + i * 2) % 4}${at[3] ? ' open' : ''}`; q.e.style.animation = 'none'; q.e.style.width = ''; const r = document.createRange(); r.selectNodeContents(q.p); const c = [...r.getClientRects()]; q.e.style.width = Math.ceil(Math.max(...c.map(r => r.right)) - Math.min(...c.map(r => r.left))) + 38 + 'px'; q.w = q.e.offsetWidth; q.h = q.e.offsetHeight; q.x = null; q.e.style.animation = ''; Sound.pop(6 + i * 2); } }
     if (!T && !q.up) q.key = null; if (!at) return null;
     q.open = !!at[3]; if (q.open) { if (q.x === null) roomFor(q, T?.say[1]?.[0] === 'next'); q.px = q.x + q.w / 2; q.low = false; return q; }
     const [px, py, low] = at, w = q.w, h = q.h, x = clamp(px - w * (px > vw / 2 ? .62 : .38), 10, vw - w - 10), y = low ? py + 19 : py - h - 19, e = q.x === null || low ? 1 : 1 - Math.exp(-dt * 16); q.x = q.x === null ? x : q.x + (x - q.x) * e; q.y = e === 1 ? y : q.y + (y - q.y) * e; q.px = px; q.low = low; return q; });
