@@ -152,7 +152,10 @@ export class Jar {
     if (k === 8) { end = 2.4; this.gy = .12; for (const o of B) { let m = null, bd = 1e9; for (const r of B) if (r !== o && r.kind === o.kind && !o.merging && !o.special && !o.stone && !r.stone) { const d = Math.hypot(r.x - o.x, r.y - o.y); if (d < bd) { bd = d; m = r; } } o.mate = m; if (m) { const a = 58 * dt; o.vx += (m.x - o.x) / bd * a; o.vy += (m.y - o.y) / bd * a; } else { o.vx *= Math.exp(-dt * 3); o.vy *= Math.exp(-dt * 3); } o.vx += Math.sin(t * 9 + o.id * 2) * dt * 16; } }
     if (k === 10) this.tide(p, dt), end = 3.9;
     if (k === 11) end = this.storm(p, dt);
-    if (k === 12) { end = 1.7; const q = p.q || (p.q = B.filter(o => !o.special && !o.merging && o !== p.b && o.kind > 0 && o.kind < 7).map(o => [(this.luck || Math.random)(), o]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(q => q[1])); if (t > .35 + p.n * .3 && p.n < q.length) { const o = q[p.n++]; if (this.b.includes(o) && !o.merging) this.on.gild?.(o, p); } }
+    if (k === 12) { // Goldwin: a ring of gold spreads, and every small one without a twin becomes a wild card where it sits (at least three, the smallest first)
+      if (!p.q) { const S = B.filter(o => !o.special && !o.merging && !o.stone && !o.bub && o !== p.b && o.kind < 6).sort((a, b) => a.kind - b.kind), one = S.filter(o => !S.some(r => r !== o && r.kind === o.kind)); for (const o of S) if (one.length < 3 && !one.includes(o)) one.push(o); p.q = one.map(o => [Math.hypot(o.x - p.x, o.y - p.y), o]).sort((a, b) => a[0] - b[0]); }
+      p.r = Math.max(0, t - .25) * this.M.LINE * 1.1; end = 1.7; while (p.n < p.q.length && p.r > p.q[p.n][0]) { const o = p.q[p.n++][1]; if (this.b.includes(o) && !o.merging) this.on.gild?.(o, p); }
+    }
     if (t >= end) { this.pow = null; this.crowd = 1; this.gx = 0; this.gy = 1; this.calm = 1.6; }
   }
   // Splosh: the jar floods, everybody floats past each other in the current to where they belong, biggest on one side and smallest on the other, and the water sets them down.

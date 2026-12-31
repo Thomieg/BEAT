@@ -17,7 +17,7 @@ Plain JS modules and raw WebGL 2, no libraries, no build step. Serve the folder 
 - `plasma.js`: builds the ribbons of light for Rumble's plasma globe; `gl.js` draws them.
 - `game.js`: rules, `specials()`, menu, faces and moods, input, effects, saving
 - The red line has one timer for the whole jar (`RED` in `game.js`): it fills while anybody is over the line and drains once everybody is below it. Powers and special finds stop it, but back to back only for a few seconds, otherwise firing them nonstop makes a game endless.
-- Splosh floods the jar and sorts everybody by size (`tide` in `jelly.js`); Rumble feeds up to 12 small ones to one that grows (`storm`); Spritz floats everybody smaller, anywhere in the jar.
+- Splosh floods the jar and sorts everybody by size (`tide` in `jelly.js`); Rumble feeds up to 12 small ones to one that grows (`storm`); Goldwin turns the small ones without a twin into wild cards that stay where they are; Spritz floats everybody smaller, anywhere in the jar.
 - Same monsters for everyone: the daily jar (by date) and every test level (by its id, or `seed` in `levels.js`) hand out one fixed row of monsters, on every try. Only the endless jars are random.
 - `extras.js`: monster bios, daily twists, achievements, room lights and the share picture
 - `phone.js`: vibration and handing over the picture. iPhone Safari has no web vibration, so a native app should set `window.nativeBuzz(ms)`.

@@ -85,7 +85,7 @@ export const WILD = 9; // Whoops
 export const POWERS = {
   3: ['Big hop', 'and it bounces like a rubber ball'], 4: ['Headbutt', 'and the jar rocks side to side'], 5: ['Huge yawn', 'and everyone gets sucked in'],
   6: ['Starlight', 'and the small ones grow'], 7: ['Lava lamp', 'and everything floats'], 8: ['Matchmaker', 'and twins fly together'],
-  10: ['Tidal wave', 'and the water sorts everyone by size'], 11: ['Lightning', 'and the small ones become one big one'], 12: ['Golden touch', 'and three monsters become wild cards'],
+  10: ['Tidal wave', 'and the water sorts everyone by size'], 11: ['Lightning', 'and the small ones become one big one'], 12: ['Golden touch', 'and small ones without a twin become wild cards'],
 };
 export const ZS = .86; // bodies are a little flatter than balls, front to back
 
