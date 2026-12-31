@@ -52,7 +52,7 @@ export class Jar {
     for (const b of B) { this.wallsNear(b); this.shape(b, dt); }
     for (const m of [...this.merges]) { const d = Math.hypot(m.a.x - m.b.x, m.a.y - m.b.y); if ((m.t > .19 && d < m.a.R * .5) || m.t > .4) { this.merges.splice(this.merges.indexOf(m), 1); this.fuse(m); } }
   }
-  pair(a, b) { return ((a.kind === b.kind && !a.special) || (a.wild && (!b.special || b.wild)) || (b.wild && !a.special)) && !(a.gilt && b.kind === 12) && !(b.gilt && a.kind === 12) && !a.bub && !b.bub && !a.stone && !b.stone && !a.merging && !b.merging && !a.held && !b.held && a.age > (a.wait || .06) && b.age > (b.wait || .06); }
+  pair(a, b) { return ((a.kind === b.kind && !a.special) || (a.wild && (!b.special || b.wild)) || (b.wild && !a.special)) && !(a.gilt && (b.gilt || b.kind === 12)) && !(b.gilt && a.kind === 12) && !a.bub && !b.bub && !a.stone && !b.stone && !a.merging && !b.merging && !a.held && !b.held && a.age > (a.wait || .06) && b.age > (b.wait || .06); }
   melt(a, b) { const m = { a, b, t: 0, kind: a.wild ? (b.wild ? 3 : b.kind) : a.kind }; a.merging = b.merging = m; this.merges.push(m); this.on.start?.(m); return m; }
   // Snork hops into a match: the one sitting there swallows him whole, and the hop is over.
   soak(me, o) { const m = this.melt(me, o), dx = o.x - me.x, dy = o.y - me.y, d = Math.hypot(dx, dy) || 1; m.home = o; m.me = me; m.nx = dx / d; m.ny = dy / d; me.w *= .2; this.poke(o, m.nx, m.ny, 3.2); this.poke(me, m.nx, m.ny, 3); this.pow = null; this.gx = 0; this.gy = 1; this.calm = 1.6; }
@@ -152,9 +152,9 @@ export class Jar {
     if (k === 8) { end = 2.4; this.gy = .12; for (const o of B) { let m = null, bd = 1e9; for (const r of B) if (r !== o && r.kind === o.kind && !o.merging && !o.special && !o.stone && !r.stone) { const d = Math.hypot(r.x - o.x, r.y - o.y); if (d < bd) { bd = d; m = r; } } o.mate = m; if (m) { const a = 58 * dt; o.vx += (m.x - o.x) / bd * a; o.vy += (m.y - o.y) / bd * a; } else { o.vx *= Math.exp(-dt * 3); o.vy *= Math.exp(-dt * 3); } o.vx += Math.sin(t * 9 + o.id * 2) * dt * 16; } }
     if (k === 10) this.tide(p, dt), end = 3.9;
     if (k === 11) end = this.storm(p, dt);
-    if (k === 12) { // Goldwin: a ring of gold spreads, and every small one without a twin becomes a wild card where it sits (at least three, the smallest first)
+    if (k === 12) { // Goldwin: a ring of gold spreads, and every small one without a twin becomes a wild card where it sits (at least three, the smallest first). Then he shivers and bursts into five more, which costs you the Goldwin
       if (!p.q) { const S = B.filter(o => !o.special && !o.merging && !o.stone && !o.bub && o !== p.b && o.kind < 6).sort((a, b) => a.kind - b.kind), one = S.filter(o => !S.some(r => r !== o && r.kind === o.kind)); for (const o of S) if (one.length < 3 && !one.includes(o)) one.push(o); p.q = one.map(o => [Math.hypot(o.x - p.x, o.y - p.y), o]).sort((a, b) => a[0] - b[0]); }
-      p.r = Math.max(0, t - .25) * this.M.LINE * 1.1; end = 1.7; while (p.n < p.q.length && p.r > p.q[p.n][0]) { const o = p.q[p.n++][1]; if (this.b.includes(o) && !o.merging) this.on.gild?.(o, p); }
+      p.r = Math.max(0, t - .25) * this.M.LINE * 1.1; end = 2.1; const me = p.b; if (t > .9 && !p.out && B.includes(me) && !me.merging) { const e = (t - .9) / .65; me.w += Math.sin(t * 52) * 34 * e * dt; this.poke(me, Math.cos(t * 23), Math.sin(t * 31), 2.2 * e); if (e > 1) { p.out = 1; this.on.burst?.(me); } } while (p.n < p.q.length && p.r > p.q[p.n][0]) { const o = p.q[p.n++][1]; if (this.b.includes(o) && !o.merging) this.on.gild?.(o, p); }
     }
     if (t >= end) { this.pow = null; this.crowd = 1; this.gx = 0; this.gy = 1; this.calm = 1.6; }
   }
