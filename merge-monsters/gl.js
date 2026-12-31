@@ -295,7 +295,7 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
       });
       const sug = b.shiny ? 0 : k.sugar || 0, glit = b.shiny ? FOIL[k.glitter] || 12 : k.glitter || 0, pr = look(sug, glit)?.body || P.body; if (pr !== was) { was = pr; u = use(pr); }
       gl.uniform1f(u.uRow, row0 + r); gl.uniform4f(u.uPos, b.x, b.y, z, b.R * sc); gl.uniform4f(u.uA, ca, sa, b.zs, 0); gl.uniform3fv(u.uTint, k.tint); gl.uniform3fv(u.uHot, k.hot); gl.uniform4fv(u.uE, E);
-      gl.uniform4f(u.uM, k.mouth[0], k.mouth[1], k.mouth[2] * F.wide, F.open); gl.uniform4f(u.uM2, F.smile, k.teeth, k.blush, F.wob); gl.uniform4f(u.uFx, sug, glit, b.flash || 0, b.hidden ? 1 : b.frost || 0);
+      gl.uniform4f(u.uM, k.mouth[0], k.mouth[1], k.mouth[2] * F.wide, F.open); gl.uniform4f(u.uM2, F.smile, F.teeth ?? k.teeth, F.blush ?? k.blush, F.wob); gl.uniform4f(u.uFx, sug, glit, b.flash || 0, b.hidden ? 1 : b.frost || 0);
       const me = b.tiny ? small(b.kind) : mesh[b.kind]; gl.bindVertexArray(me.vao); gl.drawElements(gl.TRIANGLES, me.n, gl.UNSIGNED_SHORT, 0);
     });
     gl.disable(gl.CULL_FACE);
