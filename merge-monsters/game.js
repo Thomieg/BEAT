@@ -230,8 +230,9 @@ function lvCard(why) {
 }
 // The intro never stops for a card: the old jar pops away one by one, and the next one pops up in its place.
 function nextJar() {
-  if (lv.t > .75 || jar.merges.length) return; if (jar.b.length) { if ((lv.gone = (lv.gone ?? 0) + 1) % 7 === 1) { const o = jar.b.reduce((a, b) => b.R0 < a.R0 ? b : a); jar.b = jar.b.filter(b => b !== o); splash(o.x, o.y, o.kind, 9 + o.kind * 2, 6); spark(1, o.x, o.y, o.R * 2, KINDS[o.kind].hot, .35, { a: .5 }); Sound.pop(3 + lv.gone / 7 | 0); buzz(8); lv.t = Math.max(lv.t, .2); } return; }
-  if (lv.t > 0) return; lv.gone = 0; lv.stage++; freshJar();
+  const star = lv.stages[lv.stage + 1].keep && jar.b.find(b => b.kind === lv.goal); // the winner stays when the next jar goes on from here
+  if (lv.t > .75 || jar.merges.length) return; if (jar.b.length > (star ? 1 : 0)) { if ((lv.gone = (lv.gone ?? 0) + 1) % 7 === 1) { const o = jar.b.filter(b => b !== star).reduce((a, b) => b.R0 < a.R0 ? b : a); jar.b = jar.b.filter(b => b !== o); splash(o.x, o.y, o.kind, 9 + o.kind * 2, 6); spark(1, o.x, o.y, o.R * 2, KINDS[o.kind].hot, .35, { a: .5 }); Sound.pop(3 + lv.gone / 7 | 0); buzz(8); lv.t = Math.max(lv.t, .2); } return; }
+  if (lv.t > (star ? .4 : 0)) return; lv.gone = 0; lv.stage++; const was = played; freshJar(); if (star) { jar.b = [star]; played = was; lv.stepT = 0; cool = .3; }
 }
 function freshJar() { const d = drops, f = fx; reset(false); drops = d; fx = f; cool = .8; play(true); }
 const retry = () => { closePanel(); if (jar.b.length) { for (const b of jar.b) splash(b.x, b.y, b.kind, 6, 6); Sound.pop(4); } const d = drops; reset(false); drops = d; cool = .2; play(true); };
@@ -426,7 +427,7 @@ function whoAt(who, q) { // where the tail points, in pixels, and whether the bu
 }
 const SAYS = 4; // seconds a bubble stays, unless somebody is dropped first
 function talk(dt) {
-  let T = null; const on = lv?.talk && state === 'play' && !panel; if (on) { lv.stepT += dt; const g = { drops: dropN, made: lv.made, used: lv.used, t: lv.stepT }; while ((T = lv.talk[lv.step]) && T.til(g)) { lv.step++; g.t = lv.stepT = 0; } } talkT += dt;
+  let T = null; const on = lv?.talk && state === 'play' && !panel; if (on) { lv.stepT += dt; const g = { top: jar.b.reduce((m, b) => b.special ? m : Math.max(m, b.kind), 0), drops: dropN, made: lv.made, used: lv.used, t: lv.stepT }; while ((T = lv.talk[lv.step]) && T.til(g)) { lv.step++; g.t = lv.stepT = 0; } } talkT += dt;
   const busy = jar.pow || jar.merges.length || (lastDrop && !lastDrop.landed); // let them land and merge first
   const set = SAY.map((q, i) => {
     const [who, s] = T?.say[i] || [], key = s && lv.stage + s; let at = null;
