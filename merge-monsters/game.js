@@ -280,7 +280,7 @@ let gfxBusy = false; const paintGfx = () => { const b = $('b-gfx'); b.setAttribu
 async function gfx(v = !R.real) {
   if (gfxBusy || v === R.real) return; gfxBusy = true; paintGfx(); const b = $('b-gfx'); b.style.setProperty('--p', 0);
   try { await R.setReal(v, p => b.style.setProperty('--p', p), snap); store.gfx = v ? 2 : 0; save(); sharpest(); size(); melt(900); if (v) Sound.ding(); } catch (e) { console.error(e); $('err').hidden = false; $('err').textContent = 'The new graphics did not load. Check your connection and try again.'; setTimeout(() => $('err').hidden = true, 3500); }
-  gfxBusy = false; paintGfx(); }
+  gfxBusy = false; paintGfx(); if (panel === 'splat') setTimeout(() => unsplat(), 260); } // out of the way, so the change can be seen
 function menu() { snap(); melt(450); hush(); keep(); free = false; if (lv) { lv = null; shelve(); size(); } $('hint').hidden = true; $('sign').style.visibility = ''; state = 'title'; document.body.className = ''; reset(true); show = null; $('reveal').className = ''; $('tip').hidden = true; $('hud').hidden = true; $('over').hidden = true; $('title').hidden = false; shot = null; paintMenu(); window.fresh?.(); }
 function paintCounts() { $('b-book').querySelector('small').textContent = BOOK.filter(k => store.seen.includes(k)).length + '/' + BOOK.length; $('b-goals').querySelector('small').textContent = Object.keys(store.ach).length + '/' + GOALS.length; }
 function paintMenu() { $('sign').style.visibility = 'hidden';
