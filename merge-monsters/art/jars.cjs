@@ -8,7 +8,7 @@ const { chromium } = require('playwright'), { spawn, execFileSync } = require('c
     await p.evaluate(async m => { await mm.begin(m); mm.menu(); }, m); await p.addStyleTag({ content: '#title,#cog,#sign{visibility:hidden!important}#title *{visibility:hidden!important}' }); await p.waitForTimeout(3500);
     const f = `${out}/jar-${m}.png`; await p.screenshot({ path: f });
     execFileSync('python3', ['-c', `from PIL import Image,ImageDraw
-im=Image.open('${f}').convert('RGB');w,h=im.size;s=int(h*.79);x=(w-s)//2;y=int(h*.53-s/2);im=im.crop((x,y,x+s,y+s)).resize((512,512),Image.LANCZOS).convert('RGBA');m=Image.new('L',(1024,1024));ImageDraw.Draw(m).ellipse((4,4,1020,1020),fill=255);im.putalpha(m.resize((512,512),Image.LANCZOS));im.resize((240,240),Image.LANCZOS).save('${dir}/art/jar-${m}.webp',quality=86)`]);
+im=Image.open('${f}').convert('RGB');w,h=im.size;s=int(h*.79);x=(w-s)//2;y=int(h*.596-s/2);im=im.crop((x,y,x+s,y+s)).resize((512,512),Image.LANCZOS).convert('RGBA');m=Image.new('L',(1024,1024));ImageDraw.Draw(m).ellipse((4,4,1020,1020),fill=255);im.putalpha(m.resize((512,512),Image.LANCZOS));im.resize((240,240),Image.LANCZOS).save('${dir}/art/jar-${m}.webp',quality=86)`]);
   }
   await b.close(); sv.kill();
 })();
