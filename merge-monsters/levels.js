@@ -30,7 +30,7 @@ export const LEVELS = [
       { say: [['glow', 'Some monsters have abilities. A white ring means it’s ready!']], til: g => g.used > 0 || g.t > 4.6 },
       { say: [['glow', 'Tap this Snork to see what it can do!']], til: g => g.used > 0 },
       { say: [[3, 'Missed! Two Zizis make a new Snork.']], til: g => g.made > 0 }] },
-    { safe: 30, name: 'Special finds', pic: 'g0', goal: 6, aim: 'Make a Gala', how: 'Now and then somebody special turns up. Whoops is a wild card and merges with anybody.', yay: 'That’s all you need to know. Other special finds explode, eat, dance or fizz, so keep an eye on who’s next.', row: [9, 2, 1, 1, 2, 3, 1, 9, 2, 2], jar: [[4, -1.4, 1.09], [3, 1.3, .89], [1, -.05, .53], [0, 2.5, .5]], talk: [
+    { keep: 1, safe: 30, name: 'Special finds', pic: 'g0', goal: 6, aim: 'Make a Gala', how: 'Now and then somebody special turns up. Whoops is a wild card and merges with anybody.', yay: 'That’s all you need to know. Other special finds explode, eat, dance or fizz, so keep an eye on who’s next.', row: [9, 3, 2, 1, 1, 3, 2, 9, 2, 1], jar: [[4, -.6, 1.09]], talk: [
       { say: [['held', 'I’m a special find. I merge with anybody!'], [4, 'Ooh, pick me!']], til: g => g.drops },
       { say: [['top', 'Now keep combining until you form a big purple guy with a crown!']], til: g => g.drops > 1 }] }] },
   { id: 'three', name: 'Three’s a party', pic: 'g5', need: 3, goal: 5, aim: 'Make a Mumble', sub: '3 of a kind melt', how: 'Two won’t do it here. It takes three of the same monster, all touching, to melt into the next one. Make a Mumble before the jar fills up.', odds: [.4, .74] },
