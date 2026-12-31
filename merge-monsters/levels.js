@@ -10,6 +10,7 @@
 // hp: how many cracks the egg takes   hatches: who comes out   win 'crack': the egg has to break
 // intro: the intro chapter: its stages follow each other without any card, and explain themselves with tips
 // steady: the starters keep their places until the first merge   safe: so many drops nobody can lose, the red line only makes everybody nervous   lock: nothing to drop until an ability has been used
+// tally: shows how many merges so far instead of a goal
 // keep: this stage goes on with the winner of the one before, jar is only for starting over
 // row: the first monsters handed out, after that it starts over   talk: the tips, one step after the other: { say: [[who, text], ...], til: g => when it is over }
 //   the game says these, never a monster. who: 'open' (in the free space, pointing at nothing), or what it points at: a kind in the jar (the topmost one), 'held', 'next', 'line', 'top' (the biggest) or 'glow' (someone with an ability)   g: { top: the biggest kind in the jar, drops, made: merges, used: abilities used, t: seconds this step has been up }
@@ -21,8 +22,8 @@ export const LEVELS = [
       { say: [['open', 'Two of the same monsters merge together!']], til: g => g.made > 0 },
       { say: [['open', 'Two Pips make a Bobo!'], ['next', 'This one comes next.']], til: g => g.made > 1 },
       { say: [['open', 'They only merge when they touch.']], til: g => g.made > 2 }] },
-    { calm: 1, keep: 1, name: 'Bigger and bigger', pic: 'g4', goal: 4, aim: 'Make a Tugg', how: 'Two Zizis make a Snork, and two Snorks make a Tugg. A new monster that touches its twin merges right away, so one drop can set off a whole chain.', row: [1, 1, 2, 1, 1, 2, 2], jar: [[2, .9, .7]], talk: [
-      { say: [['open', 'Keep combining until you form a big blue guy with horns!']], til: g => g.top > 3 }] },
+    { calm: 1, keep: 1, safe: 40, tally: 1, name: 'Bigger and bigger', pic: 'g5', goal: 5, aim: 'Keep merging', how: 'Just play. Two of the same always make the next one up, and a new monster that touches its twin merges right away, so one drop can set off a whole chain.', row: [1, 1, 2, 1, 0, 0, 2, 3, 1, 2, 1, 2], jar: [[2, .9, .7]], talk: [ // free play: nobody is told that a Mumble ends it
+      { say: [['open', 'Keep going and see how many you can combine!']], til: g => g.made > 1 }] },
     { calm: 1, steady: 1, safe: 25, name: 'The red line', pic: 'g8', goal: 8, aim: 'Make an Opal', how: 'If anybody sits above the red line for a few seconds, the jar is full and it’s over. Merging makes room.', row: [0, 2, 0, 2, 2, 1], jar: [[7, -1.46, 1.59], [6, 1.67, 1.35], [5, -1.7, 4.61], [4, .5, 3.65], [3, .35, 5.61], [2, -.98, 6.48]], talk: [
       { say: [['line', 'Stay below\nthe red line!']], til: g => g.drops },
       { say: [[6, 'Look how uncomfortable this one is! Combine some monsters to make room!']], til: g => g.made > 0 }] },
