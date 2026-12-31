@@ -12,7 +12,7 @@
 // keep: this stage goes on with the winner of the one before, jar is only for starting over
 // row: the first monsters handed out, after that it starts over   talk: the speech bubbles, one step after the other: { say: [[who, text], ...], til: g => when it is over }
 //   who: a kind in the jar (the topmost one), 'held', 'next', 'line' or 'glow' (someone with an ability)   g: { top: the biggest kind in the jar, drops, made: merges, used: abilities used, t: seconds this step has been up }
-// state 'glow': starts with its ability ready
+// state 'glow': starts with its ability ready   a fifth number in jar: how far it leans, less than 0 is to the right
 export const EGG = 18;
 export const LEVELS = [
   { id: 'intro', intro: 1, name: 'Intro chapter', pic: 'g0', aim: 'Learn it in five little jars', stages: [
@@ -26,8 +26,9 @@ export const LEVELS = [
     { calm: 1, name: 'The red line', pic: 'g8', goal: 8, aim: 'Make an Opal', how: 'If anybody sits above the red line for a few seconds, the jar is full and it’s over. Merging makes room.', yay: 'Look at all that room. Merging is how you stay below the line.', row: [2, 0, 1, 1], jar: [[7, -1.46, 1.59], [6, 1.67, 1.35], [5, -1.7, 4.61], [4, .5, 3.65], [3, .35, 5.61], [2, -.98, 6.48]], talk: [
       { say: [['line', 'Stay below\nthe red line!']], til: g => g.t > 4 || g.drops },
       { say: [[2, 'Quick, make some room! Drop it on me.']], til: g => g.made > 0 }] },
-    { calm: 0, name: 'Tap the glow', pic: 'g8', goal: 4, aim: 'Make a Tugg', how: 'A glowing monster has an ability. Tap it to use it, once. Every bigger monster has a different one.', yay: 'That was Matchmaker: Opal pulls twins together. From Snork up, everybody has an ability of their own.', row: [0, 1, 1, 2], jar: [[8, 0, 2.02, 'glow'], [1, -2.45, .55], [1, 2.45, .55], [2, -2.1, 3.6], [3, 1.9, 3.9]], talk: [
-      { say: [['glow', 'I’m glowing, so I have an ability. Tap me!']], til: g => g.used > 0 }] },
+    { calm: 0, name: 'Tap the glow', pic: 'g4', goal: 4, aim: 'Make a Tugg', how: 'From Snork up, everybody has an ability. When they glow, tap them to use it, once. Snork does a big hop, in the direction it’s leaning.', row: [2, 2, 1, 1], jar: [[5, 0, 1.31], [3, -2.1, .89, 'glow', -.25], [3, 2.1, .89]], talk: [
+      { say: [['glow', 'I’m glowing! Tap me and I’ll hop to my twin.']], til: g => g.used > 0 },
+      { say: [[3, 'Missed! Two Zizis make a new Snork.']], til: g => g.made > 0 }] },
     { calm: 0, name: 'Special finds', pic: 'g5', goal: 7, aim: 'Make a Molto', how: 'Now and then somebody special turns up. Whoops is a wild card and merges with anybody.', yay: 'That’s all you need to know. Other special finds explode, eat, dance or fizz, so keep an eye on who’s next.', row: [9, 0, 1], jar: [[6, 1.4, 1.54], [5, -1.35, 1.31], [0, -.1, 3.4], [2, 2.2, 3.7]], talk: [
       { say: [['held', 'I’m a special find. I merge with anybody!'], [5, 'Ooh, pick me!']], til: g => g.made > 0 }] }] },
   { id: 'three', name: 'Three’s a party', pic: 'g5', need: 3, goal: 5, aim: 'Make a Mumble', sub: '3 of a kind melt', how: 'Two won’t do it here. It takes three of the same monster, all touching, to melt into the next one. Make a Mumble before the jar fills up.', odds: [.4, .74] },
