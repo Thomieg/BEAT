@@ -374,17 +374,20 @@ function from() { const u = navigator.userAgent, os = u.match(/(?:iPhone )?OS (\
 const note = () => `Jar of Weirdos feedback\n\n${$('tellW').value.trim()}\n\n${from()}${lvLines(1).map((s, i) => (i ? '\n' : '\n\nLevels:\n') + s).join('')}`;
 const TELL = sheet() ? 'It goes straight to the person who makes this game.' : 'Pick Messages or Mail, then whoever gave you the game.';
 // Ratings and comments on levels, each as its own row, once the card or page they were made on is left. Again only if they change
-let sending = false;
+let sending = false; const bestOf = id => Math.min(store.lv?.[id] || 1e9, store.ch?.[id] || 1e9) % 1e9, code = () => { if (!store.code) { store.code = 'P' + (1e5 + Math.random() * 9e5 | 0).toString(36).toUpperCase().slice(-4); save(); } return store.code; }; // code: a random name for this phone, so that two comments from one person don't look like two people
+const lvNamed = id => LEVELS.find(q => q.id === id) || { id, name: store.xl?.[id] || 'Somebody’s level', mine: 1 };
+// Somebody left a level they tried but never won (Tyler: so he hears about the ones that are too hard too)
+function leftLv(l) { if (BUILD || !sheet() || state === 'won' || won1(l.id) || !(dropN || l.miss) || !store.lvT?.[l.id]) return; (store.quit ??= {})[l.id] = dropN || ''; save(); setTimeout(sendLv, 300); }
+const won1 = id => store.lv?.[id] != null || store.ch?.[id] != null;
 async function sendLv() {
   if (BUILD || sending || !sheet()) return; sending = true; const sent = store.sent ??= {}, V = store.lvR || {}, C = store.lvC || {};
-  for (const id of new Set([...Object.keys(V), ...Object.keys(C)])) {
-    const rate = V[id]?.[0] ?? '', say = C[id] || '', was = rate + '|' + say, l = LEVELS.find(q => q.id === id) || { id, name: store.xl?.[id] || 'Somebody’s level', mine: 1 }; if (was === '|' || sent[id] === was) continue;
-    const b = Math.min(store.lv?.[id] || 1e9, store.ch?.[id] || 1e9) % 1e9, n = store.lvT?.[id];
-    if (!await post({ say, rate, level: `${l.name} (${placeOf(l)})`, from: `${b ? `best ${b} drops, ` : ''}${n ? `${n} ${n === 1 ? 'try' : 'tries'}, ` : ''}${from()}` })) break; sent[id] = was; save();
+  for (const id of new Set([...Object.keys(V), ...Object.keys(C), ...Object.keys(store.quit || {})])) {
+    const rate = V[id]?.[0] ?? '', say = C[id] || '', was = rate + '|' + say, l = lvNamed(id), won = won1(id), quit = !won && store.quit?.[id] != null; if (!quit && (was === '|' || sent[id] === was)) { delete store.quit?.[id]; continue; }
+    if (!await post({ say, rate, level: `${l.name} (${placeOf(l)})`, result: won ? 'Won' : quit ? 'Gave up' : 'Not won yet', tries: store.lvT?.[id], drops: won ? bestOf(id) || '' : store.quit?.[id], player: code(), from: from() })) break; sent[id] = was; delete store.quit?.[id]; save();
   } sending = false;
 }
 async function tell() { Sound.unlock(); if (!$('tellW').value.trim() && !lvLines(1).length) { Sound.pop(1); $('tellS').textContent = 'Type something first!'; $('tellW').focus(); return; } const text = note(), done = s => { Sound.pop(7); $('tellGo').firstChild.textContent = s; $('tellS').textContent = s === 'Copied!' ? 'Now paste it in a message to whoever gave you the game.' : 'Thank you! That really helps.'; };
-  if (sheet() && $('tellW').value.trim()) { const b = $('tellGo'); if (b.disabled) return; b.disabled = true; const ok = await post({ say: $('tellW').value.trim(), level: 'Feedback', from: from() }); b.disabled = false; if (ok) { delete store.say; save(); $('tellW').value = ''; done('Sent!'); return; } }
+  if (sheet() && $('tellW').value.trim()) { const b = $('tellGo'); if (b.disabled) return; b.disabled = true; const ok = await post({ say: $('tellW').value.trim(), level: 'Feedback', player: code(), from: from() }); b.disabled = false; if (ok) { delete store.say; save(); $('tellW').value = ''; done('Sent!'); return; } }
   if (navigator.share) try { await navigator.share({ text }); delete store.say; save(); done('Sent!'); return; } catch (e) { if (e.name === 'AbortError') return; } // closed the sheet: their words stay put
   try { await navigator.clipboard.writeText(text); done('Copied!'); } catch { const w = $('tellW'), v = w.value; w.value = text; w.focus(); w.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { } w.value = v; if (ok) done('Copied!'); else $('tellS').textContent = 'That did not work here. Please take a screenshot instead.'; } }
 let shoutA = null; function shout(s) { const c = $('chain'), on = shoutA?.playState === 'running' && shoutA.currentTime < 800; c.textContent = s; shoutA?.cancel(); shoutA = c.animate(on ? [{ opacity: 1, transform: 'scale(1.14)' }, { opacity: 1, transform: 'scale(1)', offset: .2 }, { opacity: 1, offset: .75 }, { opacity: 0, transform: 'translateY(-20px)' }] : [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)', offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 0, transform: 'translateY(-20px)' }], { duration: 1100, easing: 'ease-out' }); }
@@ -436,7 +439,7 @@ function hush() { clearTimeout(toastT); toasts = []; nextToast(); }
 const sharpest = () => { dpr = Math.min(store.gd || 2.25, devicePixelRatio || 1); sharp = false; Object.assign(feel, R.real ? { k: 480, d: 5.2 } : { k: 760, d: 8.5 }); meter = null; slowFrames = 0; };
 // Switches between the look everybody gets (juicy.js) and the plain one. Only for tests now: mm.gfx(true or false)
 async function gfx(v = !R.real) { await R.setReal(v, () => { }, snap); sharpest(); size(); melt(900); } // for testing: the plain look from before, which only a phone that can't manage the real one gets to see
-function menu() { snap(); melt(450); hush(); keep(); free = false; if (lv) { lv = null; shelve(); size(); } $('hint').hidden = true; $('sign').style.visibility = ''; state = 'title'; document.body.className = ''; $('cog').className = ''; reset(true); show = null; $('reveal').className = ''; $('tip').hidden = true; $('hud').hidden = true; $('over').hidden = true; $('title').hidden = false; shot = null; paintMenu(); window.fresh?.(); }
+function menu() { snap(); melt(450); hush(); keep(); free = false; if (lv) { leftLv(lv); lv = null; shelve(); size(); } $('hint').hidden = true; $('sign').style.visibility = ''; state = 'title'; document.body.className = ''; $('cog').className = ''; reset(true); show = null; $('reveal').className = ''; $('tip').hidden = true; $('hud').hidden = true; $('over').hidden = true; $('title').hidden = false; shot = null; paintMenu(); window.fresh?.(); }
 function paintCounts() { for (const p of ['b-', 'm-']) { $(p + 'book').querySelector('small').textContent = BOOK.filter(k => store.seen.includes(k)).length + '/' + BOOK.length; $(p + 'goals').querySelector('small').textContent = Object.keys(store.ach).length + '/' + GOALS.length; } }
 function paintMenu() { $('sign').style.visibility = 'hidden';
   { const r = store.run.classic; $('b-classic').querySelector('small').textContent = r ? 'Score so far: ' + r.score.toLocaleString() : best('classic') ? 'Best ' + best('classic').toLocaleString() : 'The original jar'; $('n-classic').hidden = !r; }
