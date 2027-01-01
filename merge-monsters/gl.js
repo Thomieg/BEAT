@@ -219,9 +219,14 @@ const PLANKF = LIB + `in vec2 vU; flat in vec4 vCo,vT; out vec4 o; void main(){
   c*=uMood;float al=a+(1.-a)*sh;o=vec4(outc(c)*a,al)*vCo.a;}`;
 const GOOV = `uniform mat4 uVP; uniform vec4 uBox; layout(location=0) in vec2 aP; out vec3 vW; void main(){vW=vec3(uBox.xy+aP*uBox.zw,1.5);gl_Position=uVP*vec4(vW,1.);}`;
 const GOOF = LIB + `uniform mat4 uVP; uniform vec4 uS1,uS2; uniform vec3 uTint,uHot; uniform vec4 uFx; in vec3 vW; out vec4 o;
-float mp(vec3 p){vec3 a=p-vec3(uS1.xy,0.),b=p-vec3(uS2.xy,0.);a.z/=.9;b.z/=.9;float d1=length(a)-uS1.z,d2=length(b)-uS2.z,k=uS1.w,h=max(k-abs(d1-d2),0.)/k;float rp=sin(p.x*5./uS1.z+uTime*20.)*sin(p.y*5./uS1.z-uTime*17.)*.02*uS1.z;return (min(d1,d2)-h*h*k*.25+rp)*.92;}
-void main(){vec3 rd=normalize(vW-uEye),p=vW+rd*(-1.5);if(mp(vec3((vW-rd*(vW.z/rd.z)).xy,0.))>.16*uS1.z)discard; /* most of the box is empty */ float t=0.,d=1.,md=9.;for(int i=0;i<28;i++){d=mp(p+rd*t);md=min(md,d);if(d<.006||t>6.)break;t+=d;}
-  if(d>.03)discard;p+=rd*t;vec2 e=vec2(.01,0.);vec3 N=normalize(vec3(mp(p+e.xyy)-mp(p-e.xyy),mp(p+e.yxy)-mp(p-e.yxy),mp(p+e.yyx)-mp(p-e.yyx)));
+// Two balls melting into one. Everything is worked out with z stretched, so that the flattened monsters are round. Big merges fill a third of the screen, so every step counts:
+// the ray starts right where it meets the balls, a few steps find the skin, and its slope comes straight from the formula.
+vec3 sN; float mp(vec3 p){vec3 a=p-vec3(uS1.xy,0.),b=p-vec3(uS2.xy,0.);float la=length(a),lb=length(b),d1=la-uS1.z,d2=lb-uS2.z,k=uS1.w,h=max(k-abs(d1-d2),0.)/k,f=5./uS1.z,A=.02*uS1.z;
+  vec2 q=vec2(p.x*f+uTime*20.,p.y*f-uTime*17.),s=sin(q);sN=mix(a/la,b/lb,d1<d2?h*.5:1.-h*.5);sN.xy+=A*f*s.yx*cos(q);return (min(d1,d2)-h*h*k*.25+s.x*s.y*A)*.92;}
+float hit(vec3 o,vec3 d,vec4 s){o-=s.xyz;float a=dot(d,d),b=dot(o,d),h=b*b-a*(dot(o,o)-s.w*s.w);return h<0.?99.:(-b-sqrt(h))/a;}
+void main(){vec3 rd=normalize(vW-uEye),sc=vec3(1.,1.,1./.9),p=vW*sc,rs=rd*sc;float g=uS1.w*.25+.02*uS1.z,t=min(hit(p,rs,vec4(uS1.xy,0.,uS1.z+g)),hit(p,rs,vec4(uS2.xy,0.,uS2.z+g))),d=1.;if(t>90.)discard;
+  for(int i=0;i<14;i++){d=mp(p+rs*t);if(d<.006||t>8.)break;t+=d;}
+  if(d>.03)discard;vec3 N=normalize(sN*sc);p=vW+rd*t;
   vec3 op=(p-vec3((uS1.xy+uS2.xy)*.5,0.))/uS1.z;gW=op;vec3 c=gummy(N,-rd,op,refract(rd,N,.74),uTint,uHot,uS1.z,1.,SUGAR,GLIT);c+=uHot*uFx.z*.5;
   vec4 q=uVP*vec4(p,1.);gl_FragDepth=q.z/q.w*.5+.5;o=vec4(outc(c),1);}`;
 const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let v = 0; for (let k = 0; k < 4; k++) v += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = v; } return o; };
@@ -320,7 +325,7 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
   const full = p => { use(p); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   return {
     gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, flatVP), unproject, sink: (v, q) => { if (v !== dip || q !== near) { dip = v; near = q; frameUp(); } }, menuY: (y, d) => project(0, y, 0, see(lens(1, d)))[1], get room() { return (1 - base[1] - cy0) / 2 / base[1]; }, // flat: where things are while playing
-    hone, setReal, get real() { return on; }, realBusy: () => real?.busy() ?? 0, lifeOf: b => real?.life.get(b), pump: () => real.idle(true), meshEyes: k => mesh[k].eyes,
+    hone, setReal, get real() { return on; }, realBusy: () => real?.busy() ?? 0, lifeOf: b => real?.life.get(b), pump: () => on ? real.idle(true) : build(true), meshEyes: k => mesh[k].eyes,
     frame({ t, jar, goo, drops, sprites, top, topSprites, lights, bolts, idle, planks }) {
       time = t; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -328,8 +333,8 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
       glowI.n = 0; for (const b of jar) push(glowI, b.x, b.y, 0, b.R, ...(KINDS[b.kind].glow || KINDS[b.kind].tint).map(v => v * v), .7); for (const l of lights) push(glowI, ...l); quads(P.glow, glowV, glowI);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowT); gl.disable(gl.BLEND);
       gl.clear(gl.DEPTH_BUFFER_BIT); full(on ? real.P.plate : P.plate); if (planks?.length) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); plI.n = 0; for (const d of planks) push(plI, ...d); quads(P.plank, plVa, plI); gl.disable(gl.BLEND); } gl.enable(gl.DEPTH_TEST); if (on) real.idle(idle || !goo.length && jar.length < 2 || undefined); else build(idle);
-      bodies(jar.slice(0, 229), 0);
       for (const g of goo) { const k = KINDS[g.kind], u = (on && real.goo(g.kind)) || use(look(k.sugar || 0, k.glitter || 0)?.goo || P.goo); const x0 = Math.min(g.x1, g.x2) - Math.max(g.r1, g.r2) * 1.95, x1 = Math.max(g.x1, g.x2) + Math.max(g.r1, g.r2) * 1.95, y0 = Math.min(g.y1, g.y2) - Math.max(g.r1, g.r2) * 1.95, y1 = Math.max(g.y1, g.y2) + Math.max(g.r1, g.r2) * 1.95; gl.uniform4f(u.uBox, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2); gl.uniform4f(u.uS1, g.x1, g.y1, g.r1, g.k); gl.uniform4f(u.uS2, g.x2, g.y2, g.r2, 0); gl.uniform3fv(u.uTint, g.tint); gl.uniform3fv(u.uHot, g.hot); gl.uniform4f(u.uFx, k.sugar || 0, k.glitter || 0, g.glow, 0); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      bodies(jar.slice(0, 229), 0); // after the goo: whatever is inside it or behind it then costs nothing
       gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); drI.n = 0; for (const d of drops) push(drI, ...d); gl.disable(gl.DEPTH_TEST); quads(P.drop, drVa, drI);
       if (bolts && BOLTS.n) { gl.blendFunc(gl.ONE, gl.ONE); use(P.bolt); gl.bindVertexArray(boltV); gl.bindBuffer(gl.ARRAY_BUFFER, boltB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, BOLTS.d, 0, BOLTS.n * 9); gl.drawArrays(gl.TRIANGLE_STRIP, 0, BOLTS.n); }
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); full(on ? real.P.front : P.front);

@@ -43,3 +43,5 @@ https://thomieg.github.io/JoM/ is served from the `JoM` repository, which holds 
 - The flask (`MODES.flask`): `neck` gives the slope; `halfAt(M, y, r)` in `monsters.js` is the room at a height, `flask()` in `jelly.js` the glass around a monster. `scene.py ... flask` renders it (set `FONT` for the print on the glass, which lives in the reflections picture). The jar pictures on the More page, `art/jar-*.webp`, are cut from the game itself by `art/jars.cjs`.
 
 Speed (0.6.53): monsters come in three mesh sizes picked by how big they are on the screen, the noise in the shaders is a small 3D texture, and nothing is drawn behind pages that hide the jar (`COVERS` in game.js). If more than about one frame in five is late, the picture gets a little softer, and sharp again if that did not help.
+
+Big merges (0.6.55): the goo between two monsters starts its ray on the balls and gets its slope from the formula, and is drawn before the monsters so whatever it hides costs nothing. `mesher.js` makes the finest shapes in a worker, and every look's shaders draw one unseen speck when ready, so the phone does not finish them in the middle of the first big merge.
