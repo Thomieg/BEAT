@@ -314,7 +314,7 @@ function chapters(at) {
       b.onclick = () => { Sound.unlock(); if (!can) { Sound.pop(1); b.animate([0, -5, 5, -3, 3, 0].map(x => ({ translate: x + 'px 0' })), 300); return; } Sound.pop(4); playCh({ c, n }); }; return b; });
     const j = document.createElement('button'); j.className = 'mini' + (shut ? '' : full ? ' todo' : ' wait'); j.setAttribute('aria-label', shut ? 'Look at the jar of ' + C.name : full ? 'Seal the jar of ' + C.name : 'The jar of this chapter, not filled yet');
     if (shut || full) { j.append(miniJar(C, shut)); if (!shut) j.insertAdjacentHTML('beforeend', '<b>Seal it!</b>'); j.onclick = () => { Sound.unlock(); Sound.pop(4); seal(c, !shut); }; } else { j.disabled = true; j.innerHTML = '<i class="sj"></i>'; }
-    return { name: C.name, line: open ? C.line : `Finish ${CHAPTERS[c - 1].name} first`, open, sum: s ? `${STAR}<span>${s}/15</span>` : '', c1: C.goo[0], c2: C.goo[1], dots, names: C.levels.map(id => LEVELS.find(q => q.id === id).name), jar: j, gone: full ? 5 : n ? C.levels.findIndex(id => !lvOk(id)) : 0 };
+    return { name: C.name, line: open ? '' : `Finish ${CHAPTERS[c - 1].name} first`, open, sum: s ? `${STAR}<span>${s}/15</span>` : '', c1: C.goo[0], c2: C.goo[1], dots, names: C.levels.map(id => LEVELS.find(q => q.id === id).name), jar: j, gone: full ? 5 : n ? C.levels.findIndex(id => !lvOk(id)) : 0 };
   });
   openPanel('chaps'); compo = chapBook($('chaps'), { pages: chapPages(list), tabs: list, at: from?.c ?? 0, cover, Sound, buzz, calm: matchMedia('(prefers-reduced-motion:reduce)').matches });
   if (at && !at.look && up && up.c !== at.c) { const b = compo; setTimeout(() => { if (panel === 'chaps' && compo === b) b.go(up.c); }, 650); } // a finished chapter: on to the next page

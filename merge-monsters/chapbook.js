@@ -12,15 +12,16 @@ const DOODLE = [
   ['<path d="M8 52h84l-6 30q-1 5-6 5H20q-5 0-6-5z"/><path d="M18 51q-1-15 11-15t11 15M43 51q-1-20 13-20t13 20M26 44v2M33 44v2M52 42v3M61 42v3M53 48q4 3 7 0M73 50l12-13M74 38l11 11"/>', 'that\u2019s all']];
 const route = P => { const p = [...P, JAR]; let d = `M${p[0]}`; for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], [x, y] = p[i], last = i === p.length - 1; d += last ? `C${a + 16} ${b + 7} ${x - 24} ${y + 8} ${x} ${y}` : `C${a + (x - a) * .1} ${b + (y - b) * .95} ${x - (x - a) * .15} ${b - 1} ${x} ${y}`; } return d; };
 const upTo = (P, n) => { const d = route(P).split('C'); return d[0] + d.slice(1, n + 1).map(s => 'C' + s).join(''); };
+const rest = (P, n) => { const d = route(P).split('C'); return n ? 'M' + [...P, JAR][n].join(' ') + d.slice(n + 1).map(s => 'C' + s).join('') : d.join('C'); }; // what is still only in pencil
 
 // pages: [{ name, line, open, sum, c1, c2, dots: [button], jar: button, gone: how far the path is inked }]
 export function chapPages(list) {
   return list.map((q, i) => {
-    const s = el('div', 'sheet' + (q.open ? '' : ' shut')); s.style.setProperty('--c1', q.c1); s.style.setProperty('--c2', q.c2);
-    s.append(el('h3', '', `<small>Chapter ${i + 1}</small><span>${q.name}</span>`), el('p', '', q.line)); if (q.sum) s.append(el('div', 'sum', q.sum));
-    s.insertAdjacentHTML('beforeend', `<svg class="goop" viewBox="0 0 200 150" aria-hidden="true"><path d="M200 22c-9 2-14 11-21 9-9-2-7-15-17-16-11 0-9 15-18 21-10 6-24-3-35 4-12 8-6 20-17 27-9 6-22-2-33 4-11 7-7 20-16 28-8 6-20 3-27 10-7 8-4 18-9 26-3 5-7 9-7 15H200zM62 44c5-1 9 3 8 8s-6 8-11 6-6-12 3-14zM22 88c3 0 6 3 5 6s-5 5-8 3-2-9 3-9zM118 12c3 0 5 3 4 6s-5 4-7 2-1-8 3-8z"/></svg><svg class="way" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${route(AT[i])}"/>${q.gone ? `<path class="ink" d="${upTo(AT[i], q.gone)}"/>` : ''}</svg><svg class="doodle" viewBox="0 0 100 100" aria-hidden="true">${DOODLE[i][0]}</svg><i class="scrawl">${DOODLE[i][1]}</i>`);
+    const s = el('div', 'sheet' + (q.open ? '' : ' shut')); s.style.setProperty('--c1', q.c1); s.style.setProperty('--c2', q.c2); s.style.setProperty('--i', i);
+    s.append(el('h3', '', `<small>Chapter ${i + 1}</small><span>${q.name}</span>`)); if (q.line) s.append(el('p', '', q.line)); if (q.sum) s.append(el('div', 'sum', q.sum));
+    s.insertAdjacentHTML('beforeend', `<svg class="goop" viewBox="0 0 200 150" aria-hidden="true"><path d="M200 22c-9 2-14 11-21 9-9-2-7-15-17-16-11 0-9 15-18 21-10 6-24-3-35 4-12 8-6 20-17 27-9 6-22-2-33 4-11 7-7 20-16 28-8 6-20 3-27 10-7 8-4 18-9 26-3 5-7 9-7 15H200zM62 44c5-1 9 3 8 8s-6 8-11 6-6-12 3-14zM22 88c3 0 6 3 5 6s-5 5-8 3-2-9 3-9zM118 12c3 0 5 3 4 6s-5 4-7 2-1-8 3-8z"/></svg><svg class="way" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${rest(AT[i], q.gone)}"/>${q.gone ? `<path class="ink" d="${upTo(AT[i], q.gone)}"/>` : ''}</svg><svg class="doodle" viewBox="0 0 100 100" aria-hidden="true">${DOODLE[i][0]}</svg><i class="scrawl">${DOODLE[i][1]}</i>`);
     q.dots.forEach((b, n) => { const d = el('div', 'dot'); d.style.left = AT[i][n][0] + '%'; d.style.top = AT[i][n][1] + '%'; d.append(b, el('span', '', q.names[n])); s.append(d); });
-    const j = el('div', 'dot end'); j.style.left = JAR[0] + '%'; j.style.top = JAR[1] + '%'; j.append(q.jar); s.append(j); return s;
+    const j = el('div', 'dot end'); j.style.left = JAR[0] + '%'; j.style.top = JAR[1] + '%'; j.append(q.jar); s.append(j, el('div', 'flag')); return s; // flag: the end of this chapter's tab that is stuck on the page
   });
 }
 
