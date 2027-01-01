@@ -29,6 +29,17 @@ export const Sound = {
   },
   reveal(k) { if (!ready()) return; const t = ac.currentTime;[0, 2, 4, 5, 7, 9].forEach((o, i) => bell(deg(k + o), .12, t + .12 + i * .075, sfx)); nz(t, .7, 600, 7000, .06, 'bandpass', 2); },
   pop(i) { if (!ready()) return; const t = ac.currentTime; osc('sine', 300 + i * 26, 700 + i * 40, .05, .09, .22, t); nz(t, .05, 3000, 900, .12, 'bandpass', 1.5); },
+  // The pop party: a run of pops climbing the scale and always landing on the same last note, a held breath, and the big finish.
+  pip(i, n) { if (!ready()) return; const t = ac.currentTime, d = deg(Math.round(i * 11 / Math.max(5, n - 1))); osc('sine', hz(d) * .5, hz(d) * 1.15, .045, .1, .3, t); nz(t, .04, 3600, 1100, .14, 'bandpass', 1.5); bell(d, .13, t + .012, sfx); },
+  breath() { if (!ready()) return; const t = ac.currentTime; nz(t, .44, 500, 5200, .12, 'bandpass', 1.4); osc('sine', 180, 520, .42, .46, .1, t, sfx, .2); },
+  finale(k) { if (!ready()) return; const t = ac.currentTime; osc('sine', 260, 900, .05, .1, .4, t); osc('sine', 130, 32, .4, .75, .6, t); nz(t, .7, 6500, 400, .3); nz(t + .05, 1.2, 9000, 4000, .1, 'highpass'); [0, 4, 7, 12, 16].forEach((o, i) => { bell(o + 7, .15, t + .03 + i * .045, sfx); osc('triangle', hz(o - 5), hz(o - 5), 0, 1, .05, t + .04, sfx, .02); }); [19, 24, 28].forEach((o, i) => bell(o, .07, t + .42 + i * .09, sfx)); },
+  star(i) { if (!ready()) return; const t = ac.currentTime, d = [4, 7, 11][i]; osc('sine', hz(d) * .5, hz(d), .04, .1, .25, t); [0, 7, 12].forEach((o, q) => bell(d + o, .15 - q * .04, t + .02 + q * .03, sfx)); nz(t, .25, 5000, 9000, .05, 'highpass'); },
+  // Sealing a jar: the lid lands, the thread clicks round, the button on top pops in, a label is slapped on, and it is put on a wooden shelf.
+  lid() { if (!ready()) return; const t = ac.currentTime; nz(t, .05, 3000, 900, .4, 'bandpass', 1.5); osc('sine', 240, 110, .05, .14, .4, t); [1570, 2490, 3710].forEach((f, i) => osc('sine', f, f * .995, .2, .22 - i * .05, .06, t)); },
+  twist(n) { if (!ready()) return; const t = ac.currentTime; nz(t, .2, 900 + n * 200, 1700 + n * 300, .16, 'bandpass', 2.5); for (let i = 0; i < 4; i++) { const u = t + i * .048; nz(u, .018, 4200 + n * 500, 2600, .34, 'bandpass', 3); osc('sine', 700 + n * 160 + i * 40, 420, .015, .03, .14, u); } },
+  seal() { if (!ready()) return; const t = ac.currentTime; osc('sine', 420, 1100, .025, .07, .4, t); nz(t, .03, 5000, 2500, .3, 'bandpass', 2); osc('sine', 150, 70, .08, .16, .35, t); },
+  slap() { if (!ready()) return; const t = ac.currentTime; nz(t, .07, 2600, 500, .6, 'bandpass', .8); osc('sine', 190, 70, .06, .14, .5, t); nz(t + .05, .12, 5000, 2500, .07, 'highpass'); },
+  shelf() { if (!ready()) return; const t = ac.currentTime; osc('sine', 170, 80, .05, .16, .5, t); nz(t, .05, 1200, 300, .35); [1318, 3060, 5600].forEach((f, i) => osc('sine', f, f, 0, .8 - i * .2, .09 - i * .025, t + .01)); },
   over() { if (!ready()) return; const t = ac.currentTime;[7, 4, 2, 0].forEach((n, i) => bell(n - 5, .2, t + i * .2, sfx)); },
   zap(i) { if (!ready()) return; const t = ac.currentTime; nz(t, .22, 7000, 500, .4, 'bandpass', .9); osc('sawtooth', 900 + i * 60, 70, .1, .16, .12, t); osc('sine', 90, 40, .2, .3, .35, t); },
   fuse(q) { if (!ready()) return; const t = ac.currentTime; nz(t, .07, 5200, 3000, .06 + q * .06, 'bandpass', 2); osc('sine', 420 + q * 700, 460 + q * 760, .04, .06, .08, t); },

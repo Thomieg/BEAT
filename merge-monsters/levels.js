@@ -88,9 +88,12 @@ export const LEVELS = [
 ];
 // The chapters: five levels each, easy to hard. A level opens when at most one before it is unfinished, a chapter when four levels of the one before are done, so one hard level never stops anybody.
 export const CHAPTERS = [
-  { name: 'Odd jars', line: 'Same weirdos, stranger glass.', levels: ['lean', 'spinner', 'bottle', 'skinny', 'shelf'] },
-  { name: 'Threes only', line: 'Two won’t do it in here.', levels: ['party', 'three', 'tuggs3', 'exact3', 'flask3'] },
-  { name: 'One drop', line: 'Find the spot, start the chain.', levels: ['domino', 'one', 'long', 'slant', 'two'] },
-  { name: 'Handle with care', line: 'Eggs, and one very sleepy Mumble.', levels: ['crack', 'egg', 'crack2', 'egg2', 'nap'] },
-  { name: 'In the tray', line: 'Nobody else is coming.', levels: ['opal2', 'tight', 'trio', 'opal', 'twins'] },
+  { name: 'Odd jars', hue: 0, goo: ['#ff9ac6', '#e0457f'], pals: [2, 1, 3, 0, 4], line: 'Same weirdos, stranger glass.', levels: ['lean', 'spinner', 'bottle', 'skinny', 'shelf'] },
+  { name: 'Threes only', hue: 150, goo: ['#b9f2a0', '#4db944'], pals: [5, 3, 1, 2, 0], line: 'Two won’t do it in here.', levels: ['party', 'three', 'tuggs3', 'exact3', 'flask3'] },
+  { name: 'One drop', hue: 205, goo: ['#a5e6ff', '#3c9fe0'], pals: [4, 0, 2, 1, 3], line: 'Find the spot, start the chain.', levels: ['domino', 'one', 'long', 'slant', 'two'] },
+  { name: 'Handle with care', hue: 45, goo: ['#ffe58c', '#f5a623'], pals: [5, 0, 4, 2, 1], line: 'Eggs, and one very sleepy Mumble.', levels: ['crack', 'egg', 'crack2', 'egg2', 'nap'] },
+  { name: 'In the tray', hue: 265, goo: ['#dcb8ff', '#9457e0'], pals: [3, 4, 5, 1, 0], line: 'Nobody else is coming.', levels: ['opal2', 'tight', 'trio', 'opal', 'twins'] },
 ];
+// Stars of the chapter levels. STARS: at most so many drops for three stars, for two. From about 4,500 games of test players: roughly the best quarter of their wins gets three, the better two thirds at least two.
+export const STARS = { lean: [25, 31], spinner: [60, 75], bottle: [61, 70], skinny: [54, 66], shelf: [61, 72], party: [24, 33], three: [69, 80], tuggs3: [48, 57], exact3: [16, 17], flask3: [82, 97], crack: [7, 9], egg: [18, 23], crack2: [8, 11], egg2: [21, 27], nap: [8, 24], opal2: [22, 25], trio: [16, 17], opal: [15, 17], twins: [7, 10] };
+export const TRIES = { domino: [0, 2], one: [0, 2], long: [1, 4], slant: [0, 3], two: [1, 5], tight: [0, 2] }; // misses on the way, where every try takes the same drops
