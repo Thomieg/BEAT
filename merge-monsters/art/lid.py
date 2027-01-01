@@ -35,13 +35,13 @@ for i in (-1,1):
 plane(7,-3.4,3,.9,5,9,(1,.74,.5)); plane(0,1,9,5,3,3,(.85,.92,1)); plane(-7,3,3,2,5,5,(.7,.85,1))
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; bg=[q for q in w.node_tree.nodes if q.type=='BACKGROUND'][0]; bg.inputs[0].default_value=(.62,.66,.74,1); bg.inputs[1].default_value=.5
 cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co; E=math.radians(13); co.location=(0,-12*math.cos(E),1.85+12*math.sin(E)); co.rotation_euler=(Vector((0,0,1.85))-co.location).to_track_quat('-Z','Y').to_euler(); cam.type='ORTHO'; cam.ortho_scale=4.5
-r=sc.render; r.resolution_x=560; r.resolution_y=720; cam.sensor_fit='VERTICAL'; r.film_transparent=True; sc.view_settings.view_transform='Standard'; r.image_settings.color_mode='RGBA'
+r=sc.render; r.resolution_x=840; r.resolution_y=1080; cam.sensor_fit='VERTICAL'; r.film_transparent=True; sc.view_settings.view_transform='Standard'; r.image_settings.color_mode='RGBA'
 def shoot(p,s): sc.cycles.samples=s; r.filepath=f'{OUT}/{p}.png'; bpy.ops.render.render(write_still=True)
 only=sys.argv[2:] or ['jar','lid']
 if 'jar' in only:
     for o in lid: o.hide_render=True
     r.image_settings.file_format='OPEN_EXR'; sc.cycles.samples=64; r.filepath=f'{OUT}/jar.exr'; bpy.ops.render.render(write_still=True); r.image_settings.file_format='PNG'; r.image_settings.color_mode='RGBA'
-    import numpy as np; from PIL import Image; i=bpy.data.images.load(f'{OUT}/jar.exr'); a=np.array(i.pixels[:]).reshape(720,560,4)[::-1]; c=np.clip(a[...,:3]*1.25,0,1)**.4545; al=np.clip(np.maximum(a[...,3]*.55,c.max(-1)**1.35),0,1); c=np.where(al[...,None]>0,np.clip(c/np.maximum(al[...,None],1e-4),0,1),1); Image.fromarray((np.dstack([c,al])*255+.5).astype('uint8')).save(f'{OUT}/jar.png')  # bright reflections stay bright on thin glass
+    import numpy as np; from PIL import Image; i=bpy.data.images.load(f'{OUT}/jar.exr'); a=np.array(i.pixels[:]).reshape(1080,840,4)[::-1]; c=np.clip(a[...,:3]*1.25,0,1)**.4545; al=np.clip(np.maximum(a[...,3]*.55,c.max(-1)**1.35),0,1); c=np.where(al[...,None]>0,np.clip(c/np.maximum(al[...,None],1e-4),0,1),1); Image.fromarray((np.dstack([c,al])*255+.5).astype('uint8')).save(f'{OUT}/jar.png')  # bright reflections stay bright on thin glass
 if 'lid' in only:
     jar.hide_render=True; T=24; r.use_border=r.use_crop_to_border=True; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=0,1,.69,1
     for o in lid: o.hide_render=False
@@ -49,8 +49,8 @@ if 'lid' in only:
         for o in lid: o.rotation_euler=(0,0,-f/T*math.tau)
         shoot(f'lid{f:02d}',40)
 from PIL import Image
-if os.path.exists(f'{OUT}/jar.png'): Image.open(f'{OUT}/jar.png').save('art/sealed.webp',quality=88,method=6)
+if os.path.exists(f'{OUT}/jar.png'): Image.open(f'{OUT}/jar.png').save('art/sealed.webp',quality=86,method=6)
 if os.path.exists(f'{OUT}/lid23.png'):
     im=[Image.open(f'{OUT}/lid{f:02d}.png') for f in range(24)]; a,b=im[0].size; s=Image.new('RGBA',(a*4,b*6))
     for i,q in enumerate(im): s.paste(q,(i%4*a,i//4*b))
-    s.save('art/lid.webp',quality=82,method=6); print(a,b,os.path.getsize('art/lid.webp'),os.path.getsize('art/sealed.webp'))
+    s=s.resize((3200,1914),Image.LANCZOS); s.save("art/lid.webp",quality=78,method=6); print(a,b,os.path.getsize('art/lid.webp'),os.path.getsize('art/sealed.webp'))

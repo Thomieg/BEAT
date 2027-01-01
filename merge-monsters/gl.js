@@ -15,7 +15,8 @@ const LIB = `
 uniform sampler2D uPlate,uEnv,uGlow; uniform vec4 uCrop; uniform vec2 uRes; uniform vec3 uEye; uniform float uTime,uK; uniform vec3 uMood;
 const vec3 LW=normalize(vec3(-.55,.5,.62)), LAMP=normalize(vec3(.82,.18,.5));
 vec3 lin(vec3 c){return c*c*(c*.3+.7);}
-vec3 env(vec3 d,float l){vec3 c=textureLod(uEnv,vec2(.5+atan(d.x,-d.z)/TAU,acos(clamp(d.y,-1.,1.))/3.14159),l).rgb;return c*c*16.;}
+vec3 env(vec3 d,float l){vec3 c=textureLod(uEnv,vec2(.5+atan(d.x,-d.z)/TAU,acos(clamp(d.y,-1.,1.))/3.14159),max(0.,l+log2(float(textureSize(uEnv,0).x)/512.))).rgb;return c*c*16.;}
+float crisp(vec3 r,float l){return max(l,log2(length(fwidth(r))*82.+1e-4));} // l, or blurrier where one pixel covers more of the map
 vec3 outc(vec3 c){c=max(c,0.);float p=max(c.r,max(c.g,c.b));if(p>.76){float n=1.-.0576/(p-.76+.24);c*=n/p;c=mix(c,vec3(n),1.-1./(.16*(p-n)+1.));}return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));}
 vec2 scr(){return gl_FragCoord.xy/uRes;}
 vec2 pl(vec2 s){vec2 n=uCrop.xy+uCrop.zw*(s*2.-1.);return vec2(n.x*.5+.5,.5-n.y*.5);}
@@ -99,7 +100,7 @@ vec3 gummy(vec3 N,vec3 V,vec3 op,vec3 rfo,vec3 T,vec3 H,float R,float ao,float s
   if(sug<.5&&(glit<1.5||glit>3.5&&glit<4.5||glit>8.5&&glit<9.5))for(int i=0;i<7;i++){vec3 q=(h3(vec3(float(i)*7.3,T.g*31.,T.b*17.))-.5)*1.25;q.z*=.5;float r=.022+.035*h3(q*91.).x;vec3 d=q-op;float t=dot(d,rfo);vec3 e=d-rfo*t;float l=length(e)/r;if(t>0.&&l<1.){float rim=smoothstep(.55,.95,l)*smoothstep(1.,.93,l);c=mix(c,c*1.12+rim*H*.35,.8);c+=smoothstep(.35,.1,length(e/r-vec3(-.35,.4,0.)))*.55;}}
   if(glit>.5&&(glit<1.5||glit>11.5&&glit<12.5||glit>2.5&&glit<3.5||fs>.5))for(int L=0;L<(glit>2.?1:3);L++){vec3 q=(op+rfo*(.12+.3*float(L)))*(5.+2.5*float(L));vec3 ce=floor(q),r=h3(ce+float(L)*17.);vec2 e=(q-ce).xy-.2-.6*r.xy;float tw=.35+.65*pow(.5+.5*sin(uTime*2.4+r.z*40.),3.);float st=max(0.,1.-length(e)*7.)+max(0.,1.-abs(e.x*e.y)*900.)*max(0.,1.-length(e)*4.)*.7;c+=st*tw*step(.5,r.z)*vec3(1.,.93,.8)*1.3;}
   float fr=.055+.14*pow(1.-nv,4.); vec3 rr=reflect(-V,S);
-  vec3 sp=env(rr,sug>0.?2.2:glit>1.5&&glit<2.5?3.:.4)*fr*1.75+env(reflect(-V,N),4.2)*.035;
+  vec3 sp=env(rr,sug>0.?2.2:glit>1.5&&glit<2.5?3.:crisp(rr,-2.))*fr*1.75+env(reflect(-V,N),4.2)*.035;
   if(sug>0.){float g=smoothstep(.34,.12,gr),w2=max(dot(S,LW),0.);c=mix(c,c*.6+vec3(.2,.2,.3)*(.15+w2),g*(.5+.3*pow(1.-nv,2.)));c*=.82+.18*g;sp=sp*.4+vec3(1.,.97,.92)*pow(max(dot(S,normalize(LW+V)),0.),40.)*1.2*g*step(.5,fract(gh*31.));}
   return c*ao+sp*mix(.45,1.,ao)*(1.-.75*mir);
 }
@@ -131,11 +132,13 @@ void main(){
     for(float s=-1.;s<2.;s+=2.){float d=length((q-vec2(s*1.55,.28))*vec2(1.,1.35));c=mix(c,c*vec3(1.05,.62,.62)+vec3(.24,.03,.06),uM2.z*.6*smoothstep(.62,.05,d));}
     float x=clamp(q.x,-1.,1.),k=1.-x*x,mid=-uM2.x*k*.55+uM2.w*sin(q.x*9.)*.13, up=mid+uM.w*k*.22+.055,lo=mid-uM.w*sqrt(max(k,0.))*.95-.055;
     float d=max(max(lo-q.y,q.y-up),(abs(q.x)-1.)*.9); float m=smoothstep(px,-px,d);
+    {float W=1.-smoothstep(.85,1.2,abs(q.x));c*=1.-.16*W*exp(-d*d*70.)*step(0.,d);c+=mix(uTint,uHot,.6)*W*.13*exp(-(lo-q.y-.12)*(lo-q.y-.12)*220.)*(.4+.6*k);} // a soft lip
     if(m>0.){
       vec3 dk=uTint*uTint*.13+vec3(.035,.0,.012), mc=dk; float in_=smoothstep(.04,.12,uM.w);
-      float tg=length((q-vec2(.05,lo+.12))*vec2(1.05,1.5/max(.35,uM.w))); mc=mix(mc,vec3(.86,.2,.26)*(.75+.3*(1.-tg)),in_*smoothstep(.62,.55,tg));
+      float tg=length((q-vec2(.05,lo+.12))*vec2(1.05,1.5/max(.35,uM.w))); mc*=1.25-.75*smoothstep(0.,-.7,q.y-up);float tp=px*1.5,tm=in_*smoothstep(.60+tp,.60-tp,tg);vec3 tc=vec3(.90,.21,.28)*(.52+.62*smoothstep(.62,.12,tg));tc*=1.-.22*exp(-pow(abs(q.x-.05)*16.,2.))*smoothstep(.5,.2,tg);mc=mix(mc,tc,tm);
+      mc+=tm*vec3(1.,.88,.86)*(.42*smoothstep(.055,.03,length((q-vec2(-.13,lo+.20*uM.w+.10))*vec2(.55,1.5)))+.20*smoothstep(.03,.015,length((q-vec2(.10,lo+.24*uM.w+.09))*vec2(.7,1.4))));
       float te=9.; if(uM2.y>2.5){te=min(max(abs(abs(q.x)-.56)-.12*(1.-(q.y-lo)/.62),q.y-lo-.55),te);} else if(uM2.y>1.5){float z=abs(fract(q.x*2.6+.5)-.5)/2.6;te=max(z-.17*(1.-(up-q.y)/.42),up-q.y-.36);} else if(uM2.y>.5){te=max(abs(abs(q.x)-.135)-.115,up-q.y-.3*min(1.,uM.w*1.5+.25));}
-      float show=uM2.y>2.5?1.:in_; mc=mix(mc,vec3(1.,.97,.9)*(.8+.2*N.y),show*smoothstep(px,-px,te));
+      float show=uM2.y>2.5?1.:in_; mc=mix(mc,vec3(1.,.975,.93)*(.70+.24*smoothstep(-.005,-.09,te)+.12*N.y),show*smoothstep(px,-px,te));
       mc+=env(reflect(-V,N),1.)*.03; c=mix(c,mc,m);
       if(uM2.y>2.5){float ou=smoothstep(px,-px,max(te,d-.4));}
     }
@@ -163,21 +166,23 @@ void main(){
   float lt=vL.z-.16*n.x*n.x, lb=vL.w+.2*n.x*n.x, px=fwidth(n.y)*1.2; vec3 T=vT.rgb;
   vec2 lk=clamp(vL.xy,-.62,.62); vec3 g=normalize(vec3(lk,sqrt(max(.1,1.-dot(lk,lk))))); float an=acos(clamp(dot(n,g),-1.,1.)), pu=vI.w;
   float wr=.5+.5*dot(N,LW); vec3 w=mix(vec3(.93,.9,.88),T*.8+.1,.5*pow(1.-clamp(n.z,0.,1.),1.6))*(.36+.72*wr);
-  float ang=atan(n.y-g.y,n.x-g.x), fib=.75+.25*sin(ang*23.+sin(ang*7.)*2.), ir=.72, e=fwidth(an);
-  vec3 ic=vI.rgb*(.35+.95*smoothstep(.2,ir,an))*fib; ic+=vI.rgb*1.1*pow(max(0.,dot(normalize(n-g*dot(n,g)+1e-4),vec3(.5,-.8,.1))),2.)*smoothstep(.25,.6,an); ic*=smoothstep(ir+.02,ir-.13,an)*.85+.15;
-  w=mix(w,ic,smoothstep(ir+e,ir-e,an)); w=mix(w,vec3(.012,.008,.02),smoothstep(pu+e,pu-e,an));
+  float ang=atan(n.y-g.y,n.x-g.x+1e-5), ir=.72, e=fwidth(an), q=clamp((an-pu)/(ir-pu+1e-3),0.,1.), fib=.77+.17*sin(ang*23.+sin(ang*7.)*2.)+.11*sin(ang*61.+sin(ang*11.)*2.5+q*2.)*smoothstep(0.,.35,q)+.07*sin(ang*97.+sin(ang*5.)*3.);
+  vec3 ic=vI.rgb*(.35+.95*smoothstep(.2,ir,an))*fib; ic+=vI.rgb*1.1*pow(max(0.,dot(normalize(n-g*dot(n,g)+1e-4),vec3(.5,-.8,.1))),2.)*smoothstep(.25,.6,an); ic*=smoothstep(ir+.02,ir-.13,an)*.85+.15;ic*=1.+.28*exp(-(q-.20)*(q-.20)*90.)*(.6+.4*sin(ang*31.))-.35*smoothstep(.12,0.,q);
+  w*=1.-.16*smoothstep(ir+.11,ir,an);w=mix(w,ic,smoothstep(ir+e,ir-e,an)); w=mix(w,vec3(.012,.008,.02),smoothstep(pu+e,pu-e,an));
   w*=1.-.45*smoothstep(.28,-.02,lt-n.y);
-  vec3 r=env(reflect(-V,N),.6)*(.05+.5*pow(1.-clamp(dot(N,V),0.,1.),4.))*1.5; w+=r;
-  w+=smoothstep(.2,.14,length(n.xy-vec2(-.3,.36)))*.95+smoothstep(.1,.06,length(n.xy-vec2(.3,-.3)))*.5;
+  vec3 r=env(reflect(-V,N),crisp(reflect(-V,N),-2.))*(.05+.5*pow(1.-clamp(dot(N,V),0.,1.),4.))*1.5; w+=r;
+  w+=smoothstep(.185+px,.165-px,length(n.xy-vec2(-.3,.36)))*.95+smoothstep(.1,.06,length(n.xy-vec2(.3,-.3)))*.5;
   float cl=max(smoothstep(-px,px,n.y-lt),smoothstep(-px,px,lb-n.y));
   if(cl>0.){float ed=min(abs(n.y-lt),abs(n.y-lb));vec3 sg=exp(log(clamp(T,.02,.97))*1.05);vec3 l=sg*(.26+.85*wr*wr*wr)+env(reflect(-V,N),1.)*.09+env(reflect(-V,N),4.)*.03;l*=.55+.45*smoothstep(0.,.13,ed);w=mix(w,l,cl);}
   o=vec4(outc(w),1);
 }`;
 const QUAD = `layout(location=0) in vec2 aP; out vec2 vU; void main(){vU=aP;gl_Position=vec4(aP,0.,1.);}`;
-const PLATEF = LIB + `in vec2 vU; out vec4 o;
-void main(){vec2 s=vU*.5+.5;vec3 c=lin(texture(uPlate,pl(s)).rgb)*uMood;vec4 g=texture(uGlow,s);c=c*(1.-.5*g.a)*(1.+g.rgb*1.5)+g.rgb*.10;o=vec4(outc(c),1);}`;
-const FRONTF = LIB + `uniform sampler2D uFront; in vec2 vU; out vec4 o;
-void main(){vec2 s=vU*.5+.5;vec3 c=lin(texture(uFront,pl(s)).rgb)*mix(vec3(1),uMood,.6);vec4 g=texture(uGlow,s);float l=max(c.r,max(c.g,c.b));c=max(c-.016,0.)*mix(1.,.5,smoothstep(.12,.7,l));vec3 k=c*(1.+g.rgb*1.6)*.72+g.rgb*smoothstep(.02,.4,l)*.22;o=vec4(pow(k,vec3(.4545)),1);}`;
+const HDRECT = `uniform sampler2D uHD; uniform vec2 uHX; vec3 sharp(vec3 c,vec2 u){float x=(u.x-uHX.x)/(uHX.y-uHX.x),k=smoothstep(.0,.03,x)*smoothstep(1.,.97,x);return k>0.?mix(c,texture(uHD,vec2(x,u.y)).rgb,k):c;}`;
+const PLATEF = LIB + HDRECT + `
+in vec2 vU; out vec4 o;
+void main(){vec2 s=vU*.5+.5;vec3 c=lin(sharp(texture(uPlate,pl(s)).rgb,pl(s)))*uMood;vec4 g=texture(uGlow,s);c=c*(1.-.5*g.a)*(1.+g.rgb*1.5)+g.rgb*.10;o=vec4(outc(c),1);}`;
+const FRONTF = LIB + HDRECT + `uniform sampler2D uFront; in vec2 vU; out vec4 o;
+void main(){vec2 s=vU*.5+.5;vec3 c=lin(sharp(texture(uFront,pl(s)).rgb,pl(s)))*mix(vec3(1),uMood,.6);vec4 g=texture(uGlow,s);float l=max(c.r,max(c.g,c.b));c=max(c-.016,0.)*mix(1.,.5,smoothstep(.12,.7,l));vec3 k=c*(1.+g.rgb*1.6)*.72+g.rgb*smoothstep(.02,.4,l)*.22;o=vec4(pow(k,vec3(.4545)),1);}`;
 const GLOWV = `uniform mat4 uVP; layout(location=0) in vec2 aP; layout(location=1) in vec4 iPos; layout(location=2) in vec4 iCol; out vec2 vU; out vec4 vCo; void main(){vU=aP;vCo=iCol;gl_Position=uVP*vec4(iPos.xyz+vec3(aP*iPos.w*2.4,0.),1.);}`;
 const GLOWF = `in vec2 vU; in vec4 vCo; out vec4 o; void main(){float d=length(vU);float f=pow(max(0.,1.-d),2.);o=vec4(vCo.rgb*f*.62,smoothstep(.8,.25,d)*vCo.a);}`;
 const SPV = `uniform mat4 uVP; layout(location=0) in vec2 aP; layout(location=1) in vec4 iPos; layout(location=2) in vec4 iCol; layout(location=3) in vec4 iT; out vec2 vU; flat out vec4 vCo,vT; void main(){vU=aP;vCo=iCol;vT=iT;float c=cos(iT.y),s=sin(iT.y);vec2 p=aP*vec2(1.,iT.z);gl_Position=uVP*vec4(iPos.xyz+vec3(p.x*c-p.y*s,p.x*s+p.y*c,0.)*iPos.w,1.);}`;
@@ -223,7 +228,7 @@ const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c
 function view() { const f = TGT.map((v, i) => (v * K - EYE[i]) / DIST / K), r = [1, 0, 0], u = [0, -f[2], f[1]]; return new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, 0, -(u[1] * EYE[1] + u[2] * EYE[2]), f[1] * EYE[1] + f[2] * EYE[2], 1]); }
 
 const FOIL = { 2: 13, 5: 14 }; // shinies that keep what makes them special; the rest are 12
-export async function createRenderer(cv, first, onProgress = () => { }) {
+export async function createRenderer(cv, first, onProgress = () => { }, fine = true) { // fine: also fetch the sharp room, glass and reflections
   let V, pw = 0, ph = 0, last, tip = null, VP0, real = null, on = false, scene = first; // tip: how the jar leans; everything in it, and the eye, are in the jar's own axes
   const gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw Error('This game needs WebGL 2.');
   const start = (v, f, d = '') => { const p = gl.createProgram(), hs = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, COMMON + d + s); gl.compileShader(h); gl.attachShader(p, h); return h; }); gl.linkProgram(p); return { p, hs }; };
@@ -244,7 +249,10 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
   let done = 0; const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => { onProgress(++done / 6); ok(i); }; i.onerror = () => no(Error('Could not load ' + src)); i.src = src; });
   const cache = {}, fetchScene = dir => cache[dir] ??= Promise.all(['room.jpg', 'env.png', 'glass.jpg'].map(f => load(dir + f))).catch(e => { delete cache[dir]; throw e; });
   const texs = {}, tex = (unit, img, wrap, mip) => { const t = texs[unit] ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mip) gl.generateMipmap(gl.TEXTURE_2D); return t; };
-  async function setScene(M) { const im = await fetchScene(M.dir), hd = on && await sharp(M); scene = M; if (hd) putSharp(hd); tex(0, im[0], gl.CLAMP_TO_EDGE, true); tex(1, im[1], gl.REPEAT, true); tex(4, im[2], gl.CLAMP_TO_EDGE, true); K = M.K; EYE.splice(0, 3, 0, 10 * K, 40 * K); V = view(); tip = null; if (M.lean) { const c = Math.cos(M.lean), s = Math.sin(M.lean), x = -M.dx, y = EYE[1] - M.dy; tip = { m: new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, M.dx, M.dy, 0, 1]), eye: [x * c + y * s, -x * s + y * c, EYE[2]] }; } if (pw) resize(...last); }
+  // The sharp middle of each room: art/hd/, drawn over the ordinary picture
+  const SHARP = [.3, .7], sharps = {}, sharp = M => sharps[M.dir] ??= Promise.all([`${M.id}-room`, `${M.id}-glass`, M.id === 'xxl' ? 'xxl-env' : 'env'].map(f => load(`art/hd/${f}.webp`).then(async i => { await i.decode?.().catch(() => { }); return i; }).catch(() => null))), putSharp = im => { if (im[2]) { tex(1, im[2], gl.REPEAT, true); real?.setEnv(im[2]); } [9, 10].forEach((u, i) => { tex(u, im[i] || new ImageData(1, 1), gl.CLAMP_TO_EDGE, true); for (const p of [P, real?.P]) { const q = p?.[i ? 'front' : 'plate']; if (!q) continue; gl.useProgram(q.p); gl.uniform1i(q.u.uHD, u); gl.uniform2f(q.u.uHX, ...im[i] ? SHARP : [9, 10]); } }); };
+  async function setScene(M) { const im = await fetchScene(M.dir), hd = fine && (on ? await sharp(M) : sharps[M.dir + '!']); scene = M; tex(0, im[0], gl.CLAMP_TO_EDGE, true); tex(1, im[1], gl.REPEAT, true); tex(4, im[2], gl.CLAMP_TO_EDGE, true); K = M.K; EYE.splice(0, 3, 0, 10 * K, 40 * K); V = view(); tip = null; if (M.lean) { const c = Math.cos(M.lean), s = Math.sin(M.lean), x = -M.dx, y = EYE[1] - M.dy; tip = { m: new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, M.dx, M.dy, 0, 1]), eye: [x * c + y * s, -x * s + y * c, EYE[2]] }; } if (pw) resize(...last); putSharp(hd || []); if (fine && !hd && pw) hone(); }
+  const hone = () => { const M = scene; if (fine) sharp(M).then(im => { sharps[M.dir + '!'] = im; if (scene === M && !gl.isContextLost()) putSharp(im); }); };
   await setScene(first);
   const glowT = gl.createTexture(), glowF = gl.createFramebuffer(); let gw = 0, gh = 0;
   const ringT = gl.createTexture(), ringD = new Float32Array(RAYS * ROWS * 4); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, ringT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, RAYS, ROWS, 0, gl.RGBA, gl.FLOAT, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
@@ -254,7 +262,7 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
   const tiny = [], small = k => tiny[k] ??= upload({ ...KINDS[k], res: 28 }); // the row of little ones does not need thousands of triangles each
   const mesh = []; for (const k of KINDS) { mesh.push(upload(k)); if (mesh.length % 3 === 0) { onProgress(.5 + mesh.length / KINDS.length / 2); await new Promise(r => setTimeout(r)); } } onProgress(1);
   // unit ball for eyes
-  const bp = [], bi = []; for (let j = 0; j <= 16; j++) for (let i = 0; i <= 28; i++) { const a = j / 16 * Math.PI, b = i / 28 * Math.PI * 2; bp.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); if (j < 16 && i < 28) { const q = j * 29 + i; bi.push(q, q + 1, q + 29, q + 1, q + 30, q + 29); } }
+  const bp = [], bi = []; for (let j = 0; j <= 26; j++) for (let i = 0; i <= 48; i++) { const a = j / 26 * Math.PI, b = i / 48 * Math.PI * 2; bp.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); if (j < 26 && i < 48) { const q = j * 49 + i; bi.push(q, q + 1, q + 49, q + 1, q + 50, q + 49); } }
   const inst = (max, floats) => ({ d: new Float32Array(max * floats), n: 0, max, f: floats, b: null });
   const eyeI = inst(700, 16), glowI = inst(270, 8), spI = inst(900, 12), drI = inst(260, 12), plI = inst(8, 12);
   const eyeV = gl.createVertexArray(); gl.bindVertexArray(eyeV); buf(new Float32Array(bp)); attr(0, 3); buf(new Uint16Array(bi), gl.ELEMENT_ARRAY_BUFFER); eyeI.b = buf(eyeI.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) attr(1 + i, 4, 64, i * 16, 1);
@@ -267,14 +275,15 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
   let VP, dip = 0, cy0 = 0, flatVP, crop = [0, 0, 1, 1], time = 0, mood = [1, 1, 1];
   const use = p => { gl.useProgram(p.p); const u = p.u; if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, VP); if (u.uCrop) gl.uniform4fv(u.uCrop, crop); if (u.uRes) gl.uniform2f(u.uRes, pw, ph); if (u.uEye) gl.uniform3fv(u.uEye, tip ? tip.eye : EYE); if (u.uTime) gl.uniform1f(u.uTime, time); if (u.uK) gl.uniform1f(u.uK, K); if (u.uMood) gl.uniform3fv(u.uMood, mood); return u; };
   // Which part of the room the screen shows. dip: how far the whole picture sits lower than while playing, in screen heights (the menu)
-  function frameUp() {
-    const [, , hx, hy] = crop, t = 12 / DIST, n = 10 * K, f = 70 * K, see = cy => mul(new Float32Array([1 / t / hx, 0, 0, 0, 0, 4 / 3 / t / hy, 0, 0, 0, cy / hy, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]), V);
-    crop[1] = Math.min(1 - hy, cy0 + dip * 2 * hy); flatVP = see(cy0); VP = VP0 = see(crop[1]); if (tip) VP = mul(VP0, tip.m);
-  }
+  // and the menu moves closer (scene.menu: how much larger, then how far right and up, in half screens), so that every jar fits around the buttons
+  let base = [1, 1], near = 0;
+  const lens = (q, d) => { const [Z, mx, my] = scene.menu || [1, 0, 0], z = 1 / (1 + (Z - 1) * q), hx = base[0] * z, hy = base[1] * z; return [mx * hx * q, Math.max(-1 + hy, Math.min(1 - hy, cy0 + d * 2 * base[1] - base[1] + hy + my * hy * q)), hx, hy]; };
+  const see = ([cx, cy, hx, hy]) => { const t = 12 / DIST, n = 10 * K, f = 70 * K; return mul(new Float32Array([1 / t / hx, 0, 0, 0, 0, 4 / 3 / t / hy, 0, 0, cx / hx, cy / hy, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]), V); };
+  function frameUp() { crop = lens(near, dip); flatVP = see(lens(0, 0)); VP = VP0 = see(crop); if (tip) VP = mul(VP0, tip.m); }
   function resize(w, h, dpr, foot = 0) {
     last = [w, h, dpr, foot];    pw = cv.width = Math.round(w * dpr); ph = cv.height = Math.round(h * dpr);
     let hx = 3.5 / 12, hy = hx * 4 / 3 * h / w; if (hy < .722) { hy = .722; hx = hy * .75 * w / h; } if (hx > 1) { hy /= hx; hx = 1; } hy = Math.min(hy, .985); hx = hy * .75 * w / h;
-    const bottom = -2.35 - Math.max(0, hy - .722) * 3.6, cy = Math.max(-1 + hy, Math.min(1 - hy, (bottom - 5.5) / 9 + hy - foot * 2 * hy / h)); cy0 = cy; crop = [0, cy, hx, hy]; frameUp();
+    const bottom = -2.35 - Math.max(0, hy - .722) * 3.6, cy = Math.max(-1 + hy, Math.min(1 - hy, (bottom - 5.5) / 9 + hy - foot * 2 * hy / h)); cy0 = cy; base = [hx, hy]; frameUp();
     gw = 48; gh = Math.max(24, Math.round(48 * h / w)); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gw, gh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, glowF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, glowT, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
@@ -302,15 +311,14 @@ export async function createRenderer(cv, first, onProgress = () => { }) {
     if (eyeI.n) { use(P.eye); gl.bindVertexArray(eyeV); flush(eyeI); gl.drawElementsInstanced(gl.TRIANGLES, bi.length, gl.UNSIGNED_SHORT, 0, eyeI.n); }
   }
   // New Graphics (juicy.js): loaded the first time it is switched on, then the two can be swapped at once
-  const SHARP = [.3, .7], sharps = {}, sharp = M => sharps[M.dir] ??= Promise.all([`${M.id}-room`, `${M.id}-glass`, M.id === 'xxl' ? 'xxl-env' : 'env'].map(f => load(`art/hd/${f}.webp`).catch(() => null))), putSharp = im => { if (im[2]) real?.setEnv(im[2]); [9, 10].forEach((u, i) => { const p = real?.P[i ? 'front' : 'plate']; tex(u, im[i] || new ImageData(1, 1), gl.CLAMP_TO_EDGE, true); if (p) { gl.useProgram(p.p); gl.uniform2f(p.u.uHX, ...im[i] ? SHARP : [9, 10]); } }); };
   async function setReal(v, onP, ready) {
     if (v && !real) { const [mod, im, env] = await Promise.all([import('./juicy.js'), sharp(scene), load(scene.dir + 'env.png').catch(() => load('art/env.png'))]); const r = await mod.createReal({ gl, start, finish, use, tex, rings, LIB, GOOV, QUAD, quadV, SP: { plate: PLATEF, front: FRONTF, body: BODYF, eyeV: EYEV, goo: GOOF }, pxOf: b => { const w = VP[3] * b.x + VP[7] * b.y + VP[11] * (b.z || 0) + VP[15]; return b.R * VP[0] / w * pw / 2; } }, onP); r.setEnv(env); real = r; putSharp(im); }
-    else if (v) putSharp(await sharp(scene)); ready?.(); on = v; }
+    else if (v && fine) putSharp(await sharp(scene)); ready?.(); on = v; }
   const quads = (p, va, I) => { if (!I.n) return; use(p); gl.bindVertexArray(va); flush(I); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, I.n); I.n = 0; };
   const full = p => { use(p); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   return {
-    gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, flatVP), unproject, sink: v => { if (v !== dip) { dip = v; frameUp(); } }, get room() { return (1 - crop[3] - cy0) / 2 / crop[3]; }, // flat: where things are while playing
-    setReal, get real() { return on; }, realBusy: () => real?.busy() ?? 0, lifeOf: b => real?.life.get(b), pump: () => real.idle(true), meshEyes: k => mesh[k].eyes,
+    gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, flatVP), unproject, sink: (v, q) => { if (v !== dip || q !== near) { dip = v; near = q; frameUp(); } }, menuY: (y, d) => project(0, y, 0, see(lens(1, d)))[1], get room() { return (1 - base[1] - cy0) / 2 / base[1]; }, // flat: where things are while playing
+    hone, setReal, get real() { return on; }, realBusy: () => real?.busy() ?? 0, lifeOf: b => real?.life.get(b), pump: () => real.idle(true), meshEyes: k => mesh[k].eyes,
     frame({ t, jar, goo, drops, sprites, top, topSprites, lights, bolts, idle, planks }) {
       time = t; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);

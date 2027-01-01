@@ -86,7 +86,7 @@ export const LEVELS = [
     { bag: [[1, 1], [2, 1]], jar: [[3, .71, .88], [2, 2.28, .84], [3, -2.14, 1.52], [1, -.72, 1.88], [2, -.84, .66]] },
     { bag: [[1, 1], [2, 1]], jar: [[3, -1.86, .87], [3, .24, .87], [1, 1.61, .51], [2, 2.31, 1.5], [2, -.81, 2.05]] }] },
 ];
-// The chapters: five levels each, easy to hard. A level opens when at most one before it is unfinished, a chapter when four levels of the one before are done, so one hard level never stops anybody.
+// The chapters: five levels each, easy to hard. Levels and chapters open one at a time, so one hard level never stops anybody.
 export const CHAPTERS = [
   { name: 'Odd jars', hue: 0, goo: ['#ff9ac6', '#e0457f'], pals: [2, 1, 3, 0, 4], line: 'Same weirdos, stranger glass.', levels: ['lean', 'spinner', 'bottle', 'skinny', 'shelf'] },
   { name: 'Threes only', hue: 150, goo: ['#b9f2a0', '#4db944'], pals: [5, 3, 1, 2, 0], line: 'Two won’t do it in here.', levels: ['party', 'three', 'tuggs3', 'exact3', 'flask3'] },

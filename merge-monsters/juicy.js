@@ -57,7 +57,7 @@ vec3 outc(vec3 c)`],
   ['*foc*1.7+', '*(foc*1.0+cre*1.5)+'],
   ['.16*(p-n)+1.', '.09*(p-n)+1.'],
   ['c+=mix(H,T,.5)*pow(1.-nv,2.2)*(.05+.2*wr);', 'c+=mix(H,T,.6)*pow(1.-nv,2.6)*(.08+.42*wr*wr);'],
-  ['env(rr,sug>0.?2.2:glit>1.5&&glit<2.5?3.:.4)*fr*1.75', '(sug>0.?env(rr,2.2):glit>1.5&&glit<2.5?env(rr,3.):envh(rr,log2(length(fwidth(N))*420.+1.)-1.))*fr*2.1']);
+  ['env(rr,sug>0.?2.2:glit>1.5&&glit<2.5?3.:crisp(rr,-2.))*fr*1.75', '(sug>0.?env(rr,2.2):glit>1.5&&glit<2.5?env(rr,3.):envh(rr,log2(length(fwidth(N))*420.+1.)-1.))*fr*2.1']);
 const RBV = `
 uniform mat4 uVP; uniform sampler2D uRing; uniform float uRow,uTime; uniform vec4 uPos,uA,uSw; uniform mat3 uT; // uSw: how far ears trail (x, y), ripple, breath
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aD;
@@ -84,11 +84,7 @@ const skinOf = BODYF => sub(BODYF,
     c+=jt*gel*.16*pow(max(dot(N,normalize(vec3(.35,-.75,.45))),0.),2.); // light gathered at the bottom
     float oc=0.;vec3 bl=vec3(0.);for(int i=0;i<${MAXN};i++)if(uNb[i].w>0.){vec3 d=uNb[i].xyz-vP;float l=length(d),f=clamp((dot(N,d/l)+.2)/1.2,0.,1.)*min(1.,uNb[i].w*uNb[i].w/(l*l));f*=f;oc+=f;bl+=uNc[i]*f;}
     c*=1.-.42*min(oc,1.);c+=bl*(.30+.35*gel)*(.35+.65*uTint); // neighbours shade each other and tint each other
-    float hs=max(dot(N,normalize(LW+V)),0.);c+=vec3(1.,.98,.95)*(.05*pow(hs,14.)+.10*pow(hs,70.))*(SUGAR>0.?.3:1.);}`],
-  ['float m=smoothstep(px,-px,d);', `float m=smoothstep(px,-px,d);
-    {float W=1.-smoothstep(.9,1.25,abs(q.x));c*=1.-.20*W*exp(-d*d*60.)*step(0.,d);c+=mix(uTint,uHot,.6)*W*.16*exp(-(lo-q.y-.13)*(lo-q.y-.13)*204.)*(.4+.6*k);} // soft lip, painted with light only`],
-  ['mc=mix(mc,vec3(.86,.2,.26)*(.75+.3*(1.-tg)),in_*smoothstep(.62,.55,tg));', 'mc+=uTint*.10*smoothstep(.1,-.6,q.y-up);mc=mix(mc,vec3(.95,.26,.34)*(.72+.42*(1.-tg)),in_*smoothstep(.62,.56,tg));mc+=in_*vec3(1.,.85,.85)*.5*smoothstep(.12,.05,length((q-vec2(-.10,lo+.24*uM.w+.06))*vec2(.7,1.6)));'],
-  ['vec3(1.,.97,.9)*(.8+.2*N.y)', 'vec3(1.,.98,.94)*(.80+.16*smoothstep(-.02,-.14,te)+.1*N.y)']);
+    float hs=max(dot(N,normalize(LW+V)),0.);c+=vec3(1.,.98,.95)*(.05*pow(hs,14.)+.10*pow(hs,70.))*(SUGAR>0.?.3:1.);}`]);
 // Eyes: the same big friendly ones, with a lens, a brighter iris and a soft shadow under the lid
 const EYE = `
 in vec3 vN,vP; flat in vec4 vL,vT,vI; out vec4 o;
@@ -108,7 +104,6 @@ void main(){
   if(cl>0.){float ed=min(abs(n.y-lt),abs(n.y-lb));vec3 sg=exp(log(clamp(T,.02,.97))*1.05);vec3 l=sg*(.30+.88*wr*wr*wr)+sg*.22*pow(1.-nv,2.)+envh(reflect(-V,N),1.)*.085+env(reflect(-V,N),4.)*.03;l*=.62+.38*smoothstep(0.,.11,ed);l+=sg*.25*exp(-(ed-.12)*(ed-.12)*400.);w=mix(w,l,cl);}
   o=vec4(outc(w),1);
 }`;
-const HDRECT = `uniform sampler2D uHD; uniform vec2 uHX; vec3 sharp(vec3 c,vec2 u){float x=(u.x-uHX.x)/(uHX.y-uHX.x),k=smoothstep(.0,.03,x)*smoothstep(1.,.97,x);return k>0.?mix(c,texture(uHD,vec2(x,u.y)).rgb,k):c;}`;
 
 // ---- the renderer's second half. x is what gl.js lends: its context, helpers and camera
 const mv = (R, v) => [R[0] * v[0] + R[3] * v[1] + R[6] * v[2], R[1] * v[0] + R[4] * v[1] + R[7] * v[2], R[2] * v[0] + R[5] * v[1] + R[8] * v[2]];
@@ -118,11 +113,10 @@ export async function createReal(x, onProgress = () => { }) {
   const { gl, start, finish, use, SP, GOOV, QUAD } = x, par = gl.getExtension('KHR_parallel_shader_compile'), wait = ms => new Promise(r => setTimeout(r, ms)); let done = 0, steps = 1; const tick = () => onProgress(Math.min(1, ++done / steps));
   const LIB = better(x.LIB), swap = s => LIB + s.slice(x.LIB.length), defs = id => { const [s, g] = id.split('_'); return `#define SUGAR ${s}.\n#define GLIT ${g}.\n`; };
   const units = p => { gl.useProgram(p.p); for (const [n, i] of [['uEnvH', 6], ['uHD', 9]]) if (p.u[n]) gl.uniform1i(p.u[n], i); return p; };
-  const hd = (s, unit) => sub(s, ['void main', HDRECT + 'void main'], [`lin(texture(${unit},pl(s)).rgb)`, `lin(sharp(texture(${unit},pl(s)).rgb,pl(s)))`]);
   // programs: all started together, the browser compiles them side by side; the rarer looks follow in the background
   const jobs = [], P = {}, B = {}, G = {}, job = (o, k, v, f, d = '', need = true) => jobs.push({ o, k, q: null, v, f, d, need });
   const ids = [...new Set(KINDS.flatMap(k => [lookId(k), lookId(k, true)]))], early = ['0_0', '1_0', '0_12', '0_1', '0_4'], body = skinOf(swap(SP.body)), goo = sub(swap(SP.goo), ['if(d>.03)discard;', 'if(d>.014)discard;'], ['c+=uHot*uFx.z*.5;', 'c+=uHot*uFx.z*.34;']);
-  job(P, 'eye', SP.eyeV, LIB + EYE); job(P, 'plate', QUAD, sub(hd(SP.plate, 'uPlate'), ['(1.+g.rgb*1.5)+g.rgb*.10', '(1.+g.rgb*2.2)+g.rgb*.12'])); job(P, 'front', QUAD, sub(hd(SP.front, 'uFront'), ['(1.+g.rgb*1.6)', '(1.+g.rgb*2.2)']));
+  job(P, 'eye', SP.eyeV, LIB + EYE); job(P, 'plate', QUAD, sub(SP.plate, ['(1.+g.rgb*1.5)+g.rgb*.10', '(1.+g.rgb*2.2)+g.rgb*.12'])); job(P, 'front', QUAD, sub(SP.front, ['(1.+g.rgb*1.6)', '(1.+g.rgb*2.2)']));
   for (const id of ids) job(B, id, RBV, body, defs(id), early.includes(id)); for (const id of ids.filter(i => !/_1[234]$|_17$/.test(i))) job(G, id, GOOV, goo, defs(id), false);
   // bodies: two sizes, the fine one for whoever is big on the screen
   const mesh = KINDS.map(() => ({})), upload = (k, n) => { const m = fineMesh(k, n), vao = gl.createVertexArray(), mk = (d, t = gl.ARRAY_BUFFER) => { gl.bindBuffer(t, gl.createBuffer()); gl.bufferData(t, d, gl.STATIC_DRAW); }; gl.bindVertexArray(vao); mk(m.P); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); mk(m.N); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0); mk(m.D); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 0, 0); mk(m.I, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null); return { vao, n: m.I.length, eyes: m.eyes }; };

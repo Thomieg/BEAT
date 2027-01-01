@@ -6,7 +6,7 @@ function jarOf(C, sealed = true) { // one jar, as big as its width says
   e.append(el('goo'), el('in')); C.pals.forEach((k, i) => { const p = document.createElement('i'), [x, y, w] = AT[i]; p.className = 'pal'; p.style.cssText = `--k:${k};left:${x}%;top:${y}%;width:${w}%;rotate:${[-8, 7, -3, 9, -10][i]}deg`; e.children[1].append(p); });
   const g = new Image(); g.src = 'art/sealed.webp'; g.alt = ''; e.append(g, el('lid'), el('lab', `<b>${C.name}</b>`)); if (!sealed) e.classList.add('open'); return e;
 }
-export const miniJar = C => jarOf(C);
+export const miniJar = (C, sealed) => jarOf(C, sealed);
 let run = 0;
 export function sealJar(root, { c, CHAPTERS, done, stars, Sound, buzz, go, onGo, onAll }) {
   const me = ++run, C = CHAPTERS[c], ok = () => me === run && !root.hidden; root.replaceChildren();
