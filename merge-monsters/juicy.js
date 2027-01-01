@@ -4,28 +4,29 @@ import { KINDS, field, ZS } from './monsters.js';
 import { N as RAYS, place } from './jelly.js';
 const MAXN = 7;
 // ---- bodies: surface nets again, but only near the skin, much finer, and every point also knows how sheltered it is, how thin the jelly is there, and how far it sticks out
-export function fineMesh(kind, n) {
+export function fineMesh(kind, n) { const g = fineSteps(kind, n); let q; while (!(q = g.next()).done); return q.value; }
+function* fineSteps(kind, n) { // stops every so often, so that a big one can be made a little at a time while somebody plays
   const f = field(kind.parts), B = 1.68, nz = Math.ceil(n * .7), h = 2 * B / (n - 1), oz = -(nz - 1) * h / 2, oy = -1.27, C = 4;
   const val = new Float32Array(n * n * nz).fill(9), ids = new Int32Array(n * n * nz).fill(-1), at = (i, j, k) => i + n * (j + n * k), blocks = [];
   for (let k = 0; k < nz; k += C) for (let j = 0; j < n; j += C) for (let i = 0; i < n; i += C) {
-    const v = f(-B + (i + C / 2) * h, oy + (j + C / 2) * h, oz + (k + C / 2) * h), far = Math.abs(v) > h * C * 1.35; if (!far) blocks.push(i, j, k);
+    const v = f(-B + (i + C / 2) * h, oy + (j + C / 2) * h, oz + (k + C / 2) * h), far = Math.abs(v) > h * C * 1.35; if (!far) { blocks.push(i, j, k); if (blocks.length % 24 === 0) yield; }
     for (let c = k; c < Math.min(k + C, nz); c++) for (let b = j; b < Math.min(j + C, n); b++) for (let a = i; a < Math.min(i + C, n); a++) val[at(a, b, c)] = far ? v : f(-B + a * h, oy + b * h, oz + c * h);
   }
   const pos = [], idx = [], each = fn => { for (let q = 0; q < blocks.length; q += 3) for (let c = blocks[q + 2]; c < Math.min(blocks[q + 2] + C, nz - 1); c++) for (let b = blocks[q + 1]; b < Math.min(blocks[q + 1] + C, n - 1); b++) for (let a = blocks[q]; a < Math.min(blocks[q] + C, n - 1); a++) fn(a, b, c); };
-  each((i, j, k) => {
+  yield; each((i, j, k) => {
     let sx = 0, sy = 0, sz = 0, c = 0; const g = (a, b, d) => val[at(i + a, j + b, k + d)];
     const e = (a, b, d, a2, b2, d2) => { const u = g(a, b, d), v = g(a2, b2, d2); if (u < 0 === v < 0) return; const t = u / (u - v); sx += a + (a2 - a) * t; sy += b + (b2 - b) * t; sz += d + (d2 - d) * t; c++; };
     for (let p = 0; p < 2; p++) for (let q = 0; q < 2; q++) { e(0, p, q, 1, p, q); e(p, 0, q, p, 1, q); e(p, q, 0, p, q, 1); }
     if (c) { ids[at(i, j, k)] = pos.length / 3; pos.push(-B + (i + sx / c) * h, oy + (j + sy / c) * h, oz + (k + sz / c) * h); }
   });
   const quad = (a, b, c, d, flip) => { if (Math.min(a, b, c, d) < 0) return; flip ? idx.push(a, c, b, a, d, c) : idx.push(a, b, c, a, c, d); };
-  each((i, j, k) => { if (!i || !j || !k) return; const v = val[at(i, j, k)] < 0;
+  yield; each((i, j, k) => { if (!i || !j || !k) return; const v = val[at(i, j, k)] < 0;
     if (v !== val[at(i + 1, j, k)] < 0) quad(ids[at(i, j - 1, k - 1)], ids[at(i, j, k - 1)], ids[at(i, j, k)], ids[at(i, j - 1, k)], !v);
     if (v !== val[at(i, j + 1, k)] < 0) quad(ids[at(i - 1, j, k - 1)], ids[at(i - 1, j, k)], ids[at(i, j, k)], ids[at(i, j, k - 1)], !v);
     if (v !== val[at(i, j, k + 1)] < 0) quad(ids[at(i - 1, j - 1, k)], ids[at(i, j - 1, k)], ids[at(i, j, k)], ids[at(i - 1, j, k)], !v); });
   const nb = pos.length / 3, nv = nb, P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), D = new Uint8Array(nv * 4), E = .01; P.set(pos);
   for (let i = 0; i < nb * 3; i += 3) {
-    let gx, gy, gz;
+    let gx, gy, gz; if (i % 300 === 0) yield;
     for (let s = 0; s < 3; s++) {
       const x = P[i], y = P[i + 1], z = P[i + 2];
       gx = (f(x + E, y, z) - f(x - E, y, z)) / (2 * E); gy = (f(x, y + E, z) - f(x, y - E, z)) / (2 * E); gz = (f(x, y, z + E) - f(x, y, z - E)) / (2 * E);
@@ -82,7 +83,7 @@ const skinOf = BODYF => sub(BODYF,
     vec3 jt=mix(uTint,uHot,.55);c+=jt*vD.y*vD.w*gel*(.10+.42*wr*wr); // thin ears and spikes let the light through
     c+=uHot*uTint*gel*pow(1.-nv,1.6)*(.06+.30*wr*wr*wr); // a lit edge on the window side
     c+=jt*gel*.16*pow(max(dot(N,normalize(vec3(.35,-.75,.45))),0.),2.); // light gathered at the bottom
-    float oc=0.;vec3 bl=vec3(0.);for(int i=0;i<${MAXN};i++)if(uNb[i].w>0.){vec3 d=uNb[i].xyz-vP;float l=length(d),f=clamp((dot(N,d/l)+.2)/1.2,0.,1.)*min(1.,uNb[i].w*uNb[i].w/(l*l));f*=f;oc+=f;bl+=uNc[i]*f;}
+    float oc=0.;vec3 bl=vec3(0.);for(int i=0;i<${MAXN};i++){if(uNb[i].w<=0.)break;vec3 d=uNb[i].xyz-vP;float l=length(d),f=clamp((dot(N,d/l)+.2)/1.2,0.,1.)*min(1.,uNb[i].w*uNb[i].w/(l*l));f*=f;oc+=f;bl+=uNc[i]*f;}
     c*=1.-.42*min(oc,1.);c+=bl*(.30+.35*gel)*(.35+.65*uTint); // neighbours shade each other and tint each other
     float hs=max(dot(N,normalize(LW+V)),0.);c+=vec3(1.,.98,.95)*(.05*pow(hs,14.)+.10*pow(hs,70.))*(SUGAR>0.?.3:1.);}`]);
 // Eyes: the same big friendly ones, with a lens, a brighter iris and a soft shadow under the lid
@@ -118,16 +119,18 @@ export async function createReal(x, onProgress = () => { }) {
   const ids = [...new Set(KINDS.flatMap(k => [lookId(k), lookId(k, true)]))], early = ['0_0', '1_0', '0_12', '0_1', '0_4'], body = skinOf(swap(SP.body)), goo = sub(swap(SP.goo), ['if(d>.03)discard;', 'if(d>.014)discard;'], ['c+=uHot*uFx.z*.5;', 'c+=uHot*uFx.z*.34;']);
   job(P, 'eye', SP.eyeV, LIB + EYE); job(P, 'plate', QUAD, sub(SP.plate, ['(1.+g.rgb*1.5)+g.rgb*.10', '(1.+g.rgb*2.2)+g.rgb*.12'])); job(P, 'front', QUAD, sub(SP.front, ['(1.+g.rgb*1.6)', '(1.+g.rgb*2.2)']));
   for (const id of ids) job(B, id, RBV, body, defs(id), early.includes(id)); for (const id of ids.filter(i => !/_1[234]$|_17$/.test(i))) job(G, id, GOOV, goo, defs(id), false);
-  // bodies: two sizes, the fine one for whoever is big on the screen
-  const mesh = KINDS.map(() => ({})), upload = (k, n) => { const m = fineMesh(k, n), vao = gl.createVertexArray(), mk = (d, t = gl.ARRAY_BUFFER) => { gl.bindBuffer(t, gl.createBuffer()); gl.bufferData(t, d, gl.STATIC_DRAW); }; gl.bindVertexArray(vao); mk(m.P); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); mk(m.N); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0); mk(m.D); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 0, 0); mk(m.I, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null); return { vao, n: m.I.length, eyes: m.eyes }; };
+  // bodies: three sizes, by how big somebody is on the screen. Triangles much smaller than a few pixels cost the phone a lot and show nothing (they were most of the work until 0.6.53)
+  const mesh = KINDS.map(() => ({})), upload = m => { const vao = gl.createVertexArray(), mk = (d, t = gl.ARRAY_BUFFER) => { gl.bindBuffer(t, gl.createBuffer()); gl.bufferData(t, d, gl.STATIC_DRAW); }; gl.bindVertexArray(vao); mk(m.P); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); mk(m.N); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0); mk(m.D); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 0, 0); mk(m.I, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null); return { vao, n: m.I.length, eyes: m.eyes }; };
   steps = jobs.filter(j => j.need).length + KINDS.length + 1; const setEnv = im => x.tex(6, im, gl.REPEAT, true);
   const next = () => { const run = jobs.filter(j => j.q), wantd = jobs.find(j => !j.q); if (wantd && run.length < (par ? 6 : 1)) { wantd.q = start(wantd.v, wantd.f, wantd.d); return true; } const j = run.find(j => !par || gl.getProgramParameter(j.q.p, par.COMPLETION_STATUS_KHR)); if (!j) return false; j.o[j.k] = units(finish(j.q)); if (j.o === P && j.k === 'front') gl.uniform1i(P.front.u.uHD, 10); jobs.splice(jobs.indexOf(j), 1); if (j.need) tick(); return true; };
-  jobs.sort((a, b) => b.need - a.need); let mi = 0; while (mi < KINDS.length || jobs.some(j => j.need)) { let busy = false; if (mi < KINDS.length) { mesh[mi].lo = upload(KINDS[mi], 60); mi++; tick(); busy = true; } if (jobs.some(j => j.need)) busy = next() || busy; await wait(busy ? 0 : 16); }
-  const later = KINDS.map((_, i) => i).sort((a, b) => KINDS[b].R - KINDS[a].R);
-  function idle(calm) { if (jobs.length) { if (par || calm) next(); } else if (later.length && calm !== false) { const i = later.shift(); mesh[i].hi = upload(KINDS[i], 108); } }
-  // eyeballs
-  const bp = [], bi = [], U = 40, W = 26; for (let j = 0; j <= W; j++) for (let i = 0; i <= U; i++) { const a = j / W * Math.PI, b = i / U * Math.PI * 2; bp.push(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)); if (j < W && i < U) { const q = j * (U + 1) + i; bi.push(q, q + U + 1, q + 1, q + 1, q + U + 1, q + U + 2); } }
-  const eD = new Float32Array(700 * 16); let eN = 0; const eV = gl.createVertexArray(); gl.bindVertexArray(eV); const mk = (d, t = gl.ARRAY_BUFFER, u = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; }; mk(new Float32Array(bp)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); mk(new Uint16Array(bi), gl.ELEMENT_ARRAY_BUFFER); const eB = mk(eD, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(1 + i); gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 64, i * 16); gl.vertexAttribDivisor(1 + i, 1); } gl.bindVertexArray(null);
+  jobs.sort((a, b) => b.need - a.need); let mi = 0; while (mi < KINDS.length || jobs.some(j => j.need)) { let busy = false; if (mi < KINDS.length) { mesh[mi].lo = upload(fineMesh(KINDS[mi], 60)); mesh[mi].tiny = upload(fineMesh(KINDS[mi], 36)); mi++; tick(); busy = true; } if (jobs.some(j => j.need)) busy = next() || busy; await wait(busy ? 0 : 16); }
+  const later = KINDS.map((_, i) => i).filter(i => KINDS[i].R > 1).sort((a, b) => KINDS[b].R - KINDS[a].R); let making = null;
+  function idle(calm) { if (jobs.length) { if (par || calm) next(); } else if (later.length) { making ??= fineSteps(KINDS[later[0]], 96); const end = performance.now() + (calm ? 5 : 2); let q; do q = making.next(); while (!q.done && performance.now() < end); if (q.done) { mesh[later.shift()].hi = upload(q.value); making = null; } } }
+  // eyeballs, in two sizes as well. Only the side that faces the room: nobody sees the back
+  const mk = (d, t = gl.ARRAY_BUFFER, u = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; };
+  const ball = (U, W, max) => { const bp = [], bi = []; for (let j = 0; j <= W; j++) for (let i = 0; i <= U; i++) { const a = j / W * Math.PI * .64, b = i / U * Math.PI * 2; bp.push(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)); if (j < W && i < U) { const q = j * (U + 1) + i; bi.push(q, q + U + 1, q + 1, q + 1, q + U + 1, q + U + 2); } }
+    const e = { d: new Float32Array(max * 16), n: 0, max, len: bi.length, v: gl.createVertexArray() }; gl.bindVertexArray(e.v); mk(new Float32Array(bp)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); mk(new Uint16Array(bi), gl.ELEMENT_ARRAY_BUFFER); e.b = mk(e.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(1 + i); gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 64, i * 16); gl.vertexAttribDivisor(1 + i, 1); } gl.bindVertexArray(null); return e; };
+  const EYES = [ball(22, 9, 700), ball(44, 18, 200)];
   // ---- small life: the face turns a little after the eyes, ears trail behind, a knock sends a ripple, and now and then somebody yawns, giggles, looks about or shimmies
   const life = new WeakMap(); let now = 0;
   function live(b, F, dt) {
@@ -143,7 +146,7 @@ export async function createReal(x, onProgress = () => { }) {
   }
   const E = new Float32Array(16), NB = new Float32Array(MAXN * 4), NC = new Float32Array(MAXN * 3), T3 = new Float32Array(9), JUICE = KINDS.map(k => (k.glow || k.tint).map(v => v * v * .8));
   function bodies(list, row0, t) {
-    const dt = clamp(t - now, 0, .05); if (row0 === 0) now = t; eN = 0; const step_ = row0 ? bodies.dt : bodies.dt = dt; if (!list.length) return; x.rings(list, row0); let was = null, u; gl.enable(gl.CULL_FACE);
+    const dt = clamp(t - now, 0, .05); if (row0 === 0) now = t; for (const e of EYES) e.n = 0; const step_ = row0 ? bodies.dt : bodies.dt = dt; if (!list.length) return; x.rings(list, row0); let was = null, u; gl.enable(gl.CULL_FACE);
     list.forEach((b, r) => {
       const k = KINDS[b.kind], F = b.face, z = b.z || 0, ca = Math.cos(b.a), sa = Math.sin(b.a), sc = b.shrink ?? 1, s = live(b, F, step_), rp = x.pxOf(b) * sc, sug = b.shiny ? 0 : k.sugar || 0, pr = B[lookId(k, b.shiny)] || B[b.shiny ? '0_12' : sug ? '1_0' : '0_0']; if (pr !== was) { was = pr; u = use(pr); }
       let { open, lid, low, smile, wide } = F; const q = s.ap, h = Math.sin(Math.PI * q); let jig = 0;
@@ -151,16 +154,16 @@ export async function createReal(x, onProgress = () => { }) {
       const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), cp = Math.cos(s.pit), sp = Math.sin(s.pit); T3.set([cy, 0, -sy, sy * sp, cp, cy * sp, sy * cp, -sp, cy * cp]); E.fill(0);
       const me = mesh[b.kind], bre = b.stone === 'ice' || b.stone === 'egg' ? 0 : Math.sin(s.br) * .014 + jig;
       me.lo.eyes.forEach((e, i) => {
-        E.set([e.x, e.y, e.r, F.eye], i * 4); if (b.hidden) return; const ot = clamp((Math.hypot(e.x, e.y) - 1) / .6, 0, 1), sw = ot * ot * .9 * (1 + .35 * Math.sin(e.x * 5)), v = mv(T3, [e.x + s.sx * sw, e.y + s.sy * sw, e.z + bre * .3]), p = place(b, v[0], v[1], v[2]), stalk = k.eyes[i][3] ? 1 : 0; if (eN >= 700) return;
-        eD.set([b.x + (p[0] - b.x) * (b.eyeSpread ?? 1), b.y + (p[1] - b.y) * (b.eyeSpread ?? 1), z + p[2] * sc + (b.eyeOut || 0), e.r * b.R * F.eye * (sc < 1 ? .55 + .45 * sc : 1), s.lo + s.yaw * .3 - e.x * .22 * (1 - stalk), s.la - s.pit * .3, 1.15 - lid * 1.2 - k.lid * (1 - F.awake) * .9, -1.15 + low * 1.05, ...k.tint, b.a, ...k.iris, F.pupil * 1.04 + .012 * Math.sin(t * 2 + s.seed * 30)], 16 * eN++);
+        E.set([e.x, e.y, e.r, F.eye], i * 4); if (b.hidden) return; const ot = clamp((Math.hypot(e.x, e.y) - 1) / .6, 0, 1), sw = ot * ot * .9 * (1 + .35 * Math.sin(e.x * 5)), v = mv(T3, [e.x + s.sx * sw, e.y + s.sy * sw, e.z + bre * .3]), p = place(b, v[0], v[1], v[2]), stalk = k.eyes[i][3] ? 1 : 0; const er = e.r * b.R * F.eye * (sc < 1 ? .55 + .45 * sc : 1), I = EYES[er * rp / (b.R * sc) > 26 ? 1 : 0]; if (I.n >= I.max) return;
+        I.d.set([b.x + (p[0] - b.x) * (b.eyeSpread ?? 1), b.y + (p[1] - b.y) * (b.eyeSpread ?? 1), z + p[2] * sc + (b.eyeOut || 0), er, s.lo + s.yaw * .3 - e.x * .22 * (1 - stalk), s.la - s.pit * .3, 1.15 - lid * 1.2 - k.lid * (1 - F.awake) * .9, -1.15 + low * 1.05, ...k.tint, b.a, ...k.iris, F.pupil * 1.04 + .012 * Math.sin(t * 2 + s.seed * 30)], 16 * I.n++);
       });
       // who is close enough to matter
       NB.fill(0); if (!b.tiny) { const cand = []; for (const o of list) if (o !== b && Math.abs((o.z || 0) - z) < 1) { const d = Math.hypot(o.x - b.x, o.y - b.y) - o.R - b.R; if (d < 1.3) cand.push([d, o]); } cand.sort((a, b) => a[0] - b[0]); cand.slice(0, MAXN).forEach(([, o], i) => { NB.set([o.x, o.y, o.z || 0, o.R * .97 * (o.shrink ?? 1)], i * 4); NC.set(JUICE[o.kind], i * 3); }); }
       gl.uniform1f(u.uRow, row0 + r); gl.uniform4f(u.uPos, b.x, b.y, z, b.R * sc); gl.uniform4f(u.uA, ca, sa, b.zs, 0); gl.uniform3fv(u.uTint, k.tint); gl.uniform3fv(u.uHot, k.hot); gl.uniform4fv(u.uE, E); gl.uniform4fv(u.uNb, NB); gl.uniform3fv(u.uNc, NC); gl.uniformMatrix3fv(u.uT, false, T3);
       gl.uniform4f(u.uSw, s.sx, s.sy, s.rip * Math.exp(-s.rt * 5) * (s.rt < 1.3 ? 1 : 0), bre); gl.uniform4f(u.uM, k.mouth[0], k.mouth[1], k.mouth[2] * wide, open); gl.uniform4f(u.uM2, smile, b.face.teeth ?? k.teeth, b.face.blush ?? k.blush, F.wob); gl.uniform4f(u.uFx, sug, 0, b.flash || 0, b.hidden ? 1 : b.frost || 0); gl.uniform1f(u.uPx, Math.max(0, Math.log2(326 / Math.max(8, rp))));
-      const g = rp > 70 && me.hi || me.lo; gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0);
+      const g = rp < 90 ? me.tiny : rp > 230 && me.hi || me.lo; gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0);
     });
-    gl.disable(gl.CULL_FACE); if (eN) { const v = use(P.eye); gl.uniform1f(v.uPx, 1.5); gl.bindVertexArray(eV); gl.bindBuffer(gl.ARRAY_BUFFER, eB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, eD, 0, eN * 16); gl.drawElementsInstanced(gl.TRIANGLES, bi.length, gl.UNSIGNED_SHORT, 0, eN); }
+    gl.disable(gl.CULL_FACE); if (EYES[0].n + EYES[1].n) { const v = use(P.eye); gl.uniform1f(v.uPx, 1.5); for (const e of EYES) if (e.n) { gl.bindVertexArray(e.v); gl.bindBuffer(gl.ARRAY_BUFFER, e.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, e.d, 0, e.n * 16); gl.drawElementsInstanced(gl.TRIANGLES, e.len, gl.UNSIGNED_SHORT, 0, e.n); } }
   }
   return { life, P, bodies, idle, setEnv, busy: () => jobs.length + later.length, goo(kind) { const g = G[lookId(KINDS[kind])]; if (!g) return null; const u = use(g); gl.uniform1f(u.uPx, 1); return u; } };
 }

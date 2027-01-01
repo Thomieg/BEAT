@@ -4,7 +4,7 @@ import { N as RAYS, place } from './jelly.js';
 import { verts as BOLTS } from './plasma.js';
 let K = 1; const EYE = [0, 10, 40], TGT = [0, 5.5, 0], DIST = Math.hypot(40, 4.5), ROWS = 256; // K pulls the camera back for the XXL jar
 const COMMON = `#version 300 es
-precision highp float; precision highp sampler2D;
+precision highp float; precision highp sampler2D; precision highp sampler3D;
 #define TAU 6.2831853
 `;
 const LIB = `
@@ -21,7 +21,7 @@ vec3 outc(vec3 c){c=max(c,0.);float p=max(c.r,max(c.g,c.b));if(p>.76){float n=1.
 vec2 scr(){return gl_FragCoord.xy/uRes;}
 vec2 pl(vec2 s){vec2 n=uCrop.xy+uCrop.zw*(s*2.-1.);return vec2(n.x*.5+.5,.5-n.y*.5);}
 vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
-float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float r=0.;for(int k=0;k<8;k++){vec3 o=vec3(k&1,(k>>1)&1,(k>>2)&1);vec3 w=mix(1.-f,f,o);r+=w.x*w.y*w.z*h3(i+o).x;}return r;}
+uniform sampler3D uNoise; float ns(vec3 p){vec3 i=floor(p),f=p-i;return textureLod(uNoise,(i+f*f*(3.-2.*f)+.5)/32.,0.).r;} // one look at a 32 cube of random numbers; working them out on the spot was a fifth of a monster
 vec3 gW; // where this point sits on the monster, with up always up
 // The shiny look: foil that turns through every colour. k is how much of it covers what is underneath.
 vec3 foil(vec3 c,float k,float nv,vec3 op,vec3 N,vec3 V,vec3 T,float wr,float foc){
@@ -234,7 +234,7 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
   const start = (v, f, d = '') => { const p = gl.createProgram(), hs = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, COMMON + d + s); gl.compileShader(h); gl.attachShader(p, h); return h; }); gl.linkProgram(p); return { p, hs }; };
   const finish = ({ p, hs }) => {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw Error(hs.map(h => gl.getShaderInfoLog(h)).join('') || gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
-    gl.useProgram(p); ['uPlate', 'uEnv', 'uGlow', 'uRing', 'uFront'].forEach((n, i) => u[n] && gl.uniform1i(u[n], i)); return { p, u };
+    gl.useProgram(p); ['uPlate', 'uEnv', 'uGlow', 'uRing', 'uFront'].forEach((n, i) => u[n] && gl.uniform1i(u[n], i)); if (u.uNoise) gl.uniform1i(u.uNoise, 7); return { p, u };
   }, prog = (v, f) => finish(start(v, f));
   const P = { body: prog(BODYV, BODYF), eye: prog(EYEV, EYEF), plate: prog(QUAD, PLATEF), front: prog(QUAD, FRONTF), glow: prog(GLOWV, GLOWF), sp: prog(SPV, SPF), drop: prog(SPV, DROPF), plank: prog(SPV, PLANKF), goo: prog(GOOV, GOOF), bolt: prog(BOLTV, BOLTF) };
   // The body and goo shaders know every look there is, which makes them heavy. Each look also gets a small shader of its own, built in the background; until it is ready the big one stands in.
@@ -246,6 +246,8 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
     if (building) { const { id, q, goo } = building; if (par && !gl.getProgramParameter(q.p, par.COMPLETION_STATUS_KHR)) return; const r = finish(q); (looks[id] ??= {})[goo ? 'goo' : 'body'] = r; warm.push([r, goo]); building = null; return; }
     const j = plan.shift(); if (!j) return; const goo = j[0] === 'g', id = goo ? j.slice(1) : j, [s, k] = id.split('_'); if (!goo && !['12', '13', '14'].includes(k)) plan.push('g' + id); building = { id, goo, q: start(goo ? GOOV : BODYV, goo ? GOOF : BODYF, `#define SUGAR ${s}.\n#define GLIT ${k}.\n`) };
   }
+  { const d = new Uint8Array(32768), fr = v => v - Math.floor(v); for (let z = 0, n = 0; z < 32; z++) for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { let p = [[x, .1031], [y, .1030], [z, .0973]].map(([v, k]) => fr((v > 15 ? v - 32 : v) * k)); const e = p[0] * (p[1] + 33.33) + p[1] * (p[0] + 33.33) + p[2] * (p[2] + 33.33); p = p.map(v => v + e); d[n++] = fr((p[0] + p[1]) * p[2]) * 255; }
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_3D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 32, 32, 32, 0, gl.RED, gl.UNSIGNED_BYTE, d); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); } // the noise ns() reads, repeating by itself
   let done = 0; const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => { onProgress(++done / 6); ok(i); }; i.onerror = () => no(Error('Could not load ' + src)); i.src = src; });
   const cache = {}, fetchScene = dir => cache[dir] ??= Promise.all(['room.jpg', 'env.png', 'glass.jpg'].map(f => load(dir + f))).catch(e => { delete cache[dir]; throw e; });
   const texs = {}, tex = (unit, img, wrap, mip) => { const t = texs[unit] ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mip) gl.generateMipmap(gl.TEXTURE_2D); return t; };
