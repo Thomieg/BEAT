@@ -468,6 +468,7 @@ function draw(dt) {
   const S = jar.b.filter(b => b.due !== undefined); for (const b of S) { const was = b.due; b.due -= dt; if (was > 0 && b.due <= 0) { Sound.pop(b.kind); b.flash = .5; } const q = clamp(-b.due / .34, 0, 1) - 1; b.full = b.R; b.R *= Math.max(.002, 1 + 2.7 * q ** 3 + 1.7 * q ** 2); if (b.due < -.34) b.due = undefined; }
   paint(dt); for (const b of S) b.R = b.full;
 }
+let trayY = 0, trayY1 = 0;
 function paint(dt) {
   dodge(); coach(); talk(dt);
   const list = [...jar.b]; if (held && !free && state !== 'title') list.push(held); if (fin?.end && fin.H) list.push(fin.H); const goo = [];
@@ -509,7 +510,7 @@ function paint(dt) {
     for (const b of jar.b) if (b.stone === 'ice') sp.push([b.x, b.y, 1, b.R * 1.13, 1, 1, 1, 1, 9, b.a, b.hp > 1 ? 1 : .999, b.id % 5 + .3]); }
   if (held && free) top.push(held);
   const dq = drops.map(d => { const v = Math.hypot(d.vx, d.vy), st = 1 + Math.min(.9, v * .07); return [d.x, d.y, d.z, d.r * Math.min(1, d.l * 4) / Math.sqrt(st), ...d.c, 1, 4, Math.atan2(d.vy, d.vx) - Math.PI / 2, st, 0]; });
-  R.mood(ease(lightNow(store.light, t).map((v, i) => v * (storm ? [.3, .27, .46][i] : 1)), dt, storm ? 9 : jar.calm && jar.b.some(b => b.kind === 11) ? 4 : 1.6)); R.frame({ t, idle: state === 'title', bolts: !!storm, jar: list, goo, planks: jar.holes.map(h => [h.x, h.y, -.1, h.r * 1.45 * (.34 + .66 * (h.q ?? 1)), ...h.c, 1, 4, h.a, 1, t + h.x]).concat(jar.planks.map(board)), drops: dq, sprites: sp, lights, top: [...top, ...tops], topSprites: ts }); if (wantShot) takeShot(); tilt += ((jar.pow?.k === 4 ? -jar.gx * 3.2 : spinner ? spinner.dir * 1.6 * Math.sin(t * 15) : 0) - tilt) * (1 - Math.exp(-dt * 14)); const zoom = 1 + Math.min(.09, Math.abs(tilt) * .022) + shake * .045;
+  R.mood(ease(lightNow(store.light, t).map((v, i) => v * (storm ? [.3, .27, .46][i] : 1)), dt, storm ? 9 : jar.calm && jar.b.some(b => b.kind === 11) ? 4 : 1.6)); R.frame({ t, idle: state === 'title', bolts: !!storm, jar: list, goo, planks: jar.holes.map(h => [h.x, h.y, -.1, h.r * 1.45 * (.34 + .66 * (h.q ?? 1)), ...h.c, 1, 4, h.a, 1, t + h.x]).concat(jar.planks.map(board)), drops: dq, sprites: sp, lights, top: [...top, ...tops], topSprites: ts }); if (lv?.tray) { const y = R.project(0, 0, 4.5)[1]; if (y !== trayY && y === trayY1) { trayY = y; shelve(); } trayY1 = y; } /* the view moved since the tray was laid out: the first level after the menu had its counts below the screen */ if (wantShot) takeShot(); tilt += ((jar.pow?.k === 4 ? -jar.gx * 3.2 : spinner ? spinner.dir * 1.6 * Math.sin(t * 15) : 0) - tilt) * (1 - Math.exp(-dt * 14)); const zoom = 1 + Math.min(.09, Math.abs(tilt) * .022) + shake * .045;
   sinkBy(dt); cv.style.transform = shake > .004 || Math.abs(tilt) > .02 ? `translate(${Math.sin(t * 43) * shake * 7}px,${Math.cos(t * 51) * shake * 7}px) rotate(${tilt}deg) scale(${zoom})` : '';
 }
 // A board as gl.js wants it: [x, y, z, size, colour or cracks, kind of board, angle, how flat, what it is up to]
