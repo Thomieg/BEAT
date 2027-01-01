@@ -90,7 +90,7 @@ export const LEVELS = [
   { id: 'stir3', name: 'Triple spin', pic: 'spinner', need: 3, goal: 5, aim: 'Make a Mumble', sub: '3 of a kind, and it never stops', how: 'Two Tuggs are already going round and round in here. Make them a third one, and get all three together.', yay: 'Shaken, stirred and tripled.', odds: [.2, .6], jar: [[4, -1.9, 1.06], [4, 1.9, 1.06]], planks: [{ x: 0, y: 3, L: 2, spin: .85 }] },
   { id: 'ice3', name: 'Cold shoulders', pic: 'ice', win: 'ice', need: 3, aim: 'Free them all', sub: '3 of a kind melt', how: 'Four friends are frozen solid. Melt three of a kind right next to the ice to crack it. Two cracks and they’re free.', yay: 'Everybody’s warm again.', odds: [.3, .7], jar: [[3, -1.9, .87, 'ice'], [2, 2.1, .69, 'ice'], [3, .3, .87, 'ice'], [2, -.8, 2.3, 'ice']] },
 ];
-// The chapters: five levels each, easy to hard. Levels and chapters open one at a time, so one hard level never stops anybody.
+// The chapters: five levels each, easy to hard. Any chapter can be started, and its levels open one at a time.
 export const CHAPTERS = [
   { name: 'Odd jars', hue: 0, goo: ['#ff9ac6', '#e0457f'], pals: [2, 1, 3, 0, 4], levels: ['lean', 'spinner', 'bottle', 'skinny', 'shelf'] },
   { name: 'Threes only', hue: 150, goo: ['#b9f2a0', '#4db944'], pals: [5, 3, 1, 2, 0], levels: ['party', 'pairs', 'ice3', 'stir3', 'exact3'] },

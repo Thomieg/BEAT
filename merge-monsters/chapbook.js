@@ -17,8 +17,8 @@ const rest = (P, n) => { const d = route(P).split('C'); return n ? 'M' + [...P, 
 // pages: [{ name, line, open, sum, c1, c2, dots: [button], jar: button, gone: how far the path is inked }]
 export function chapPages(list) {
   return list.map((q, i) => {
-    const s = el('div', 'sheet' + (q.open ? '' : ' shut')); s.style.setProperty('--c1', q.c1); s.style.setProperty('--c2', q.c2); s.style.setProperty('--i', i);
-    s.append(el('h3', '', `<small>Chapter ${i + 1}</small><span>${q.name}</span>`)); if (q.line) s.append(el('p', '', q.line)); if (q.sum) s.append(el('div', 'sum', q.sum));
+    const s = el('div', 'sheet'); s.style.setProperty('--c1', q.c1); s.style.setProperty('--c2', q.c2); s.style.setProperty('--i', i);
+    s.append(el('h3', '', `<small>Chapter ${i + 1}</small><span>${q.name}</span>`)); if (q.sum) s.append(el('div', 'sum', q.sum));
     s.insertAdjacentHTML('beforeend', `<svg class="goop" viewBox="0 0 200 150" aria-hidden="true"><path d="M200 22c-9 2-14 11-21 9-9-2-7-15-17-16-11 0-9 15-18 21-10 6-24-3-35 4-12 8-6 20-17 27-9 6-22-2-33 4-11 7-7 20-16 28-8 6-20 3-27 10-7 8-4 18-9 26-3 5-7 9-7 15H200zM62 44c5-1 9 3 8 8s-6 8-11 6-6-12 3-14zM22 88c3 0 6 3 5 6s-5 5-8 3-2-9 3-9zM118 12c3 0 5 3 4 6s-5 4-7 2-1-8 3-8z"/></svg><svg class="way" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${rest(AT[i], q.gone)}"/>${q.gone ? `<path class="ink" d="${upTo(AT[i], q.gone)}"/>` : ''}</svg><svg class="doodle" viewBox="0 0 100 100" aria-hidden="true">${DOODLE[i][0]}</svg><i class="scrawl">${DOODLE[i][1]}</i>`);
     q.dots.forEach((b, n) => { const d = el('div', 'dot'); d.style.left = AT[i][n][0] + '%'; d.style.top = AT[i][n][1] + '%'; d.append(b, el('span', '', q.names[n])); s.append(d); });
     const j = el('div', 'dot end'); j.style.left = JAR[0] + '%'; j.style.top = JAR[1] + '%'; j.append(q.jar); s.append(j, el('div', 'flag')); return s; // flag: the end of this chapter's tab that is stuck on the page
@@ -39,7 +39,7 @@ function leaf(face, W, H, back, bend = .55) {
 
 export function chapBook(root, { pages, tabs, at = 0, cover, Sound, buzz, calm }) {
   const box = root.querySelector('.leaves'), side = root.querySelector('.tabs'), cb = root.querySelector('.cb'); box.querySelectorAll('.curl').forEach(e => e.remove()); cb.querySelectorAll(':scope>.curl').forEach(e => e.remove()); let now = at, busy = null, drag = null, run = 0;
-  const shade = el('i', 'shade'); box.replaceChildren(...pages, shade); const B = tabs.map((t, i) => { const b = el('button', t.open ? '' : 'shut', `<b>${i + 1}</b>`); b.style.setProperty('--c1', t.c1); b.style.setProperty('--c2', t.c2); b.setAttribute('aria-label', `Chapter ${i + 1}, ${t.name}`); b.onclick = () => { Sound.unlock(); go(i); }; return b; }); side.replaceChildren(...B);
+  const shade = el('i', 'shade'); box.replaceChildren(...pages, shade); const B = tabs.map((t, i) => { const b = el('button', '', `<b>${i + 1}</b>`); b.style.setProperty('--c1', t.c1); b.style.setProperty('--c2', t.c2); b.setAttribute('aria-label', `Chapter ${i + 1}, ${t.name}`); b.onclick = () => { Sound.unlock(); go(i); }; return b; }); side.replaceChildren(...B);
   const show = (...v) => pages.forEach((p, i) => { p.hidden = !v.includes(i); p.style.zIndex = i === v[0] ? 2 : 1; }), mark = () => B.forEach((b, i) => { b.classList.toggle('on', i === now); b.setAttribute('aria-current', i === now); });
   show(now); mark();
   // The page that moves is always the lower number: it goes over to the left (p 1) or comes back (p 0)
