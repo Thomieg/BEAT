@@ -232,7 +232,7 @@ void piece(int ty){
     else if(ty==3){float top=smoothstep(-.1,.05,p.y/T);vec3 b=vec3(.16,.15,.17)*(.5+.9*li)+sp*.5;c=mix(b,C*(.38+.85*li+.6*vT.w)+C*C*.4*fr+vec3(1.)*sp*.8,top);}
     else{float in_=.5+.5*sin(p.x/T*1.1);c=C*(.42+.6*li)+C*C*(.45*fr+.25*e)+vec3(1.,.75,.85)*.10*in_*e+vec3(1.)*sp*1.+C*hit*.5;c+=vec3(1.,.8,.9)*smoothstep(.10,.0,abs(g.y-.55))*.16;}
   }
-  c*=uMood;float al=a+(1.-a)*sh;o=vec4(outc(c)*a,al);}
+  c*=mix(vec3(dot(uMood,vec3(.333))),uMood,.2); /* the colour says which belong together, so evening light only dims it */float al=a+(1.-a)*sh;o=vec4(outc(c)*a,al);}
 void main(){if(vT.x>.5){piece(int(vT.x+.5));return;}
   vec2 p=vU*vec2(1.,vT.z);float T=vT.z*.62,L=1.-(vT.z-T);vec2 q=abs(p)-vec2(L,T)+T*.42;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-T*.42,px=fwidth(d);float sh=smoothstep(vT.z-T,-T*.4,d)*.35;float a=smoothstep(px,-px,d);
   vec2 w=vec2(p.x*3.2/vT.z*.12+vCo.y,p.y/T);float n1=ns(vec3(w.x*1.4,w.y*2.2,vCo.y)),n2=ns(vec3(w.x*5.,w.y*17.,3.)),n3=ns(vec3(w.x*2.,w.y*7.+n1*5.,9.));
