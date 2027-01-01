@@ -1,4 +1,4 @@
-# The sealed jar for the end of a chapter: art/sealed.webp (the glass, see-through) and art/lid.webp (the lid in 24 turns, 4 x 6, same camera): python art/lid.py OUT (bpy, pillow)
+# The sealed jar for the end of a chapter: art/sealed.webp (the glass, see-through) and art/lid.webp (the lid turning, a fifth of a turn in 24 steps, 4 x 6, same camera): python art/lid.py OUT (bpy, pillow)
 import bpy, math, sys, os
 from mathutils import Vector
 OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.use_denoising=True
@@ -22,10 +22,20 @@ g=bpy.data.materials.new('g'); g.use_nodes=True; n=g.node_tree; n.nodes.clear();
 gl=N('BsdfGlossy'); gl.inputs['Roughness'].default_value=.03; t=N('BsdfTransparent'); fr=N('Fresnel'); fr.inputs[0].default_value=1.5; mx=N('MixShader'); o=N('OutputMaterial')
 ge=N('NewGeometry'); cp=N('Math'); cp.operation='MINIMUM'; cp.inputs[1].default_value=.6; n.links.new(fr.outputs[0],cp.inputs[0]); bk=N('MixRGB'); bk.inputs[2].default_value=(.0,.0,.0,1); n.links.new(ge.outputs['Backfacing'],bk.inputs[0]); n.links.new(cp.outputs[0],bk.inputs[1]); n.links.new(bk.outputs[0],mx.inputs[0]);  # the far side stays clear, the edges never go solid
 n.links.new(t.outputs[0],mx.inputs[1]); n.links.new(gl.outputs[0],mx.inputs[2]); n.links.new(mx.outputs[0],o.inputs[0]); jar=spin(outer,g)
+# the thread on the neck, one and a half times round, thin at both ends
+hv=[];hf=[];HN,HK=260,10
+for i in range(HN+1):
+    q=i/HN; a=q*math.tau*1.75-P*.9; z=3.03+.2*q; w=.042*min(1,q*9,(1-q)*9)+.001
+    for j in range(HK):
+        e=j/HK*math.tau; rr=1.172+w*math.cos(e); hv.append((rr*math.cos(a),rr*math.sin(a),z+w*math.sin(e)*.9))
+for i in range(HN):
+    for j in range(HK): hf.append((i*HK+j,(i+1)*HK+j,(i+1)*HK+(j+1)%HK,i*HK+(j+1)%HK))
+me=bpy.data.meshes.new('th'); me.from_pydata(hv,[],hf); th=bpy.data.objects.new('th',me); sc.collection.objects.link(th); me.materials.append(g)
+for p in me.polygons: p.use_smooth=True
 # ---- the lid: enamel, ridges all round, a rolled golden edge, a star on top
 red=mat((.86,.05,.10)); gold=mat((1,.62,.16),.22,1); cream=mat((1,.9,.66),.3); lid=[]
 side=[(0,3.62)]+[(.98,3.62)]+arc(1.2,3.54,.08,P/2,0,6)+[(1.285,3.5),(1.29,3.12),(1.28,3.06)]
-lid.append(spin(side,red,n=576,wave=lambda a,h:.022*(.5+.5*math.cos(a*48)) if 3.1<h<3.52 else 0)); lid.append(spin(arc(1.27,3.03,.055,0,math.tau,12),gold)); lid.append(spin(arc(.95,3.62,.035,0,math.tau,12),gold))
+lid.append(spin(side,red,n=576,wave=lambda a,h:.034*(.5+.5*math.cos(a*20))**.7 if 3.1<h<3.52 else 0)); lid.append(spin(arc(1.27,3.03,.055,0,math.tau,12),gold)); lid.append(spin(arc(.95,3.62,.035,0,math.tau,12),gold))
 me=bpy.data.meshes.new('st'); pts=[((.72 if i%2==0 else .36)*math.cos(i*P/5+P/2),(.72 if i%2==0 else .36)*math.sin(i*P/5+P/2)) for i in range(10)]; me.from_pydata([(x,y,3.6) for x,y in pts]+[(x,y,3.7) for x,y in pts],[],[tuple(range(10,20))]+[(i,(i+1)%10,10+(i+1)%10,10+i) for i in range(10)])
 st=bpy.data.objects.new('st',me); sc.collection.objects.link(st); me.materials.append(cream); b=st.modifiers.new('b','BEVEL'); b.width=.05; b.segments=4; lid.append(st)
 def plane(x,y,z,w,h,e,c,to=(0,0,1.8)):
@@ -43,14 +53,14 @@ if 'jar' in only:
     r.image_settings.file_format='OPEN_EXR'; sc.cycles.samples=64; r.filepath=f'{OUT}/jar.exr'; bpy.ops.render.render(write_still=True); r.image_settings.file_format='PNG'; r.image_settings.color_mode='RGBA'
     import numpy as np; from PIL import Image; i=bpy.data.images.load(f'{OUT}/jar.exr'); a=np.array(i.pixels[:]).reshape(1080,840,4)[::-1]; c=np.clip(a[...,:3]*1.25,0,1)**.4545; al=np.clip(np.maximum(a[...,3]*.55,c.max(-1)**1.35),0,1); c=np.where(al[...,None]>0,np.clip(c/np.maximum(al[...,None],1e-4),0,1),1); Image.fromarray((np.dstack([c,al])*255+.5).astype('uint8')).save(f'{OUT}/jar.png')  # bright reflections stay bright on thin glass
 if 'lid' in only:
-    jar.hide_render=True; T=24; r.use_border=r.use_crop_to_border=True; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=0,1,.69,1
+    jar.hide_render=th.hide_render=True; T=24; r.use_border=r.use_crop_to_border=True; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=0,1,.66,1
     for o in lid: o.hide_render=False
     for f in (range(T) if 'one' not in only else [3]):
-        for o in lid: o.rotation_euler=(0,0,-f/T*math.tau)
+        for o in lid: o.rotation_euler=(0,0,-f/T*math.tau/5) # a fifth of a turn: then the star and the 20 grips are back where they were, so it loops. Seen from above it screws on clockwise
         shoot(f'lid{f:02d}',40)
 from PIL import Image
 if os.path.exists(f'{OUT}/jar.png'): Image.open(f'{OUT}/jar.png').save('art/sealed.webp',quality=86,method=6)
 if os.path.exists(f'{OUT}/lid23.png'):
     im=[Image.open(f'{OUT}/lid{f:02d}.png') for f in range(24)]; a,b=im[0].size; s=Image.new('RGBA',(a*4,b*6))
     for i,q in enumerate(im): s.paste(q,(i%4*a,i//4*b))
-    s=s.resize((3200,1914),Image.LANCZOS); s.save("art/lid.webp",quality=78,method=6); print(a,b,os.path.getsize('art/lid.webp'),os.path.getsize('art/sealed.webp'))
+    s=s.resize((3200,2100),Image.LANCZOS); s.save("art/lid.webp",quality=78,method=6); print(a,b,os.path.getsize('art/lid.webp'),os.path.getsize('art/sealed.webp'))

@@ -1,5 +1,5 @@
-// New Graphics: the same jelly monsters, only juicier. Rounder bodies, clearer jelly with light moving inside, crisp shine, colours that spill onto the neighbours,
-// ears and spikes that jiggle after them. Never realistic: Tyler found real skin terrifying (0.6.8), so no pores, wrinkles, gums or veins. Loaded only when switched on; gl.js stays the original look.
+// The monsters as everybody sees them: the jelly of gl.js, only juicier. Rounder bodies, clearer jelly with light moving inside, crisp shine, colours that spill onto the neighbours,
+// ears and spikes that jiggle after them. Never realistic: Tyler found real skin terrifying (0.6.8), so no pores, wrinkles, gums or veins. gl.js alone is the plain look from before.
 import { KINDS, field, ZS } from './monsters.js';
 import { N as RAYS, place } from './jelly.js';
 const MAXN = 7;
@@ -94,12 +94,12 @@ void main(){
   vec2 lk=clamp(vL.xy,-.62,.62); vec3 g=normalize(vec3(lk,sqrt(max(.1,1.-dot(lk,lk))))); float cd=clamp(dot(n,g),-1.,1.),an=acos(cd*.99999), pu=vI.w;
   float wr=.5+.5*dot(N,LW); vec3 w=mix(vec3(.97,.95,.94),T*.7+.25,.55*pow(1.-clamp(n.z,0.,1.),1.5))*(.40+.66*wr); w+=T*.10*smoothstep(.1,-.9,n.y);
   vec3 t1=normalize(cross(vec3(0.,1.,0.),g)),t2=cross(g,t1); vec2 e2=vec2(dot(n,t1),dot(n,t2)); float ang=atan(e2.y,e2.x+1e-5),ir=.74,e=fwidth(an),q=an/ir;
-  float fib=.5+.5*sin(ang*19.+sin(ang*7.)*2.),fb2=.5+.5*sin(ang*43.+sin(ang*5.)*3.);
-  vec3 I=vI.rgb; vec3 ic=I*mix(.45,1.35,smoothstep(1.,.45,q))*(.80+.28*fib*smoothstep(.35,.8,q)+.12*fb2); ic+=(I*1.2+.10)*pow(clamp(.5-.62*e2.y/ir-.2*e2.x,0.,1.),2.2)*1.15; ic*=1.-.72*smoothstep(.80,1.,q); ic*=.80+.35*wr;
+  float fib=.5+.5*sin(ang*19.+sin(ang*7.)*2.),fb2=.5+.5*sin(ang*43.+sin(ang*5.)*3.),fb3=.5+.5*sin(ang*89.+sin(ang*11.)*2.5+q*3.),qp=clamp((an-pu)/(ir-pu+1e-3),0.,1.);
+  vec3 I=vI.rgb; vec3 ic=I*mix(.45,1.35,smoothstep(1.,.45,q))*(.72+.24*fib*smoothstep(.25,.75,q)+.16*fb2+.16*fb3*smoothstep(.0,.3,qp)); ic*=1.+.34*exp(-(qp-.20)*(qp-.20)*80.)*(.55+.45*sin(ang*31.+1.))-.30*smoothstep(.14,0.,qp); ic+=(I*1.2+.10)*pow(clamp(.5-.62*e2.y/ir-.2*e2.x,0.,1.),2.2)*1.15; ic*=1.-.72*smoothstep(.80,1.,q); ic*=.80+.35*wr;
   w*=1.-.22*smoothstep(ir+.16,ir,an); w=mix(w,ic,smoothstep(ir+e,ir-e,an)); w=mix(w,vec3(.010,.006,.018)+I*.05*smoothstep(-.1,-.5,e2.y),smoothstep(pu+e*1.4,pu-e*1.4,an));
   w*=1.-.42*smoothstep(.34,-.02,lt-n.y);
   float nv=clamp(dot(N,V),0.,1.); w+=envh(reflect(-V,N),.6)*(.045+.5*pow(1.-nv,4.))*1.3;
-  float h1=length((n.xy-vec2(-.27,.34))*vec2(1.,1.08)),h2=length(n.xy-vec2(.27,-.28)),h3_=length(n.xy-vec2(-.02,.50)); w=mix(w,vec3(1.25),smoothstep(.225,.18,h1)*.97); w+=smoothstep(.115,.07,h2)*.55+smoothstep(.06,.03,h3_)*.5;
+  float h1=length((n.xy-vec2(-.27,.34))*vec2(1.,1.08)),h2=length(n.xy-vec2(.27,-.28)),h3_=length(n.xy-vec2(-.02,.50)); w=mix(w,vec3(1.25),smoothstep(.205+px*.8,.195-px*.8,h1)*.97); w+=smoothstep(.115,.07,h2)*.55+smoothstep(.06,.03,h3_)*.5;
   float cl=max(smoothstep(-px,px,n.y-lt),smoothstep(-px,px,lb-n.y));
   if(cl>0.){float ed=min(abs(n.y-lt),abs(n.y-lb));vec3 sg=exp(log(clamp(T,.02,.97))*1.05);vec3 l=sg*(.30+.88*wr*wr*wr)+sg*.22*pow(1.-nv,2.)+envh(reflect(-V,N),1.)*.085+env(reflect(-V,N),4.)*.03;l*=.62+.38*smoothstep(0.,.11,ed);l+=sg*.25*exp(-(ed-.12)*(ed-.12)*400.);w=mix(w,l,cl);}
   o=vec4(outc(w),1);
