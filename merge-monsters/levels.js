@@ -37,6 +37,8 @@ export const LEVELS = [
       { id: 'miss', when: g => !g.made && g.drops > 1, say: ['open', 'They only merge when they touch.'] },
       { id: 'bobo', when: g => g.made && g.top === 1, say: ['open', 'Two Pips make a Bobo!'] },
       { id: 'next', when: g => g.made && g.drops > 1, say: ['next', 'This one comes next.'] },
+      { id: 'book', when: g => g.ago('next') > 0 && g.made > 1, say: ['book', 'Everyone you meet goes in your monster manual. Take a look!'] },
+      { id: 'goals', when: g => g.ago('book') > 1, say: ['goals', 'These are your achievements. Some of them unlock new things!'] },
       { id: 'go', when: g => g.made > 2, say: ['open', 'Keep going and see how many you can combine!'] }] }] },
   { id: 'three', name: 'Three’s a party', pic: 'g5', need: 3, goal: 5, aim: 'Make a Mumble', sub: '3 of a kind melt', how: 'Two won’t do it here. It takes three of the same monster, all touching, to melt into the next one. Make a Mumble before the jar fills up.', odds: [.4, .74] },
   { id: 'opal', name: 'Opal on a budget', pic: 'g8', calm: 1, goal: 8, aim: 'Make an Opal', sub: 'Only what’s in the tray, no abilities', how: 'These are all the monsters you get. Tap one in the tray to pick who drops next, and turn them into one Opal. There’s a single Tugg to spare.', lost: 'That was the last of them. Try a different order.', yay: 'One whole Opal, and right on budget.', bag: [[1, 3], [2, 3], [3, 4], [4, 4], [5, 4]], jar: [[1, 1.95, 1.2], [2, -1.25, 2.3], [3, .11, 3.4], [4, 1.27, 4.5]] }, // one Tugg more than an Opal needs: with nobody to spare a bot only won 1 in 20
