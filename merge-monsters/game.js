@@ -277,7 +277,7 @@ function seal(c, fresh) {
   sealJar($('seal'), { c, CHAPTERS, done: S, stars: chStars(c), Sound, buzz, go: next ? 'Next chapter' : fresh ? 'All chapters' : 'Back', onGo: () => { Sound.pop(4); if (next) playCh(next); else chapters(at || { c, n: 0, look: 1 }); }, onAll: fresh && next ? () => { Sound.pop(2); chapters(at); } : null });
 }
 const PIC = { ice: 1, nap: 1, egg: 1, skinny: 1, lean: 1, shelf: 1, slide: 1, timber: 1, ferry: 1, spinner: 1, eggshelf: 1, buried: 1, flask: 1 }, picture = (e, l) => { e.className = 'pal ' + (PIC[l.pic] ? 'pic-' + l.pic : l.pic); };
-const following = l => l.intro ? INTRO : l.i + 1; // the intros are two ways to learn the same, so both go on to level 1
+const following = l => LEVELS.indexOf(TESTS[TESTS.findIndex(q => q.id === l.id) + 1]); // the intro goes on to level 1
 function lvCard(why) {
   if (['stuck', 'full', 'broke'].includes(why)) lv.miss = (lv.miss || 0) + 1; paintStars(why);
   const l = lv, nx = l.ch ? chNext(l.ch) : LEVELS[following(l)], last = toSeal(why), big = l.tips && l.big || jar.b.reduce((a, b) => b.stone || b.kind === EGG ? a : Math.max(a, b.kind), 0), T = (l.ch ? store.ch : store.lv)?.[l.id]; lv.end = why; picture($('lvPic'), l); $('lvPic').hidden = !['won', 'go', 'rules'].includes(why); $('lvTop').textContent = lvTag(l) + (l.stages?.length > 1 && why === 'stuck' ? `, jar ${l.stage + 1} of ${l.stages.length}` : '');
@@ -294,9 +294,9 @@ function freshJar() { const d = drops, f = fx; reset(false); drops = d; fx = f; 
 const retry = () => { closePanel(); if (jar.b.length) { for (const b of jar.b) splash(b.x, b.y, b.kind, 6, 6); Sound.pop(4); } const d = drops; reset(false); drops = d; cool = .2; play(true); };
 const again = () => { if (state === 'play' && dropN) lv.miss = (lv.miss || 0) + 1; else if (state === 'won') lv.miss = 0; if (lv.stages) lv.stage = 0; retry(); };
 async function level(i, how) { leaveMore(); if (state !== 'title') menu(); lv = { ...LEVELS[i], i, fly: [], ...how }; await begin(lv.mode || 'classic'); if (state === 'play' && lv && !lv.intro) lvCard('go'); }
-// The intro counts on its own, so the test levels keep the numbers Tyler knows.
+// TESTS: what the Test Levels page shows, which is every level that is not in a chapter already.
 const FIRST = LEVELS.findIndex(l => l.id === 'first'), fresh = () => !store.run.classic && !best('classic') && !LEVELS.some(l => store.lv?.[l.id]) && (store.lvT?.first || 0) < 2; // somebody new: their first Quick Play is the game that explains itself. Leaving it twice means they'd rather not
-const INTRO = LEVELS.filter(l => l.intro).length, lvTag = l => { if (l.ch) return `${CHAPTERS[l.ch.c].name}, ${l.ch.n + 1} of ${CHAPTERS[l.ch.c].levels.length}`; const i = LEVELS.findIndex(q => q.id === l.id); return l.intro ? 'Intro' : 'Level ' + (i + 1 - INTRO); };
+const TESTS = LEVELS.filter(l => !l.intro && !CHAPTERS.some(c => c.levels.includes(l.id))), lvTag = l => { if (l.ch) return `${CHAPTERS[l.ch.c].name}, ${l.ch.n + 1} of ${CHAPTERS[l.ch.c].levels.length}`; const i = TESTS.findIndex(q => q.id === l.id); return l.intro ? 'Intro' : i < 0 ? 'Chapters' : 'Level ' + (i + 1); };
 // ---- Chapters. ch: { c: which chapter, n: which level in it }
 const lvOk = id => !!store.ch?.[id] /* chapters have their own progress: wins on Test Levels (store.lv) don't count */, chDone = c => CHAPTERS[c].levels.filter(lvOk).length;
 const lvOpen = (c, n) => lvOk(CHAPTERS[c].levels[n]) || CHAPTERS[c].levels.slice(0, n).every(lvOk); // any chapter can be started, but inside one the levels open one at a time (Tyler)
@@ -319,17 +319,17 @@ function chapters(at) {
   openPanel('chaps'); compo = chapBook($('chaps'), { pages: chapPages(list), tabs: list, at: from?.c ?? 0, cover, Sound, buzz });
   if (at && !at.look && up && up.c !== at.c) { const b = compo; setTimeout(() => { if (panel === 'chaps' && compo === b) b.go(up.c); }, 650); } // a finished chapter: on to the next page
 }
-let lvLast = -1; // the level played last, so the list opens there and it can be rated
+let lvLast = -1; // the place in the list of the level played last, so the list opens there and it can be rated
 function levels() {
-  lvLast = lv ? lv.i : -1; if (state !== 'title') menu(); inMore = 'more'; const L = store.lv ??= {}, V = store.lvR ??= {}, T = store.lvT ??= {}, C = store.lvC ??= {};
-  $('lvList').replaceChildren(...LEVELS.flatMap((l, i) => { if (l.intro) return []; // the intro lives on the Chapters page
-    const s = document.createElement('div'), e = document.createElement('button'); const been = L[l.id] || T[l.id]; s.className = been ? 'slip rated' : 'slip'; e.className = 'note'; e.innerHTML = '<i class="pal"></i><span><small></small><b></b><em></em></span><u></u>'; picture(e.firstChild, l); e.querySelector('small').textContent = lvTag(l); e.querySelector('b').textContent = l.name; e.querySelector('em').textContent = l.aim; e.lastChild.textContent = L[l.id] ? 'Done!' : ''; e.onclick = () => { Sound.unlock(); Sound.pop(4); level(i); }; s.append(e);
+  lvLast = lv ? TESTS.findIndex(q => q.id === lv.id) : -1; if (state !== 'title') menu(); inMore = 'more'; const L = store.lv ??= {}, V = store.lvR ??= {}, T = store.lvT ??= {}, C = store.lvC ??= {};
+  $('lvList').replaceChildren(...TESTS.map(l => {
+    const s = document.createElement('div'), e = document.createElement('button'); const been = L[l.id] || T[l.id]; s.className = been ? 'slip rated' : 'slip'; e.className = 'note'; e.innerHTML = '<i class="pal"></i><span><small></small><b></b><em></em></span><u></u>'; picture(e.firstChild, l); e.querySelector('small').textContent = lvTag(l); e.querySelector('b').textContent = l.name; e.querySelector('em').textContent = l.aim; e.lastChild.textContent = L[l.id] ? 'Done!' : ''; e.onclick = () => { Sound.unlock(); Sound.pop(4); level(LEVELS.indexOf(l)); }; s.append(e);
     if (been) { const r = document.createElement('div'); r.className = 'rate'; r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'Rate ' + l.name); const paint = () => [...r.children].forEach((b, n) => { b.className = n < (V[l.id]?.[0] || 0) ? 'on' : ''; b.setAttribute('aria-pressed', n + 1 === V[l.id]?.[0]); });
       for (let n = 1; n <= 5; n++) { const b = document.createElement('button'); b.setAttribute('aria-label', n + (n > 1 ? ' stars' : ' star')); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.200 2.800l2.700 5.900 6.400.7-4.700 4.500 1.200 6.400-5.700-3.100-5.700 3.300 1.200-6.500L2.700 9.700l6.500-.9z"/></svg>'; b.onclick = () => { Sound.unlock(); if (V[l.id]?.[0] === n) delete V[l.id]; else V[l.id] = [n, buildNo()]; save(); paint(); Sound.pop(1 + n); buzz(8); }; r.append(b); } paint(); const bar = document.createElement('div'); bar.className = 'bar'; s.append(bar);
       const c = document.createElement('button'), w = document.createElement('textarea'), name = () => { c.textContent = C[l.id] ? 'My comment' : 'Comment'; c.className = C[l.id] ? 'say has' : 'say'; c.setAttribute('aria-expanded', !w.hidden); }; w.hidden = true; w.maxLength = 600; w.rows = 3; w.placeholder = 'What did you think?'; w.setAttribute('aria-label', 'Comment on ' + l.name); w.value = C[l.id] || '';
       w.oninput = () => { const v = w.value.trim(); if (v) C[l.id] = v; else delete C[l.id]; save(); name(); }; c.onclick = () => { w.hidden = !w.hidden; Sound.pop(3); name(); if (!w.hidden) w.focus(); }; name(); bar.append(r, c); s.append(w); }
     return s; }));
-  $('lvOut').hidden = !LEVELS.some(l => L[l.id] || store.lvT?.[l.id]); $('lvText').hidden = true; openPanel('levels'); if (lvLast > 0) $('lvList').querySelectorAll('.slip')[lvLast - 1].scrollIntoView({ block: 'center' }); else $('levels').scrollTop = 0;
+  $('lvOut').hidden = !LEVELS.some(l => L[l.id] || store.lvT?.[l.id]); $('lvText').hidden = true; openPanel('levels'); if (lvLast >= 0) $('lvList').querySelectorAll('.slip')[lvLast].scrollIntoView({ block: 'center' }); else $('levels').scrollTop = 0;
 }
 const buildNo = () => $('build').textContent.replace('Build ', '');
 // What the copy button gives: one line per level tried. rated 4/5 in 0.6.2 = the build it was in when they rated it; tries = times somebody dropped a first monster
