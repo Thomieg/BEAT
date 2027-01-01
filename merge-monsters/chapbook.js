@@ -21,12 +21,12 @@ export function chapPages(list) {
 }
 
 // Turning a page is instant (Tyler): they all lie ready on top of each other and only the open one shows
-export function chapBook(root, { pages, tabs, at = 0, cover, Sound, buzz }) {
+export function chapBook(root, { pages, tabs, at = 0, cover, onCab, Sound, buzz }) {
   const box = root.querySelector('.leaves'), side = root.querySelector('.tabs'); let now = at, drag = null, stop = -1;
   const show = () => { pages.forEach((p, i) => p.hidden = i !== now); B.forEach((b, i) => { b.classList.toggle('on', i === now); b.setAttribute('aria-current', i === now); }); };
   const go = i => { if (i === now || i < 0 || i >= pages.length) return; Sound.page(i > now); buzz(5); now = i; show(); };
   const B = tabs.map((t, i) => { const b = el('button', '', `<b>${i + 1}</b>`); b.style.setProperty('--c1', t.c1); b.style.setProperty('--c2', t.c2); b.setAttribute('aria-label', `Chapter ${i + 1}, ${t.name}`); b.onclick = () => { Sound.unlock(); go(i); }; return b; });
-  side.replaceChildren(...B); box.replaceChildren(...pages); show(); if (cover) Sound.page(true);
+  const cab = el('button', 'cab', '<i></i>'); cab.setAttribute('aria-label', 'The cabinet with your jars'); cab.onclick = () => { Sound.unlock(); onCab(now); }; side.replaceChildren(...B, cab); box.replaceChildren(...pages); show(); if (cover) Sound.page(true);
   // a swipe turns one page, as soon as it is clearly a swipe
   box.onpointerdown = e => { if (e.isPrimary) drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; };
   box.onpointermove = e => { const d = drag; if (!d || e.pointerId !== d.id) return; const dx = e.clientX - d.x, dy = Math.abs(e.clientY - d.y); if (dy > 24 && dy > Math.abs(dx)) drag = null; else if (Math.abs(dx) > 24) { drag = null; stop = d.id; Sound.unlock(); go(now + (dx < 0 ? 1 : -1)); } };

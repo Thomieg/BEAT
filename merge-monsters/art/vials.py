@@ -21,7 +21,7 @@ S={ # profile, neck radius, neck top, how high the goo stands, label: its middle
  'mug':([(0,0)]+arc(.92,.34,.34,-P/2,0,16)+soft([(1.26,.4),(1.26,2.4),(1.16,2.7),(1.0,2.8)],3),1.0,3.14,2.1,(.86,.86,1.0)),
  'egg':([(0,0),(.78,0),(.8,.1),(.62,.2)]+[(1.46*math.sin(t)*(1-.16*(-math.cos(t))),1.62-1.5*math.cos(t)) for t in [P*(.16+.60*i/40) for i in range(41)]],.8,3.36,2.1,(1.12,.86,.9)),
  'twin':([(0,.02),(.8,.02)]+soft(ball(1.42,1.16,-ac(.9/1.42),.92,16)+ball(1.04,2.62,-.72,ac(.72/1.04),16),2),.72,3.72,1.95,(.86,.76,.9))}
-C={'lean':('Odd jars','#ff8fc2','#e0336f'),'round':('Trick shots','#ffb27a','#ee6a22'),'flask':('Threes only','#a9ee8a','#3fae3a'),'tall':('One drop','#93ddff','#2f92dc'),'mug':('Special orders','#d3a8ff','#8a4be0'),'egg':('Handle with care','#ffe07a','#f29d10'),'twin':('Mind benders','#86efe0','#129c90')} # the same colors as CHAPTERS
+C={'lean':('Odd jars','#ff8fc2','#e0336f'),'round':('Trick shots','#ffb27a','#ee6a22'),'flask':('Threes only','#a9ee8a','#3fae3a'),'tall':('One drop','#93ddff','#2f92dc'),'mug':('Special orders','#d3a8ff','#8a4be0'),'egg':('Handle with care','#ffc933','#f29d10'),'twin':('Mind benders','#86efe0','#129c90')} # the same colors as CHAPTERS
 CE,SE=math.cos(math.radians(13)),math.sin(math.radians(13)); px=lambda r,z:(420+r*240,540-(z-1.85)*CE*240); lin=lambda h:tuple((int(h[i:i+2],16)/255)**2.2 for i in (1,3,5))
 def at(p,z): # how wide the jar is at this height
     for (r0,z0),(r1,z1) in zip(p,p[1:]):
@@ -40,16 +40,16 @@ def jelly(c1,c2,zt):
     b.inputs['Roughness'].default_value=.12; b.inputs['Coat Weight'].default_value=.6; b.inputs['Coat Roughness'].default_value=.04; b.inputs['Subsurface Weight'].default_value=.55; b.inputs['Subsurface Radius'].default_value=(1,.8,.8); b.inputs['Subsurface Scale'].default_value=.5
     L(mc.outputs[0],b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=.16; return m
 def book():
-    pg=mat((.93,.86,.70),.8); cv=mat((.03,.13,.36),.35); gold=mat((1,.62,.16),.25,1)
+    pg=mat((.93,.86,.70),.8); cv=mat((.02,.10,.34),.45); gold=mat((1,.62,.16),.25,1)
     def bx(x,y,z,sx,sy,sz,m,b):
         bpy.ops.mesh.primitive_cube_add(size=1,location=(x,y,z)); o=bpy.context.object; o.scale=(sx,sy,sz); bpy.ops.object.transform_apply(location=False,rotation=False); d=o.modifiers.new('b','BEVEL'); d.width=b; d.segments=4; o.data.materials.append(m)
     bx(.03,0,.19,1.9,1.5,.3,pg,.02); bx(0,0,.03,2,1.64,.07,cv,.03); bx(0,0,.35,2,1.64,.07,cv,.03); bx(0,-.80,.19,2,.08,.36,cv,.035) # its back is to us
     for x in (-.78,-.62,.62,.78): bx(x,-.845,.19,.05,.012,.37,gold,.004)
     bx(0,-.845,.19,.62,.012,.03,gold,.004)
-    a=shoot('book',SM); al=a[...,3]; c=gam(a[...,:3]/np.maximum(al[...,None],1e-4)); im=Image.fromarray((np.dstack([c,al])*255+.5).clip(0,255).astype('uint8')); im.save('art/vial-book.webp',quality=88,method=6); print('book',im.getbbox(),flush=True)
+    a=shoot('book',SM); al=a[...,3]; c=gam(a[...,:3]/np.maximum(al[...,None],1e-4)); im=Image.fromarray((np.dstack([c,al])*255+.5).clip(0,255).astype('uint8')); c=np.clip((c-.5)*1.25+.40,0,1); g_=c.mean(-1,keepdims=True); c=np.clip(g_+(c-g_)*1.7,0,1); im=Image.fromarray((np.dstack([c,al])*255+.5).clip(0,255).astype('uint8')); im.save('art/vial-book.webp',quality=88,method=6); print('book',im.getbbox(),flush=True)
 def paper(nm): # the label: printed, a little worn
     t,c1,c2=C[nm]; w,h=900,420; im=Image.new('RGB',(w,h),'#fbf1da'); d=ImageDraw.Draw(im); rng=np.random.default_rng(4); d.rounded_rectangle((16,16,w-17,h-17),34,outline=c2,width=16); d.rounded_rectangle((42,42,w-43,h-43),20,outline=c2,width=4)
-    ws=t.split(); ln=[t] if len(t)<9 else [' '.join(ws[:-1]),ws[-1]]; z=190
+    ws=t.split(); ln=[t] if len(t)<9 else min(([' '.join(ws[:k]),' '.join(ws[k:])] for k in range(1,len(ws))),key=lambda q:max(map(len,q))); z=190
     while True:
         f=ImageFont.truetype(FONT,z); bb=[d.textbbox((0,0),q,font=f) for q in ln]
         if max(b[2]-b[0] for b in bb)<w-130 and z*.94*len(ln)<h-76: break
@@ -102,6 +102,6 @@ for nm in NAMES or S:
         for lp in me.loops: l.data[lp.index].uv=uv[lp.vertex_index]
         for q in me.polygons: q.use_smooth=True
         o=bpy.data.objects.new('l',me); sc.collection.objects.link(o); m=bpy.data.materials.new('pp'); m.use_nodes=True; b=[q for q in m.node_tree.nodes if q.type=='BSDF_PRINCIPLED'][0]; t=m.node_tree.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(paper(nm)); m.node_tree.links.new(t.outputs[0],b.inputs['Base Color']); m.node_tree.links.new(t.outputs[1],b.inputs['Alpha']); b.inputs['Roughness'].default_value=.5; me.materials.append(m)
-        a=shoot(nm+'-l',SM); al=a[...,3]; c=gam(a[...,:3]/np.maximum(al[...,None],1e-4)*1.12); im=Image.fromarray((np.dstack([c,al])*255+.5).clip(0,255).astype('uint8')); im.save(f'art/lab-{nm}.webp',quality=90,method=6); bb=im.getbbox(); txt=f'label middle {(bb[0]+bb[2])/16.8:.1f}% {(bb[1]+bb[3])/21.6:.1f}%'; clear()
+        a=shoot(nm+'-l',SM); al=a[...,3]; c=gam(a[...,:3]/np.maximum(al[...,None],1e-4)*1.3); im=Image.fromarray((np.dstack([c,al])*255+.5).clip(0,255).astype('uint8')); im.save(f'art/lab-{nm}.webp',quality=90,method=6); bb=im.getbbox(); txt=f'label middle {(bb[0]+bb[2])/16.8:.1f}% {(bb[1]+bb[3])/21.6:.1f}%'; clear()
     print(nm,'lid',round(n_/1.17,3),'down',round((3.3-zt)*CE/4.5*100,2),'goo',round(px(0,fill)[1]/10.8,1),txt,flush=True)
 if 'book' in WHAT and not NAMES: book()
