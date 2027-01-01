@@ -274,7 +274,9 @@ function levelStep(dt) {
   // Nothing left to drop and nothing moving: that was it. With somebody still glowing there may be a way out.
   const more = held || (lv.drops ? dropN < lv.drops : !lv.bag || [...lv.left.values()].some(n => n)); if (lv.drops ? more : !lv.bag || more) { lv.stuck = 0; return; } lv.stuck = quiet ? lv.stuck + dt : Math.max(0, lv.stuck - dt * .5); const glow = jar.b.some(b => b.charge); if ((lv.late = (lv.stuck ? lv.late || 0 : 0) + dt) > 9 && !glow) lv.stuck = 9;
   if (lv.hard) { // no card in between: a puzzle that went wrong starts over by itself, so the next idea can be tried at once. With somebody still glowing it waits
-    if (glow || lv.clear || waiting()) lv.stuck = Math.min(lv.stuck, .2); if (lv.stuck > .55 && !lv.told) { lv.told = 1; shout(lv.drops === 1 ? 'So close!' : 'Not quite!'); Sound.pop(1); } if (lv.stuck > 1.35) { lv.late = 0; retry(); } return; }
+    // It waits a good while first (Tyler: matches were still coming when it said so), and a late merge calls it off
+    const n = dropN + lv.made + lv.used; if (n !== lv.seenN || jar.merges.length || jar.pow || glow || lv.clear || waiting()) { lv.seenN = n; lv.idle = lv.still = lv.told = 0; } lv.idle += dt; lv.still = quiet ? lv.still + dt : 0;
+    if (lv.told) { if ((lv.told += dt) > 2) retry(); } else if (lv.still > 4.5 || lv.idle > 9) { lv.told = 1; shout(lv.drops === 1 ? 'So close!' : 'Not quite!'); Sound.pop(1); } return; }
   if (lv.stuck > 1.2 && glow && !lv.told) { lv.told = 1; shout('Tap a glowing one!'); } if (lv.stuck > (glow ? 12 : lv.drops === 1 ? 1 : 2.2)) { lv.late = 0; lvCard('stuck'); }
 }
 function lvWon() { lvCard('won'); }
