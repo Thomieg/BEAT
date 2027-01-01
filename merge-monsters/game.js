@@ -274,14 +274,14 @@ function chapters(at) {
 let lvLast = -1; // the level played last, so the list opens there and it can be rated
 function levels() {
   lvLast = lv ? lv.i : -1; if (state !== 'title') menu(); inMore = 'more'; const L = store.lv ??= {}, V = store.lvR ??= {}, T = store.lvT ??= {}, C = store.lvC ??= {};
-  $('lvList').replaceChildren(...LEVELS.flatMap((l, i) => {
+  $('lvList').replaceChildren(...LEVELS.flatMap((l, i) => { if (l.intro) return []; // the intro lives on the Chapters page
     const s = document.createElement('div'), e = document.createElement('button'); const been = L[l.id] || T[l.id]; s.className = been ? 'slip rated' : 'slip'; e.className = 'note'; e.innerHTML = '<i class="pal"></i><span><small></small><b></b><em></em></span><u></u>'; picture(e.firstChild, l); e.querySelector('small').textContent = lvTag(l); e.querySelector('b').textContent = l.name; e.querySelector('em').textContent = l.aim; e.lastChild.textContent = L[l.id] ? 'Done!' : ''; e.onclick = () => { Sound.unlock(); Sound.pop(4); level(i); }; s.append(e);
     if (been) { const r = document.createElement('div'); r.className = 'rate'; r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'Rate ' + l.name); const paint = () => [...r.children].forEach((b, n) => { b.className = n < (V[l.id]?.[0] || 0) ? 'on' : ''; b.setAttribute('aria-pressed', n + 1 === V[l.id]?.[0]); });
       for (let n = 1; n <= 5; n++) { const b = document.createElement('button'); b.setAttribute('aria-label', n + (n > 1 ? ' stars' : ' star')); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.200 2.800l2.700 5.900 6.400.7-4.700 4.500 1.200 6.400-5.700-3.100-5.700 3.300 1.200-6.500L2.700 9.700l6.500-.9z"/></svg>'; b.onclick = () => { Sound.unlock(); if (V[l.id]?.[0] === n) delete V[l.id]; else V[l.id] = [n, buildNo()]; save(); paint(); Sound.pop(1 + n); buzz(8); }; r.append(b); } paint(); const bar = document.createElement('div'); bar.className = 'bar'; s.append(bar);
       const c = document.createElement('button'), w = document.createElement('textarea'), name = () => { c.textContent = C[l.id] ? 'My comment' : 'Comment'; c.className = C[l.id] ? 'say has' : 'say'; c.setAttribute('aria-expanded', !w.hidden); }; w.hidden = true; w.maxLength = 600; w.rows = 3; w.placeholder = 'What did you think?'; w.setAttribute('aria-label', 'Comment on ' + l.name); w.value = C[l.id] || '';
       w.oninput = () => { const v = w.value.trim(); if (v) C[l.id] = v; else delete C[l.id]; save(); name(); }; c.onclick = () => { w.hidden = !w.hidden; Sound.pop(3); name(); if (!w.hidden) w.focus(); }; name(); bar.append(r, c); s.append(w); }
-    if (i && !l.intro === !LEVELS[i - 1].intro) return s; const h = document.createElement('h3'); h.textContent = l.intro ? 'Start here' : 'Levels to test'; return [h, s]; }));
-  $('lvOut').hidden = !LEVELS.some(l => L[l.id] || store.lvT?.[l.id]); $('lvText').hidden = true; openPanel('levels'); if (lvLast > 0) $('lvList').querySelectorAll('.slip')[lvLast].scrollIntoView({ block: 'center' }); else $('levels').scrollTop = 0;
+    return s; }));
+  $('lvOut').hidden = !LEVELS.some(l => L[l.id] || store.lvT?.[l.id]); $('lvText').hidden = true; openPanel('levels'); if (lvLast > 0) $('lvList').querySelectorAll('.slip')[lvLast - 1].scrollIntoView({ block: 'center' }); else $('levels').scrollTop = 0;
 }
 const buildNo = () => $('build').textContent.replace('Build ', '');
 // What the copy button gives: one line per level tried. rated 4/5 in 0.6.2 = the build it was in when they rated it; tries = times somebody dropped a first monster
