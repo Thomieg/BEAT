@@ -21,7 +21,7 @@ export class Jar {
     const ls = Math.sin(this.M.lean || 0), lc = Math.cos(this.M.lean || 0), L = this.M.LINE, pairs = [], up = this.pow || this.calm > 0;
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j], r = (a.R + b.R) * 1.36, dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy < r * r) pairs.push([a, b]); }
     for (const m of this.merges) m.t += dt * MELT;
-    for (const p of this.planks) { if (p.gate) this.shutter(p, dt); this.swing(p, dt); } if (this.holes.length) this.warp(dt);
+    for (const p of this.planks) { if (p.gate && !this.frozen) this.shutter(p, dt); this.swing(p, dt); } if (this.holes.length && !this.frozen) this.warp(dt); // frozen: the Level Builder's workbench, where the pieces do nothing
     if (this.need < 3) for (const b of B) if (b.wild && b.landed) this.drift(b, dt);
     for (let s = 0; s < SUB; s++) {
       for (const b of B) { if (b.tube) continue; b.ux = b.vx; b.uy = b.vy; if (!b.bub) { const g = G * this.gy * this.g0 * this.sg * h; b.vy -= g * lc; b.vx += G * this.gx * h - g * ls; } b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; }
@@ -50,7 +50,7 @@ export class Jar {
       if (d < (a.R + b.R) * (a.wild || b.wild ? 1.04 : 1.015) && this.pair(a, b)) { if (this.need > 2) { a.pals.push(b); b.pals.push(a); continue; } const hop = this.pow?.k === 3 && this.pow.b; if (hop === a) this.soak(a, b); else if (hop === b) this.soak(b, a); else this.melt(a, b); }
     }
     if (this.need > 2) for (const b of B) { const p = b.pals.filter(o => !o.merging); if (!b.merging && p.length > 1) { const m = this.melt(p[0], b); m.c = p[1]; m.c.merging = m; } } // three in a row: the one in the middle pulls the other two in
-    for (const p of this.planks) if (p.pad) this.weigh(p, dt);
+    for (const p of this.planks) if (p.pad && !this.frozen) this.weigh(p, dt);
     for (const b of B) { if (!b.tube) this.wallsNear(b); this.shape(b, dt); }
     for (const m of [...this.merges]) { const d = Math.hypot(m.a.x - m.b.x, m.a.y - m.b.y); if ((m.t > .19 && d < m.a.R * .5) || m.t > .4) { this.merges.splice(this.merges.indexOf(m), 1); this.fuse(m); } }
   }
@@ -131,7 +131,7 @@ export class Jar {
     if (this.t - (p.hitT ?? -1) > .07) { if (o) this.on.shove?.(o, v0); p.hitT = this.t; p.hits++; this.poke(me, mx, my, Math.min(11, v0 * .85)); if (o) this.poke(o, mx, my, Math.min(6, v0 * .45)); p.v0 = v0; p.nx = mx; p.ny = my; this.on.power?.('boing', p); } return true;
   }
   rub([a, b, nx, ny, jn], h) {
-    if (b?.plank?.boing && this.spring(a, b, nx, ny)) return;
+    if (b?.plank?.boing && !this.frozen && this.spring(a, b, nx, ny)) return;
     if (this.pow?.k === 3 && (a === this.pow.b || b === this.pow.b) && this.bounce(a, b, nx, ny)) return;
     const bx = b ? b.vx : 0, by = b ? b.vy : 0, wa = a.im, wb = b ? b.im : 0, vn = (bx - a.vx) * nx + (by - a.vy) * ny;
     if (-vn > 2.2) { const j = Math.min(7, -vn * .55); if (!a.hit || this.t - a.hit > .09) { a.hit = this.t; this.poke(a, nx, ny, j * (b ? wa / (wa + wb) : 1)); this.on.hit?.(a, -vn, b?.plank ? null : b); } if (b && !b.plank && (!b.hit || this.t - b.hit > .09)) { b.hit = this.t; this.poke(b, nx, ny, j * wb / (wa + wb)); } }
