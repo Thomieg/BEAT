@@ -208,7 +208,27 @@ const BOLTF = `in vec2 vV; in vec3 vCo; out vec4 o; void main(){o=vec4(vCo*pow(m
 const DROPF = LIB + `in vec2 vU; flat in vec4 vCo,vT; out vec4 o; void main(){float d=length(vU);float a=smoothstep(1.,1.-fwidth(d)*1.6,d);if(a<=0.)discard;vec2 q=vec2(vU.x*cos(vT.y)-vU.y*sin(vT.y),vU.x*sin(vT.y)+vU.y*cos(vT.y));vec3 N=vec3(q,sqrt(max(0.,1.-dot(q,q))));
   vec3 T=vCo.rgb,s=-log(clamp(T,.02,.97));vec3 back=lin(textureLod(uPlate,pl(scr()),4.).rgb)*uMood;vec3 c=exp(-s*(.2+N.z))*(back+.25)+T*(.25+.4*max(dot(N,LW),0.))+T*pow(max(dot(N,normalize(vec3(.55,-.65,.3))),0.),2.)*.8+env(reflect(vec3(0,0,-1),N),.5)*(.05+.5*pow(max(0.,1.-N.z),4.))*1.6;o=vec4(outc(c),1.)*a*vCo.a;}`;
 // a wooden board, seen from the front: iCol.x how broken (0 to 1), iCol.y seed
-const PLANKF = LIB + `in vec2 vU; flat in vec4 vCo,vT; out vec4 o; void main(){
+const PLANKF = LIB + `in vec2 vU; flat in vec4 vCo,vT; out vec4 o;
+// Puzzle pieces, vT.x: 1 a bouncy board of jelly, 2 a gate (candy stripes), 3 a button to stand on, 4 a hole. vCo.rgb: its colour. vT.w: how hard it was just hit, how open, how far down, the time
+vec2 tn(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(v.x*c-v.y*s,v.x*s+v.y*c);}
+void piece(int ty){
+  vec3 C=vCo.rgb,L=normalize(vec3(-.35,.8,.55)),c;float a,sh=0.;
+  if(ty==4){
+    float d=length(vU)*1.45,an=atan(vU.y,vU.x),lip=pow(max(cos(an),0.),9.)*.34,w=.015*sin(an*5.+vT.w*1.3)+.012*sin(an*3.-vT.w*1.7),R=1.+lip+w,r=.74+w*.7,px=fwidth(d);a=smoothstep(R+px,R-px,d);sh=smoothstep(R+.22,R-.05,d)*.4;
+    float q=clamp((d-r)/(R-r),0.,1.),h=sqrt(max(0.,1.-(q*2.-1.)*(q*2.-1.)));vec2 g=tn(vU/max(length(vU),1e-3)*(q*2.-1.),vT.y);vec3 n=normalize(vec3(g,h+.12));
+    c=C*(.34+.75*max(dot(n,L),0.))+C*C*.35*(1.-h)+vec3(1.)*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),60.)*.9;
+    float k=d/r,sw=.5+.5*sin(an*3.+log(max(k,.03))*5.-vT.w*2.2);vec3 deep=mix(vec3(.012,.006,.02),C*C*.55,pow(clamp(k,0.,1.),3.)*(.35+.65*sw));c=mix(deep,c,smoothstep(r-px,r+px,d));
+    vec2 m=vU*1.45-vec2(1.02,0.);float ar=max(abs(m.y)-(.13-m.x)*.62,-m.x-.1);c=mix(c,vec3(1.),smoothstep(px,-px,ar)*.85);
+  }else{
+    vec2 p=vU*vec2(1.,vT.z);float T=vT.z*.62,E=1.-(vT.z-T),hit=ty==1?vT.w:0.;if(ty==1)p.y+=hit*.35*T*cos(p.x/E*1.5708);if(ty==3)p.y+=T*.42*vT.w*step(0.,p.y);
+    vec2 q=abs(p)-vec2(E,T)+T;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-T,px=fwidth(d),e=clamp(-d/T,0.,1.);a=smoothstep(px,-px,d);sh=smoothstep(vT.z-T,-T*.4,d)*.35;
+    vec2 cn=vec2(clamp(p.x,-E+T,E-T),0.),g=(p-cn)/T;g=tn(g,vT.y);vec3 n=normalize(vec3(g,sqrt(max(0.,1.-dot(g,g)))+.1));float li=max(dot(n,L),0.),sp=pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),45.),fr=(1.-n.z)*(1.-n.z);
+    if(ty==2){float s=smoothstep(-.12,.12,sin((p.x/T*.9+p.y/T*.8)*2.2));c=mix(C,vec3(.93,.88,.8),s);c=c*(.3+.8*li)+vec3(1.)*sp*.7;}
+    else if(ty==3){float top=smoothstep(-.1,.05,p.y/T);vec3 b=vec3(.16,.15,.17)*(.5+.9*li)+sp*.5;c=mix(b,C*(.38+.85*li+.6*vT.w)+C*C*.4*fr+vec3(1.)*sp*.8,top);}
+    else{float in_=.5+.5*sin(p.x/T*1.1);c=C*(.42+.6*li)+C*C*(.45*fr+.25*e)+vec3(1.,.75,.85)*.10*in_*e+vec3(1.)*sp*1.+C*hit*.5;c+=vec3(1.,.8,.9)*smoothstep(.10,.0,abs(g.y-.55))*.16;}
+  }
+  c*=uMood;float al=a+(1.-a)*sh;o=vec4(outc(c)*a,al);}
+void main(){if(vT.x>.5){piece(int(vT.x+.5));return;}
   vec2 p=vU*vec2(1.,vT.z);float T=vT.z*.62,L=1.-(vT.z-T);vec2 q=abs(p)-vec2(L,T)+T*.42;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-T*.42,px=fwidth(d);float sh=smoothstep(vT.z-T,-T*.4,d)*.35;float a=smoothstep(px,-px,d);
   vec2 w=vec2(p.x*3.2/vT.z*.12+vCo.y,p.y/T);float n1=ns(vec3(w.x*1.4,w.y*2.2,vCo.y)),n2=ns(vec3(w.x*5.,w.y*17.,3.)),n3=ns(vec3(w.x*2.,w.y*7.+n1*5.,9.));
   vec3 c=mix(vec3(.30,.135,.045),vec3(.62,.34,.13),clamp(.25+.6*n1+.35*n3-.2,0.,1.));c*=.78+.4*n2;c=mix(c,vec3(.12,.05,.02),smoothstep(.62,.75,n3)*.45);
@@ -271,7 +291,7 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
   // unit ball for eyes
   const bp = [], bi = []; for (let j = 0; j <= 26; j++) for (let i = 0; i <= 48; i++) { const a = j / 26 * Math.PI, b = i / 48 * Math.PI * 2; bp.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); if (j < 26 && i < 48) { const q = j * 49 + i; bi.push(q, q + 1, q + 49, q + 1, q + 50, q + 49); } }
   const inst = (max, floats) => ({ d: new Float32Array(max * floats), n: 0, max, f: floats, b: null });
-  const eyeI = inst(700, 16), glowI = inst(270, 8), spI = inst(900, 12), drI = inst(260, 12), plI = inst(8, 12);
+  const eyeI = inst(700, 16), glowI = inst(270, 8), spI = inst(900, 12), drI = inst(260, 12), plI = inst(40, 12);
   const eyeV = gl.createVertexArray(); gl.bindVertexArray(eyeV); buf(new Float32Array(bp)); attr(0, 3); buf(new Uint16Array(bi), gl.ELEMENT_ARRAY_BUFFER); eyeI.b = buf(eyeI.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) attr(1 + i, 4, 64, i * 16, 1);
   const Q = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), quadV = gl.createVertexArray(); gl.bindVertexArray(quadV); buf(Q); attr(0, 2);
   const qi = (I, n) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); buf(Q); attr(0, 2); I.b = buf(I.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < n; i++) attr(1 + i, 4, n * 16, i * 16, 1); return v; };

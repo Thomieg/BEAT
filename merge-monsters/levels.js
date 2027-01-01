@@ -17,6 +17,8 @@
 // row: the first monsters handed out, after that it starts over   talk: the tips, one step after the other: { say: [[who, text], ...], til: g => when it is over }
 //   the game says these, never a monster. who: 'open' (in the free space, pointing at nothing), or what it points at: a kind in the jar (the topmost one), 'held', 'next', 'line', 'top' (the biggest) or 'glow' (someone with an ability)   g: { top: the biggest kind in the jar, drops, made: merges, used: abilities used, t: seconds this step has been up }
 // state 'glow': starts with its ability ready   a fifth number in jar: how far it leans, less than 0 is to the right
+// hard, pic 'hard', k, hint, holes and more kinds of planks: see puzzles.js
+import { PUZZLES } from './puzzles.js';
 export const EGG = 18;
 export const LEVELS = [
   { id: 'first', intro: 1, name: 'Intro', pic: 'g1', aim: 'Just play, tips pop up as you go', stages: [ // the other way to learn it: a whole game, and everything is explained the first time it happens
@@ -89,6 +91,7 @@ export const LEVELS = [
   { id: 'pairs', name: 'Third wheel', pic: 'g3', need: 3, goal: 5, aim: 'Make a Mumble', sub: '3 of a kind melt', how: 'Everybody in here already has a twin, and every pair is waiting for a third. Drop the right one in the right spot and watch them go.', yay: 'Three’s the charm.', odds: [.4, .8], jar: [[4, -1.9, 1.06], [4, .22, 1.06], [3, 2.14, .87], [3, 1.3, 2.4], [2, -.85, 2.5], [2, .1, 3.5], [1, -2.3, 2.6], [1, -1.8, 3.6]] },
   { id: 'stir3', name: 'Triple spin', pic: 'spinner', need: 3, goal: 5, aim: 'Make a Mumble', sub: '3 of a kind, and it never stops', how: 'Two Tuggs are already going round and round in here. Make them a third one, and get all three together.', yay: 'Shaken, stirred and tripled.', odds: [.2, .6], jar: [[4, -1.9, 1.06], [4, 1.9, 1.06]], planks: [{ x: 0, y: 3, L: 2, spin: .85 }] },
   { id: 'ice3', name: 'Cold shoulders', pic: 'ice', win: 'ice', need: 3, aim: 'Free them all', sub: '3 of a kind melt', how: 'Four friends are frozen solid. Melt three of a kind right next to the ice to crack it. Two cracks and they’re free.', yay: 'Everybody’s warm again.', odds: [.3, .7], jar: [[3, -1.9, .87, 'ice'], [2, 2.1, .69, 'ice'], [3, .3, .87, 'ice'], [2, -.8, 2.3, 'ice']] },
+  ...PUZZLES,
 ];
 // The chapters: five levels each, easy to hard. Any chapter can be started, and its levels open one at a time.
 export const CHAPTERS = [
