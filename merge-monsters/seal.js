@@ -1,17 +1,28 @@
 // The end of a chapter: its weirdos drop into a jar, the lid goes on, a label is slapped on, and the jar joins the others on the shelf. Art: art/lid.py
 const el = (c, h = '') => { const e = document.createElement('div'); e.className = c; e.innerHTML = h; return e; };
-const AT = [[6, 52, 43], [49, 51, 45], [27, 37, 40], [5, 30, 35], [56, 29, 35]]; // where the five sit: left and top in %, and how wide
+// Every chapter has a jar of its own (Tyler). lid: how big, and how far down, goo: where its top is and how wide, at: where the five sit, in % of the picture (left, top, width), lab: the label's left and top. The first three numbers come from art/vials.py
+const VIAL = {
+  lean: { pic: 'jar', lid: [1, 0], goo: [45.7, 80], at: [[13, 49, 36], [49, 48, 38], [31, 35, 34], [12, 28, 29], [55, 27, 29]], lab: [15, 59] },
+  round: { lid: [.667, 0], goo: [48.9, 78], at: [[16, 51, 35], [49, 52, 35], [33, 37, 33], [15, 35, 29], [55, 34, 29]], lab: [14, 60] },
+  flask: { lid: [.598, -1.08], goo: [52.2, 58], at: [[14, 63, 31], [55, 63, 31], [35, 57, 31], [26, 44, 26], [48, 43, 26]], lab: [15, 66] },
+  tall: { lid: [.735, -9.09], goo: [35.9, 56], at: [[20, 63, 32], [48, 61, 32], [33, 47, 32], [20, 32, 30], [50, 31, 30]], lab: [17, 60] },
+  mug: { lid: [.855, 3.46], goo: [47.8, 65], at: [[17, 53, 34], [49, 54, 34], [33, 39, 33], [17, 32, 29], [54, 33, 28]], lab: [15, 60] },
+  egg: { lid: [.684, -1.3], goo: [47.8, 74], at: [[17, 50, 34], [49, 51, 34], [33, 36, 33], [17, 34, 28], [55, 33, 28]], lab: [15, 59] },
+  twin: { lid: [.615, -9.09], goo: [52.2, 64], at: [[15, 60, 34], [50, 61, 34], [33, 47, 32], [22, 29, 28], [50, 28, 28]], lab: [14, 64] },
+};
+export const vial = C => `art/vial-${VIAL[C.jar].pic || C.jar}.webp`;
 function jarOf(C, sealed = true) { // one jar, as big as its width says
-  const e = el('sj'); e.style.setProperty('--c1', C.goo[0]); e.style.setProperty('--c2', C.goo[1]); e.style.setProperty('--hue', C.hue + 'deg');
-  e.append(el('goo'), el('in')); C.pals.forEach((k, i) => { const p = document.createElement('i'), [x, y, w] = AT[i]; p.className = 'pal'; p.style.cssText = `--k:${k};left:${x}%;top:${y}%;width:${w}%;rotate:${[-8, 7, -3, 9, -10][i]}deg`; e.children[1].append(p); });
-  const g = new Image(); g.src = 'art/sealed.webp'; g.alt = ''; e.append(g, el('lid'), el('lab', `<b>${C.name}</b>`)); if (!sealed) e.classList.add('open'); return e;
+  const e = el('sj ' + C.jar), r = el('jr'), V = VIAL[C.jar], cap = el('cap', '<div class="lid"></div>'), lab = el('lab', `<b>${C.name}</b>`), goo = el('goo'), box = el('in'); for (const [k, v] of Object.entries({ '--c1': C.goo[0], '--c2': C.goo[1], '--hue': C.hue + 'deg', '--gt': V.goo[0] + '%', '--gw': V.goo[1] / 2 + '%' })) e.style.setProperty(k, v);
+  C.pals.forEach((k, i) => { const p = document.createElement('i'), [x, y, w] = V.at[i]; p.className = 'pal'; p.style.cssText = `--k:${k};left:${x}%;top:${y}%;width:${w}%;rotate:${[-8, 7, -3, 9, -10][i]}deg`; box.append(p); });
+  goo.style.maskImage = goo.style.webkitMaskImage = `url(art/fill-${V.pic || C.jar}.webp)`; cap.style.transform = `translateY(${V.lid[1]}%) scale(${V.lid[0]})`; lab.style.cssText = `left:${V.lab[0]}%;right:${V.lab[0]}%;top:${V.lab[1]}%`;
+  const g = new Image(); g.src = vial(C); g.alt = ''; r.append(goo, box, g, cap, lab); if (C.jar === 'lean') e.append(el('book')); e.append(r); if (!sealed) e.classList.add('open'); return e;
 }
 export const miniJar = (C, sealed) => jarOf(C, sealed);
 let run = 0;
 export function sealJar(root, { c, CHAPTERS, done, stars, Sound, buzz, go, onGo, onAll }) {
   const me = ++run, C = CHAPTERS[c], ok = () => me === run && !root.hidden; root.replaceChildren();
   const head = el('head', `<small>${C.name}</small><h2 id="sealN">${CHAPTERS.every((q, i) => done[i]) ? 'Every jar is full!' : 'Chapter done!'}</h2><p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.200 2.800l2.700 5.900 6.400.7-4.700 4.500 1.200 6.400-5.700-3.100-5.700 3.300 1.200-6.500L2.700 9.700l6.500-.9z"/></svg>${stars} of 15 stars</p>`), rack = el('rack'), foot = el('foot', `<button class="big" id="sealGo"><b>${go}</b></button>${onAll ? '<button id="sealAll">All chapters</button>' : ''}`);
-  const rows = [el('deck'), el('deck')]; let mine; CHAPTERS.forEach((q, i) => { const s = el('slot'); if (done[i]) s.append(jarOf(q)); else s.append(el('ghost')); if (i === c) mine = s; rows[i < 4 ? 0 : 1].append(s); }); rack.append(...rows);
+  const rows = [el('deck'), el('deck'), el('deck')]; let mine; CHAPTERS.forEach((q, i) => { const s = el('slot'); if (done[i]) s.append(jarOf(q)); else { const g = el('ghost'); g.style.backgroundImage = `url(${vial(q)})`; s.append(g); } if (i === c) mine = s; rows[i < 2 ? 0 : i < 5 ? 1 : 2].append(s); }); rack.append(...rows);
   const big = jarOf(C, false); big.classList.add('bigjar'); root.append(head, rack, big, foot); foot.querySelector('#sealGo').onclick = onGo; if (onAll) foot.querySelector('#sealAll').onclick = onAll;
   const jar = mine.firstChild, lid = big.querySelector('.lid'), lab = big.querySelector('.lab'), pals = [...big.querySelectorAll('.pal')], goo = big.querySelector('.goo'); root.className = 'busy'; jar.style.visibility = 'hidden';
   const end = () => { if (!root.classList.contains('busy')) return; root.className = 'there'; big.remove(); jar.style.visibility = ''; foot.querySelector('#sealGo').focus({ preventScroll: true }); };

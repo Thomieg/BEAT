@@ -96,13 +96,13 @@ export const LEVELS = [
 ];
 // The chapters: five levels each, easy to hard. Any chapter can be started, and its levels open one at a time.
 export const CHAPTERS = [ // Tyler approved this list on 2027-01-01
-  { name: 'Odd jars', hue: 0, goo: ['#ff9ac6', '#e0457f'], pals: [2, 1, 3, 0, 4], levels: ['lean', 'spinner', 'bottle', 'ferry', 'skinny'] },
-  { name: 'Trick shots', hue: 20, goo: ['#ffbe94', '#ee6f2e'], pals: [1, 3, 0, 2, 4], levels: ['ric', 'quick', 'lock', 'bank', 'finale'] },
-  { name: 'Threes only', hue: 150, goo: ['#b9f2a0', '#4db944'], pals: [5, 3, 1, 2, 0], levels: ['party', 'pairs', 'ice3', 'stir3', 'three'] },
-  { name: 'One drop', hue: 205, goo: ['#a5e6ff', '#3c9fe0'], pals: [4, 0, 2, 1, 3], levels: ['domino', 'slant', 'long', 'two', 'one'] },
-  { name: 'Special orders', hue: 265, goo: ['#dcb8ff', '#9457e0'], pals: [3, 4, 5, 1, 0], levels: ['orders', 'orders2', 'trio', 'opal', 'orders3'] },
-  { name: 'Handle with care', hue: 45, goo: ['#ffe58c', '#f5a623'], pals: [5, 0, 4, 2, 1], levels: ['timber', 'egg2', 'cold', 'nap', 'loop'] },
-  { name: 'Mind benders', hue: 175, goo: ['#97f3e6', '#17a79a'], pals: [0, 5, 2, 4, 3], levels: ['needle', 'rabbit2', 'wild', 'hop2', 'bomb'] },
+  { name: 'Odd jars', jar: 'lean', hue: 0, goo: ['#ff9ac6', '#e0457f'], pals: [2, 1, 3, 0, 4], levels: ['lean', 'spinner', 'bottle', 'ferry', 'skinny'] },
+  { name: 'Trick shots', jar: 'round', hue: 20, goo: ['#ffbe94', '#ee6f2e'], pals: [1, 3, 0, 2, 4], levels: ['ric', 'quick', 'lock', 'bank', 'finale'] },
+  { name: 'Threes only', jar: 'flask', hue: 150, goo: ['#b9f2a0', '#4db944'], pals: [5, 3, 1, 2, 0], levels: ['party', 'pairs', 'ice3', 'stir3', 'three'] },
+  { name: 'One drop', jar: 'tall', hue: 205, goo: ['#a5e6ff', '#3c9fe0'], pals: [4, 0, 2, 1, 3], levels: ['domino', 'slant', 'long', 'two', 'one'] },
+  { name: 'Special orders', jar: 'mug', hue: 265, goo: ['#dcb8ff', '#9457e0'], pals: [3, 4, 5, 1, 0], levels: ['orders', 'orders2', 'trio', 'opal', 'orders3'] },
+  { name: 'Handle with care', jar: 'egg', hue: 45, goo: ['#ffe58c', '#f5a623'], pals: [5, 0, 4, 2, 1], levels: ['timber', 'egg2', 'cold', 'nap', 'loop'] },
+  { name: 'Mind benders', jar: 'twin', hue: 175, goo: ['#97f3e6', '#17a79a'], pals: [0, 5, 2, 4, 3], levels: ['needle', 'rabbit2', 'wild', 'hop2', 'bomb'] },
 ];
 // Stars of the chapter levels. STARS: at most so many drops for three stars, for two. From about 4,500 games of test players: roughly the best quarter of their wins gets three, the better two thirds at least two.
 export const STARS = { ferry: [71, 76], timber: [59, 68], orders: [21, 24], orders3: [26, 34], pairs: [14, 21], ice3: [14, 22], stir3: [34, 48], lean: [25, 31], spinner: [60, 75], bottle: [61, 70], skinny: [54, 66], shelf: [61, 72], party: [24, 33], three: [69, 80], tuggs3: [48, 57], exact3: [16, 17], flask3: [82, 97], crack: [7, 9], egg: [18, 23], crack2: [8, 11], egg2: [21, 27], nap: [8, 24], opal2: [22, 25], trio: [16, 17], opal: [15, 17], twins: [7, 10] };

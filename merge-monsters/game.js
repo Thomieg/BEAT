@@ -4,7 +4,7 @@ import { createRenderer } from './gl.js';
 import { Sound } from './sound.js';
 import { plasma } from './plasma.js';
 import { BIO, BOOK, GOALS, PEAK, UNLOCKS, LIGHTS, lightNow, today, twist, seeded, shareCard } from './extras.js';
-import { LEVELS, SHORT, CHAPTERS, STARS, TRIES, EGG } from './levels.js'; import { sealJar, miniJar } from './seal.js'; import { chapBook, chapPages } from './chapbook.js';
+import { LEVELS, SHORT, CHAPTERS, STARS, TRIES, EGG } from './levels.js'; import { sealJar, miniJar, vial } from './seal.js'; import { chapBook, chapPages } from './chapbook.js';
 import { buzz, canSend, send } from './phone.js';
 import { sheet, post } from './sheet.js';
 const $ = i => document.getElementById(i), cv = $('c'), rnd = (a = 1, b = 0) => b + Math.random() * (a - b), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -367,7 +367,7 @@ function chapters(at) {
       if (ok) { const k = starsOf(id), e = document.createElement('em'); e.innerHTML = STAR.repeat(3); [...e.children].forEach((s, q) => s.classList.toggle('on', q < k)); b.append(e); } b.setAttribute('aria-label', `${l.name}${ok ? `, done, ${starsOf(id)} of 3 stars` : can ? '' : ', locked'}`);
       b.onclick = () => { Sound.unlock(); if (!can) { Sound.pop(1); b.animate([0, -5, 5, -3, 3, 0].map(x => ({ translate: x + 'px 0' })), 300); return; } Sound.pop(4); playCh({ c, n }); }; return b; });
     const j = document.createElement('button'); j.className = 'mini' + (shut ? '' : full ? ' todo' : ' wait'); j.setAttribute('aria-label', shut ? 'Look at the jar of ' + C.name : full ? 'Seal the jar of ' + C.name : 'The jar of this chapter, not filled yet');
-    if (shut || full) { j.append(miniJar(C, shut)); if (!shut) j.insertAdjacentHTML('beforeend', '<b>Seal it!</b>'); j.onclick = () => { Sound.unlock(); Sound.pop(4); seal(c, !shut); }; } else { j.disabled = true; j.innerHTML = '<i class="sj"></i>'; }
+    if (shut || full) { j.append(miniJar(C, shut)); if (!shut) j.insertAdjacentHTML('beforeend', '<b>Seal it!</b>'); j.onclick = () => { Sound.unlock(); Sound.pop(4); seal(c, !shut); }; } else { j.disabled = true; j.innerHTML = `<i class="sj" style="background-image:url(${vial(C)})"></i>`; }
     return { name: C.name, sum: s ? `${STAR}<span>${s}/15</span>` : '', c1: C.goo[0], c2: C.goo[1], dots, names: C.levels.map(id => LEVELS.find(q => q.id === id).name), jar: j, gone: full ? 5 : first };
   });
   openPanel('chaps'); compo = chapBook($('chaps'), { pages: chapPages(list), tabs: list, at: from?.c ?? store.chAt ?? 0, cover, Sound, buzz }); // it opens at the chapter that was just played and stays there (Tyler)
@@ -745,7 +745,7 @@ $('mode').onclick = () => { if (daily && state === 'play' && !panel) { Sound.pop
 $('dGo').onclick = () => { Sound.pop(4); closePanel(); }; $('dayCard').onclick = e => { if (e.target === $('dayCard')) closePanel(); };
 for (const m of ['classic', ...JARS]) { $('b-' + m).onclick = () => { Sound.unlock(); if (m === 'xxl' && !has('xxl')) { Sound.pop(1); openPanel('goals', goal('mix')); return; } if (panel) leaveMore(); intro1st('Let’s play!', () => begin(m)); }; $('n-' + m).onclick = () => { Sound.unlock(); delete store.run[m]; save(); leaveMore(); begin(m); }; }
 $('b-more').onclick = () => { Sound.unlock(); Sound.pop(5); more(); }; $('b-quick').onclick = () => { Sound.unlock(); Sound.pop(5); if (fresh()) { intro1st('Pick a jar', () => $('b-quick').click()); return; } more('quick'); for (const m of JARS) if (m !== 'xxl' || has('xxl')) R.preload(MODES[m]); };
-setTimeout(() => { for (const f of ['compo.webp', 'leaf.webp', 'sealed.webp', ...CHAPTERS.map((c, i) => `doodle-${i + 1}.svg`)]) new Image().src = 'art/' + f; }, 2500); /* so the chapters book is there when it opens */ $('b-intro').onclick = () => { Sound.unlock(); Sound.pop(4); level(FIRST, { auto: 2 }); }; $('b-chap').onclick = () => { Sound.unlock(); intro1st('On to chapter 1', () => chapters()); }; $('m-book').onclick = $('b-book').onclick; $('m-goals').onclick = $('b-goals').onclick;
+setTimeout(() => { for (const f of ['compo.webp', 'leaf.webp', 'cabinet.webp', 'plank.webp', ...CHAPTERS.map((c, i) => `doodle-${i + 1}.svg`)]) new Image().src = 'art/' + f; }, 2500); /* so the chapters book is there when it opens */ $('b-intro').onclick = () => { Sound.unlock(); Sound.pop(4); level(FIRST, { auto: 2 }); }; $('b-chap').onclick = () => { Sound.unlock(); intro1st('On to chapter 1', () => chapters()); }; $('m-book').onclick = $('b-book').onclick; $('m-goals').onclick = $('b-goals').onclick;
 $('pg').onclick = () => { Sound.unlock(); leaveMore(); $('pick').hidden = false; $('p-classic').focus({ preventScroll: true }); }; const unpick = () => { $('pick').hidden = true; if (state === 'title') more(); }; $('pickX').onclick = unpick; $('pick').onclick = e => { if (e.target === $('pick')) unpick(); }; $('empty').onclick = emptyJar; $('foil').onclick = () => { foilAll = !foilAll; $('foil').setAttribute('aria-pressed', foilAll); $('foil').textContent = foilAll ? 'Shiny: on' : 'Shiny: off'; Sound.unlock(); Sound.pop(foilAll ? 7 : 3); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pick').hidden) { unpick(); $('pg').focus(); } });
 for (const m of ['classic', 'xxl']) $('p-' + m).onclick = () => { Sound.unlock(); $('pick').hidden = true; begin(m, true); };
