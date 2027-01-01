@@ -314,11 +314,13 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
   let base = [1, 1], near = 0;
   const lens = (q, d) => { const [Z, mx, my] = scene.menu || [1, 0, 0], z = 1 / (1 + (Z - 1) * q), hx = base[0] * z, hy = base[1] * z; return [mx * hx * q, Math.max(-1 + hy, Math.min(1 - hy, cy0 + d * 2 * base[1] - base[1] + hy + my * hy * q)), hx, hy]; };
   const see = ([cx, cy, hx, hy]) => { const t = 12 / DIST, n = 10 * K, f = 70 * K; return mul(new Float32Array([1 / t / hx, 0, 0, 0, 0, 4 / 3 / t / hy, 0, 0, cx / hx, cy / hy, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]), V); };
-  function frameUp() { crop = lens(near, dip); flatVP = see(lens(0, 0)); VP = VP0 = see(crop); if (tip) VP = mul(VP0, tip.m); }
+  // The sheet of a level covers the bottom of the screen (up[1] of it). up[0], 0 to 1: how far the jar has moved up and back to fit above it
+  let up = [0, 0]; const above = (w, h) => { const s = 1 - up[1], [hx, hy, cy] = fitIn(w, h * s, 0); return [0, cy + hy - hy / s, hx, hy / s]; };
+  const fitIn = (w, h, foot) => { let hx = 3.5 / 12, hy = hx * 4 / 3 * h / w; if (hy < .722) { hy = .722; hx = hy * .75 * w / h; } if (hx > 1) { hy /= hx; hx = 1; } hy = Math.min(hy, .985); hx = hy * .75 * w / h; const bottom = -2.35 - Math.max(0, hy - .722) * 3.6; return [hx, hy, Math.max(-1 + hy, Math.min(1 - hy, (bottom - 5.5) / 9 + hy - foot * 2 * hy / h))]; };
+  function frameUp() { crop = lens(near, dip); if (up[0]) { const a = above(last[0], last[1]); crop = crop.map((v, i) => v + (a[i] - v) * up[0]); } flatVP = see(lens(0, 0)); VP = VP0 = see(crop); if (tip) VP = mul(VP0, tip.m); }
   function resize(w, h, dpr, foot = 0) {
     last = [w, h, dpr, foot];    pw = cv.width = Math.round(w * dpr); ph = cv.height = Math.round(h * dpr);
-    let hx = 3.5 / 12, hy = hx * 4 / 3 * h / w; if (hy < .722) { hy = .722; hx = hy * .75 * w / h; } if (hx > 1) { hy /= hx; hx = 1; } hy = Math.min(hy, .985); hx = hy * .75 * w / h;
-    const bottom = -2.35 - Math.max(0, hy - .722) * 3.6, cy = Math.max(-1 + hy, Math.min(1 - hy, (bottom - 5.5) / 9 + hy - foot * 2 * hy / h)); cy0 = cy; base = [hx, hy]; frameUp();
+    const [hx, hy, cy] = fitIn(w, h, foot); cy0 = cy; base = [hx, hy]; frameUp();
     gw = 48; gh = Math.max(24, Math.round(48 * h / w)); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gw, gh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, glowF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, glowT, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
@@ -352,7 +354,7 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
   const quads = (p, va, I) => { if (!I.n) return; use(p); gl.bindVertexArray(va); flush(I); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, I.n); I.n = 0; };
   const full = p => { use(p); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   return {
-    gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, flatVP), unproject, sink: (v, q) => { if (v !== dip || q !== near) { dip = v; near = q; frameUp(); } }, menuY: (y, d) => project(0, y, 0, see(lens(1, d)))[1], get room() { return (1 - base[1] - cy0) / 2 / base[1]; }, // flat: where things are while playing
+    gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, flatVP), unproject, sink: (v, q) => { if (v !== dip || q !== near) { dip = v; near = q; frameUp(); } }, lift: (q, c) => { if (q !== up[0] || q && c !== up[1]) { up = [q, c]; frameUp(); } }, menuY: (y, d) => project(0, y, 0, see(lens(1, d)))[1], get room() { return (1 - base[1] - cy0) / 2 / base[1]; }, // flat: where things are while playing
     hone, setReal, get real() { return on; }, realBusy: () => real?.busy() ?? 0, lifeOf: b => real?.life.get(b), pump: () => on ? real.idle(true) : build(true), meshEyes: k => shape(k).eyes,
     frame({ t, jar, goo, drops, sprites, top, topSprites, lights, bolts, idle, planks }) {
       time = t; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
