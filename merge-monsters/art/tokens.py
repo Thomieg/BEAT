@@ -1,7 +1,7 @@
-# The little faces of the Level Builder, art/tokens.webp, and its app icon: python art/tokens.py DIR, with pictures from: node art/pals.cjs DIR 0,1,2,3,4,5,6,7,8,9,13,14,15,16,17 2
+# The little faces of the Level Builder, art/tokens.webp, and its app icon: python art/tokens.py DIR, with pictures from: node art/pals.cjs DIR 0,1,2,3,4,5,6,7,8,9,13,14,15,16,17,10,11,12 2
 import sys, numpy as np
 from PIL import Image, ImageDraw
-S = sys.argv[1]; K = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17]; T = 132; out = Image.new('RGBA', (T * len(K), T))
+S = sys.argv[1]; K = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 10, 11, 12]; T = 132; out = Image.new('RGBA', (T * len(K), T))
 for i, k in enumerate(K):
     im = {n: np.asarray(Image.open(f'{S}/{k}{n}.png').convert('RGB'), np.float32) for n in ('a', 'k', 'w', 'bk', 'bw')}
     al = np.clip(4 * (1 - (im['w'] - im['k']).max(-1) / np.maximum((im['bw'] - im['bk']).max(-1), 1)), 0, 1); ys, xs = np.nonzero(al > .6); y0, x0 = (int(np.percentile(v, .05)) for v in (ys, xs)); y1, x1 = (int(np.percentile(v, 99.95)) for v in (ys, xs))
