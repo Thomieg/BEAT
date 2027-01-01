@@ -16,16 +16,36 @@ export const TWISTS = [
 export const today = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
 export const twist = day => TWISTS[day % TWISTS.length];
 export const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-// Achievements: text, event, key (or null for any), how many, stars, and what it unlocks if anything. Saves point at these by position, so only add at the end. Events in PEAK count the best single try, the rest add up.
-export const PEAK = new Set(['jar', 'chain', 'score', 'blast', 'meals', 'spin', 'lift']);
+// Achievements: id (saves point at it), name, what to do, event, key (or null for any), how many, stars, what it unlocks if anything.
+// Events in PEAK count the best single try, the rest add up. Secret ones show as ??? until they are earned. Approved by Tyler on 2027-01-01
+export const PEAK = new Set(['jar', 'chain', 'score', 'blast', 'meals', 'lift', 'found', 'dance', 'drop', 'scare', 'streak', 'jars', 'seal', 'poke']);
 export const GOALS = [
-  ['Make 3 Snorks', 'make', 3, 3, 1], ['Merge 3 in a row', 'chain', null, 3, 1], ['Use 3 powers', 'use', null, 3, 1], ['Score 1,500 in one game', 'score', null, 1500, 1], ['Play the daily jar', 'daily', null, 1, 2], ['Drop 3 special monsters', 'special', null, 3, 1],
-  ['Make 2 Tuggs', 'make', 4, 2, 1], ['Merge 4 in a row', 'chain', null, 4, 2], ['Make a Mumble', 'make', 5, 1, 1], ['Catch 3 monsters with one Fizzbang', 'blast', null, 3, 2], ['Feed Gulp 3 snacks in one sitting', 'meals', null, 3, 2], ['Score 6,000 in one game', 'score', null, 6000, 2],
-  ['Make a Gala', 'make', 6, 1, 2], ['Find a shiny', 'shiny', null, 1, 2], ['Make a Mumble without using a power', 'pure', 5, 1, 3], ['Get 3 merges in one Twizz spin', 'spin', null, 3, 3], ['Use 15 powers', 'use', null, 15, 2], ['Make a Molto', 'make', 7, 1, 3],
-  ['Play the daily jar on 3 days', 'daily', null, 3, 3], ['Merge 6 in a row', 'chain', null, 6, 3], ['Make a Gala without using a power', 'pure', 6, 1, 4], ['Make an Opal', 'make', 8, 1, 4], ['Score 30,000 in one game', 'score', null, 30000, 3], ['Make a Splosh in the XXL jar', 'make', 10, 1, 4],
-  ['Find 5 shinies', 'shiny', null, 5, 4], ['Make an Opal without using a power', 'pure', 8, 1, 6], ['Score 100,000 in one game', 'score', null, 100000, 4], ['Make a Rumble', 'make', 11, 1, 5], ['Make a Goldwin', 'make', 12, 1, 6], ['Set off a supernova', 'nova', null, 1, 6],
-  ['Merge 60 monsters in one jar', 'jar', null, 60, 2, 'xxl'], ['Find 12 different monsters', 'found', null, 12, 2, 'pg'], ['Merge 150 monsters in one jar', 'jar', null, 150, 3], ['Merge 1,000 monsters in total', 'merged', null, 1000, 3], ['Play the daily jar on 7 days', 'daily', null, 7, 5], ['Fill 10 jars', 'filled', null, 10, 3],
-  ['Float 10 monsters with one Spritz', 'lift', null, 10, 3],
+  ['mix', 'Good mixer', 'Merge 60 monsters in one jar', 'jar', null, 60, 2, 'xxl'],
+  ['meet', 'Nice to meet you', 'Find 12 different monsters', 'found', null, 12, 2, 'pg'],
+  ['oops', 'Oops', 'Lose a jar in under 20 drops', 'oops', null, 1, 1],
+  ['full', 'All you can eat', 'Gulp eats 5 monsters in one sitting', 'meals', null, 5, 2],
+  ['evict', 'Eviction notice', 'Clear 3 monsters with one Fizzbang', 'blast', null, 3, 2],
+  ['liftoff', 'Liftoff', 'Float 12 monsters with one Spritz', 'lift', null, 12, 3],
+  ['floor', 'Dance floor', 'Get 20 monsters dancing with Boogie', 'dance', null, 20, 3],
+  ['hungry', 'Still hungry', 'Gulp leaves without eating a thing', 'hungry', null, 1, 1],
+  ['single', 'One and done', 'Win a level with a single drop', 'single', null, 1, 2],
+  ['domino', 'Domino effect', 'Set off 10 merges with one drop', 'drop', null, 10, 3],
+  ['hands', 'Hands off', 'Make an Opal without using a power', 'pure', 8, 1, 6],
+  ['close', 'Close call', 'Go over the red line and get back under it, 3 times in one jar', 'scare', null, 3, 3],
+  ['tidy', 'Tidy jar', 'Get down to 3 monsters after 50 drops', 'tidy', null, 1, 4],
+  ['odd', 'Odd one out', 'Have one of everybody from Pip to Molto in the jar', 'odd', null, 1, 3],
+  ['gold', 'Solid gold', 'Make a Goldwin', 'make', 12, 1, 6],
+  ['nova', 'Kaboom', 'Set off a supernova', 'nova', null, 1, 6],
+  ['six', 'Six figures', 'Score 100,000 in the original jar', 'score', 'classic', 100000, 4],
+  ['mill', 'Millionaire', 'Score 1,000,000 in the XXL jar', 'score', 'xxl', 1000000, 6],
+  ['shiny', 'Shiny hunter', 'Find 25 shinies', 'shiny', null, 25, 5],
+  ['seal', 'Sealed', 'Finish a chapter', 'seal', null, 1, 3],
+  ['shelf', 'Top shelf', 'Seal all 7 chapter jars', 'seal', null, 7, 6],
+  ['show', 'Show off', 'Get 3 stars on every level in a chapter', 'show', null, 1, 5],
+  ['daily', 'Regular', 'Play the daily jar 7 days in a row', 'streak', null, 7, 5],
+  ['jars', 'Jar collector', 'Play every Quick Play jar', 'jars', null, 7, 2],
+  ['poke', 'Stop poking me', 'Poke the same monster 20 times in the monster manual', 'poke', null, 20, 2, null, 1],
+  ['owl', 'Night owl', 'Play after midnight', 'owl', null, 1, 2, null, 1],
 ];
 export const UNLOCKS = { xxl: 'XXL jar', pg: 'Playground' };
 export const LIGHTS = [

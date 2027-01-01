@@ -203,6 +203,9 @@ const SPF = `in vec2 vU; flat in vec4 vCo,vT; out vec4 o; void main(){float d=le
     if(vT.z<.9999){float z=vU.y+.16*sin(vU.x*9.)+.08*sin(vU.x*23.+1.),w=vU.x-.1+.14*sin(vU.y*11.)+.06*sin(vU.y*27.);float cr=min(abs(z-.1)+step(.55,vU.x)*9.,abs(w)+step(.15,-vU.y)*9.);c+=vec3(1.)*smoothstep(.035,.0,cr)*.95+vec3(.5,.8,1.)*smoothstep(.12,.0,cr)*.25;}
     o=vec4(c*vCo.a,0.);return;}
   o=vec4(vCo.rgb*vCo.a*a,0.);}`;
+// A party hat: a picture on a card. iT: how far it leans, which of the three
+const HATV = `uniform mat4 uVP; layout(location=0) in vec2 aP; layout(location=1) in vec4 iPos; layout(location=2) in vec4 iT; out vec2 vU; flat out float vA; void main(){float s=sin(iT.x),c=cos(iT.x);vec2 p=aP*iPos.w;vU=vec2((iT.y+.5+aP.x*.498)/3.,.5-aP.y*.5);vA=iT.z;gl_Position=uVP*vec4(iPos.xy+vec2(p.x*c-p.y*s,p.x*s+p.y*c),iPos.z,1.);}`;
+const HATF = `precision highp float; uniform sampler2D uHat; uniform vec3 uMood; in vec2 vU; flat in float vA; out vec4 o; void main(){vec4 t=texture(uHat,vU);o=vec4(t.rgb*mix(vec3(1.),uMood,.55),t.a)*vA;}`;
 const BOLTV = `uniform mat4 uVP; layout(location=0) in vec3 aP; layout(location=1) in vec2 aV; layout(location=2) in vec3 aC; out vec2 vV; out vec3 vCo; void main(){vV=aV;vCo=aC;gl_Position=uVP*vec4(aP,1.);}`;
 const BOLTF = `in vec2 vV; in vec3 vCo; out vec4 o; void main(){o=vec4(vCo*pow(max(0.,1.-abs(vV.x)),vV.y),0.);}`;
 const DROPF = LIB + `in vec2 vU; flat in vec4 vCo,vT; out vec4 o; void main(){float d=length(vU);float a=smoothstep(1.,1.-fwidth(d)*1.6,d);if(a<=0.)discard;vec2 q=vec2(vU.x*cos(vT.y)-vU.y*sin(vT.y),vU.x*sin(vT.y)+vU.y*cos(vT.y));vec3 N=vec3(q,sqrt(max(0.,1.-dot(q,q))));
@@ -214,7 +217,7 @@ vec2 tn(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(v.x*c-v.y*s,v.x*s+v.
 void piece(int ty){
   vec3 C=vCo.rgb,L=normalize(vec3(-.35,.8,.55)),c;float a,sh=0.;
   if(ty==4){
-    float d=length(vU)*1.45,an=atan(vU.y,vU.x),lip=pow(max(cos(an),0.),9.)*.34,w=.015*sin(an*5.+vT.w*1.3)+.012*sin(an*3.-vT.w*1.7),R=1.+lip+w,r=.74+w*.7,px=fwidth(d);a=smoothstep(R+px,R-px,d);sh=smoothstep(R+.22,R-.05,d)*.4;
+    float d=length(vU)*1.45,an=atan(vU.y,vU.x),arrow=step(vT.x,4.2),lip=pow(max(cos(an),0.),9.)*.34*arrow,w=.015*sin(an*5.+vT.w*1.3)+.012*sin(an*3.-vT.w*1.7),R=1.+lip+w,r=.74+w*.7,px=fwidth(d);a=smoothstep(R+px,R-px,d);sh=smoothstep(R+.22,R-.05,d)*.4;
     float q=clamp((d-r)/(R-r),0.,1.),h=sqrt(max(0.,1.-(q*2.-1.)*(q*2.-1.)));vec2 g=tn(vU/max(length(vU),1e-3)*(q*2.-1.),vT.y);vec3 n=normalize(vec3(g,h+.12));
     c=C*(.34+.75*max(dot(n,L),0.))+C*C*.35*(1.-h)+vec3(1.)*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),60.)*.9;
     float k=d/r,sw=.5+.5*sin(an*3.+log(max(k,.03))*5.-vT.w*2.2);vec3 deep=mix(vec3(.012,.006,.02),C*C*.55,pow(clamp(k,0.,1.),3.)*(.35+.65*sw));
@@ -223,7 +226,7 @@ void piece(int ty){
       vec3 lc=D*(.34+.6*max(dot(ln,L),0.))+vec3(1.)*pow(max(dot(ln,normalize(L+vec3(0.,0.,1.))),0.),40.)*.3;float ink=smoothstep(.075,.035,abs(seam))*smoothstep(.86,.74,abs(w.x));for(int i=-1;i<2;i++){float x=float(i)*.42;vec2 p0=vec2(x,-.2+.3*x*x),dr=normalize(vec2(x*.9,-1.));vec2 q2=w-p0;float h2=clamp(dot(q2,dr),0.,.24);ink=max(ink,smoothstep(.06,.03,length(q2-dr*h2)));}
       lc=mix(lc,D*.1,ink*smoothstep(.25,.0,vCo.a));deep=mix(deep,lc,lid);c=mix(c,mix(vec3(dot(c,vec3(.3,.5,.2))),c,.35)*.8,shut);}
     c=mix(deep,c,smoothstep(r-px,r+px,d));
-    vec2 m=vU*1.45-vec2(1.02,0.);float ar=max(abs(m.y)-(.13-m.x)*.62,-m.x-.1);c=mix(c,vec3(1.),smoothstep(px,-px,ar)*.85*(.25+.75*vCo.a));
+    vec2 m=vU*1.45-vec2(1.02,0.);float ar=max(abs(m.y)-(.13-m.x)*.62,-m.x-.1);c=mix(c,vec3(1.),smoothstep(px,-px,ar)*arrow*.85*(.25+.75*vCo.a));
   }else{
     vec2 p=vU*vec2(1.,vT.z);float T=vT.z*.62,E=1.-(vT.z-T),hit=ty==1?vT.w:0.;if(ty==1)p.y+=hit*.35*T*cos(p.x/E*1.5708);if(ty==3)p.y+=T*.42*vT.w*step(0.,p.y);
     vec2 q=abs(p)-vec2(E,T)+T;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-T,px=fwidth(d),e=clamp(-d/T,0.,1.);a=smoothstep(px,-px,d);sh=smoothstep(vT.z-T,-T*.4,d)*.35;
@@ -299,11 +302,12 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
   // unit ball for eyes
   const bp = [], bi = []; for (let j = 0; j <= 26; j++) for (let i = 0; i <= 48; i++) { const a = j / 26 * Math.PI, b = i / 48 * Math.PI * 2; bp.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); if (j < 26 && i < 48) { const q = j * 49 + i; bi.push(q, q + 1, q + 49, q + 1, q + 50, q + 49); } }
   const inst = (max, floats) => ({ d: new Float32Array(max * floats), n: 0, max, f: floats, b: null });
-  const eyeI = inst(700, 16), glowI = inst(270, 8), spI = inst(900, 12), drI = inst(260, 12), plI = inst(40, 12);
+  const eyeI = inst(700, 16), glowI = inst(270, 8), spI = inst(900, 12), drI = inst(260, 12), plI = inst(40, 12), haI = inst(230, 8);
   const eyeV = gl.createVertexArray(); gl.bindVertexArray(eyeV); buf(new Float32Array(bp)); attr(0, 3); buf(new Uint16Array(bi), gl.ELEMENT_ARRAY_BUFFER); eyeI.b = buf(eyeI.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) attr(1 + i, 4, 64, i * 16, 1);
   const Q = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), quadV = gl.createVertexArray(); gl.bindVertexArray(quadV); buf(Q); attr(0, 2);
   const qi = (I, n) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); buf(Q); attr(0, 2); I.b = buf(I.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); for (let i = 0; i < n; i++) attr(1 + i, 4, n * 16, i * 16, 1); return v; };
-  const glowV = qi(glowI, 2), spVa = qi(spI, 3), drVa = qi(drI, 3), plVa = qi(plI, 3);
+  const glowV = qi(glowI, 2), spVa = qi(spI, 3), drVa = qi(drI, 3), plVa = qi(plI, 3), haVa = qi(haI, 2); let hatP = null; // the hats' program and picture, made the first time somebody wears one
+  const hatUp = () => { if (hatP) return hatP.ok; hatP = {}; const g = start(HATV, HATF), i = new Image(); i.onload = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); hatP.p = finish(g); gl.useProgram(hatP.p.p); gl.uniform1i(hatP.p.u.uHat, 14); hatP.ok = true; }; i.src = 'art/hats.webp'; };
   const boltV = gl.createVertexArray(); gl.bindVertexArray(boltV); const boltB = buf(BOLTS.d, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); attr(0, 3, 36, 0); attr(1, 2, 36, 12); attr(2, 3, 36, 20);
   const push = (I, ...v) => { if (I.n < I.max) I.d.set(v, I.f * I.n++); };
   const flush = I => { gl.bindBuffer(gl.ARRAY_BUFFER, I.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, I.d, 0, I.n * I.f); };
@@ -356,7 +360,7 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
   return {
     gl, mood: c => { mood = c; }, resize, setScene, preload: M => fetchScene(M.dir).catch(() => { }), project, flat: (x, y, z = 0) => project(x, y, z, flatVP), unproject, sink: (v, q) => { if (v !== dip || q !== near) { dip = v; near = q; frameUp(); } }, lift: (q, c) => { if (q !== up[0] || q && c !== up[1]) { up = [q, c]; frameUp(); } }, menuY: (y, d) => project(0, y, 0, see(lens(1, d)))[1], get room() { return (1 - base[1] - cy0) / 2 / base[1]; }, // flat: where things are while playing
     hone, setReal, get real() { return on; }, realBusy: () => real?.busy() ?? 0, lifeOf: b => real?.life.get(b), pump: () => on ? real.idle(true) : build(true), meshEyes: k => shape(k).eyes,
-    frame({ t, jar, goo, drops, sprites, top, topSprites, lights, bolts, idle, planks }) {
+    frame({ t, jar, goo, drops, sprites, top, topSprites, lights, bolts, idle, planks, hats }) {
       time = t; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, glowF); gl.viewport(0, 0, gw, gh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
@@ -365,7 +369,7 @@ export async function createRenderer(cv, first, onProgress = () => { }, fine = t
       gl.clear(gl.DEPTH_BUFFER_BIT); full(on ? real.P.plate : plain('plate')); if (planks?.length) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); plI.n = 0; for (const d of planks) push(plI, ...d); quads(P.plank, plVa, plI); gl.disable(gl.BLEND); } gl.enable(gl.DEPTH_TEST); if (on) real.idle(idle || !goo.length && jar.length < 2 || undefined); else build(idle);
       for (const g of goo) { const k = KINDS[g.kind], u = on ? real.goo(g.kind) : use(look(k.sugar || 0, k.glitter || 0)?.goo || plain('goo')); if (!u) continue; const x0 = Math.min(g.x1, g.x2) - Math.max(g.r1, g.r2) * 1.95, x1 = Math.max(g.x1, g.x2) + Math.max(g.r1, g.r2) * 1.95, y0 = Math.min(g.y1, g.y2) - Math.max(g.r1, g.r2) * 1.95, y1 = Math.max(g.y1, g.y2) + Math.max(g.r1, g.r2) * 1.95; gl.uniform4f(u.uBox, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2); gl.uniform4f(u.uS1, g.x1, g.y1, g.r1, g.k); gl.uniform4f(u.uS2, g.x2, g.y2, g.r2, 0); gl.uniform3fv(u.uTint, g.tint); gl.uniform3fv(u.uHot, g.hot); gl.uniform4f(u.uFx, k.sugar || 0, k.glitter || 0, g.glow, 0); gl.bindVertexArray(quadV); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
       bodies(jar.slice(0, 229), 0); // after the goo: whatever is inside it or behind it then costs nothing
-      gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); drI.n = 0; for (const d of drops) push(drI, ...d); gl.disable(gl.DEPTH_TEST); quads(P.drop, drVa, drI);
+      gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); drI.n = 0; for (const d of drops) push(drI, ...d); gl.disable(gl.DEPTH_TEST); if (hats?.length && hatUp()) { for (const h of hats) push(haI, ...h); quads(hatP.p, haVa, haI); } quads(P.drop, drVa, drI);
       if (bolts && BOLTS.n) { gl.blendFunc(gl.ONE, gl.ONE); use(P.bolt); gl.bindVertexArray(boltV); gl.bindBuffer(gl.ARRAY_BUFFER, boltB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, BOLTS.d, 0, BOLTS.n * 9); gl.drawArrays(gl.TRIANGLE_STRIP, 0, BOLTS.n); }
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); full(on ? real.P.front : plain('front'));
       gl.blendFunc(gl.ONE, gl.ONE); spI.n = 0; for (const d of sprites) push(spI, ...d); quads(P.sp, spVa, spI);
