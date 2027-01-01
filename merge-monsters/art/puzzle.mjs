@@ -27,8 +27,8 @@ export class Play {
     for (const b of [...j.b]) if (b.special === 'bomb' && (b.landed || b.age > 3)) { b.st = (b.st || 0) + g; if (b.st > 1.7) { const hit = j.b.filter(o => o !== b && !o.merging && Math.hypot(o.x - b.x, o.y - b.y) < (o.R + b.R) * 1.04 + .06 && (o.special ? !o.wild : o.kind < 5)); j.b = j.b.filter(o => o !== b && !hit.includes(o)); this.log.push([+this.t.toFixed(2), 'bomb', hit.map(o => o.kind).join('')]); j.blast(b.x, b.y, 3.2, 10); j.calm = Math.max(j.calm, 1.4); } }
     if (this.egg) for (const b of j.b) { if (b === this.egg) continue; if (j.pow && Math.hypot(b.vx, b.vy) > 3) b.thrown = this.played; b.eggT = Math.hypot(b.x - this.egg.x, b.y - this.egg.y) < (b.R + this.egg.R) * 1.04 ? (b.eggT || 0) + g : b.eggT || 0; }
     if (l.calm) for (const b of j.b) b.charge = 0;
-    if (l.win === 'one' && this.drops && j.b.length === 1 && !j.merges.length) { if ((this.clear += g) > .5) this.win = true; }
-    if (l.want) { this.clear = l.want.every(([k, n]) => j.b.filter(b => b.kind === k && b.landed && !b.stone && !b.merging && !b.bub).length >= n) ? this.clear + g : 0; if (this.clear > 3) this.win = true; }
+    if (l.win === 'one' && this.drops && j.b.length === 1 && !j.merges.length) { if ((this.clear += g) > .2) this.win = true; }
+    if (l.want) { this.clear = l.want.every(([k, n]) => j.b.filter(b => b.kind === k && b.landed && !b.stone && !b.merging && !b.bub).length >= n) ? this.clear + g : 0; if (this.clear > (l.hold || .25)) this.win = true; }
   }
   quiet() { const j = this.j; return !j.merges.length && !j.pow && !j.b.some(b => b.tube || b.age < .6 || Math.hypot(b.vx, b.vy) > .9 || (b.special && !b.wild)); }
   run(s) { for (let t = 0; t < s && !this.win && !this.dead; t += DT) this.step(); }
