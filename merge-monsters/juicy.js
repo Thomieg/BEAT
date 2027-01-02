@@ -44,7 +44,6 @@ function* fineSteps(kind, n) { // stops every so often, so that a big one can be
 // ---- the original shaders with better jelly. sub() stops the build if gl.js changed underneath
 const sub = (s, ...r) => { for (const [a, b] of r) { if (!s.includes(a)) throw Error('juicy.js: not found: ' + a); s = s.replace(a, () => b); } return s; };
 const better = LIB => sub(LIB,
-  [LIB.slice(LIB.indexOf('  // tiny air bubbles held inside'), LIB.indexOf('  if(glit>.5&&(glit<1.5')), ''], // no air bubbles here: they blinked on the phone, and Tyler wanted them gone
   ['vec3 outc(vec3 c)', `uniform sampler2D uEnvH; uniform float uPx;
 vec3 envh(vec3 d,float l){vec3 c=textureLod(uEnvH,vec2(.5+atan(d.x,-d.z)/TAU,acos(clamp(d.y,-1.,1.))/3.14159),max(l+1.,uPx)).rgb;return c*c*16.;}
 vec3 outc(vec3 c)`],

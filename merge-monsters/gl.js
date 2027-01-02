@@ -96,8 +96,6 @@ vec3 gummy(vec3 N,vec3 V,vec3 op,vec3 rfo,vec3 T,vec3 H,float R,float ao,float s
     c+=vec3(1.,.25,.5)*foc*.25;
     if(k>0.){vec3 x=op*8.5;x.y-=tq*.12;vec3 b=floor(x-.5);float m=9.,m2=9.;for(int i=0;i<8;i++){vec3 ce=b+vec3(i&1,(i>>1)&1,(i>>2)&1),rr=h3(ce+5.);float l=length(x-ce-.2-.6*rr);if(l<m){m2=m;m=l;}else m2=min(m2,l);}vec3 fm=vec3(1.,.93,.94)*(.42+.72*wr*wr)*(.92+.16*smoothstep(.75,.1,m))+vec3(.35,.12,.18)*pow(1.-nv,2.)*.3;fm*=.9+.1*smoothstep(.0,.16,m2-m);c=mix(c,fm,k);}}
   if(glit>11.5&&glit<12.5)c=foil(c,1.,nv,op,N,V,T,wr,foc); // a shiny
-  // tiny air bubbles held inside
-  if(sug<.5&&(glit<1.5||glit>3.5&&glit<4.5||glit>8.5&&glit<9.5))for(int i=0;i<7;i++){vec3 q=(h3(vec3(float(i)*7.3,T.g*31.,T.b*17.))-.5)*1.25;q.z*=.5;float r=.022+.035*h3(q*91.).x;vec3 d=q-op;float t=dot(d,rfo);vec3 e=d-rfo*t;float l=length(e)/r;if(t>0.&&l<1.){float rim=smoothstep(.55,.95,l)*smoothstep(1.,.93,l);c=mix(c,c*1.12+rim*H*.35,.8);c+=smoothstep(.35,.1,length(e/r-vec3(-.35,.4,0.)))*.55;}}
   if(glit>.5&&(glit<1.5||glit>11.5&&glit<12.5||glit>2.5&&glit<3.5||fs>.5))for(int L=0;L<(glit>2.?1:3);L++){vec3 q=(op+rfo*(.12+.3*float(L)))*(5.+2.5*float(L));vec3 ce=floor(q),r=h3(ce+float(L)*17.);vec2 e=(q-ce).xy-.2-.6*r.xy;float tw=.35+.65*pow(.5+.5*sin(uTime*2.4+r.z*40.),3.);float st=max(0.,1.-length(e)*7.)+max(0.,1.-abs(e.x*e.y)*900.)*max(0.,1.-length(e)*4.)*.7;c+=st*tw*step(.5,r.z)*vec3(1.,.93,.8)*1.3;}
   float fr=.055+.14*pow(1.-nv,4.); vec3 rr=reflect(-V,S);
   vec3 sp=env(rr,sug>0.?2.2:glit>1.5&&glit<2.5?3.:crisp(rr,-2.))*fr*1.75+env(reflect(-V,N),4.2)*.035;
