@@ -1,6 +1,6 @@
 // The Level Builder (build.html): the game with a list of your own levels in front, and a workbench where the playground is. Levels are kept in localStorage under jar-levels.
 import { clean, toLevel, fromLevel, check, pack, hash, aimOf, rulesOf, picOf, limit, DROPPABLE, FITS } from './levelcode.js'; import { EGG } from './levels.js';
-const MINE = 'jar-levels', TOK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 10, 11, 12], JAR = { classic: 'Original', skinny: 'Tall', flask: 'Flask', lean: 'Tilted', shelf: 'Shelf', crates: 'Boxes', xxl: 'XXL' };
+const MINE = 'jar-levels', TOK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 10, 11, 12], JAR = { classic: 'Original', skinny: 'Tall', flask: 'Flask', lean: 'Tilted', shelf: 'Shelf', crates: 'Boxes', round: 'Round', xxl: 'XXL' };
 const el = (t, c = '', s, ...kids) => { const e = document.createElement(t); e.className = c; if (s !== undefined && s !== null) e.textContent = s; e.append(...kids); return e; }, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), many = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`;
 export function start(G) {
   const { $, KINDS, LEVELS, Sound, buzz } = G, root = document.documentElement, mode = m => { root.dataset.build = m; }; let E = null, sel = null, grip = null, dirty = false, sheet = '', homeY = 0;

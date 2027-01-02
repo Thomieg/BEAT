@@ -80,12 +80,20 @@ export class Jar {
   }
   // The flask's glass around b: [towards it, how far]. The slope or the neck on b's side (whichever is nearer), the floor, and for somebody big the other side too.
   flask(b) {
+    if (this.M.ball) return this.globe(b);
     const M = this.M, [N, Y] = M.neck, s = b.x < 0 ? -1 : 1, x = Math.abs(b.x), y = b.y, r = b.R, o = [], cx = x - (M.W - M.RC), cy = y - M.RC;
     if (r < M.RC && cx > 0 && M.nx * cy < M.ny * cx) { const d = Math.hypot(cx, cy) || 1e-4; o.push([s * cx / d, cy / d, M.RC - d]); return o; }
     for (const q of [1, -1]) { // u: how far along the slope, 0 where it meets the neck
       const X = x * q, u = (X - N) * M.ny - (y - Y) * M.nx; if (u >= 0) o.push([s * q * M.nx, M.ny, M.nc - M.nx * X - M.ny * y]); else if (y >= Y) o.push([s * q, 0, N - X]); else { const dx = N - X, dy = Y - y, d = Math.hypot(dx, dy) || 1e-4; o.push([s * q * dx / d, dy / d, d]); }
     }
     o.push([0, -1, y]); return o;
+  }
+  // The same for the round jar: the ball (when the way out from its middle through b meets glass), the edge where the neck begins, or the neck; and the floor.
+  globe(b) {
+    const M = this.M, [N, Y] = M.neck, o = [], dx = b.x, dy = b.y - M.ball, d = Math.hypot(dx, dy) || 1e-4, py = M.ball + dy / d * M.W, hit = py > 0 && py < Y && b.y < Y;
+    if (hit) o.push([dx / d, dy / d, M.W - d]);
+    for (const s of [1, -1]) if (b.y >= Y) o.push([s, 0, N - s * b.x]); else if (!hit || s * b.x < 0) { const ex = s * N - b.x, ey = Y - b.y, e = Math.hypot(ex, ey) || 1e-4; o.push([ex / e, ey / e, e]); }
+    o.push([0, -1, b.y]); return o;
   }
   blockAt(b, [x0, x1, y0, y1]) { // direction and distance from b's middle to the nearest side of a block; from inside, the shortest way out
     const x = Math.max(x0, Math.min(x1, b.x)), y = Math.max(y0, Math.min(y1, b.y)), dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy); if (d > 1e-4) return [dx / d, dy / d, d];

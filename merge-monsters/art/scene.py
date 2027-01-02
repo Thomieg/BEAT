@@ -2,7 +2,7 @@
 import bpy, math, os, random, sys, numpy as np
 HD=bool(os.environ.get('HD'))  # New Graphics: only the middle .4 of the width, sharper, with finer wood and slightly used glass
 from mathutils import Vector
-OUT=sys.argv[1]; S=float(sys.argv[2]); SPP=int(sys.argv[3]); WHAT=sys.argv[4] if len(sys.argv)>4 else 'bfe'; XL=len(sys.argv)>5 and sys.argv[5]=='xxl'; KIND=sys.argv[5] if len(sys.argv)>5 else ''; K={'xxl':1.5,'lean':1.25,'skinny':1.12,'flask':1.12}.get(KIND,1.0)  # XXL: bigger jar, camera pulled back by K
+OUT=sys.argv[1]; S=float(sys.argv[2]); SPP=int(sys.argv[3]); WHAT=sys.argv[4] if len(sys.argv)>4 else 'bfe'; XL=len(sys.argv)>5 and sys.argv[5]=='xxl'; KIND=sys.argv[5] if len(sys.argv)>5 else ''; K={'xxl':1.5,'lean':1.25,'skinny':1.12,'flask':1.12,'round':1.12}.get(KIND,1.0)  # XXL: bigger jar, camera pulled back by K
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.cycles.use_denoising=True
 sc.cycles.max_bounces=14; sc.cycles.transmission_bounces=12; sc.cycles.transparent_max_bounces=16; sc.cycles.sample_clamp_indirect=6
@@ -121,6 +121,7 @@ IN=3.0; T=.17; RC=1.0; H=8.15
 if XL: IN=4.5; T=.24; RC=1.4; H=12.8
 if KIND=='skinny': IN=2.05; RC=.9; H=9.3; T=.15
 if KIND=='flask': IN=3.45; RC=.9; H=8.9; T=.15; NECK=1.8; NY=5.9  # an Erlenmeyer flask: round corner, a slope that touches it, then a straight neck from NY up; must match MODES.flask
+if KIND=='round': IN=RC=3.45; H=8.0; T=.15; NECK=2.2; BALL=3.06  # a ball of glass cut flat by the floor, then a neck; must match MODES.round
 def prof():
     a=[(0,-T-.1),(IN-RC*.6,-T-.1)]
     for i in range(1,9): t=-math.pi/2+math.pi/2*i/8; a.append((IN+T-RC*.9+RC*.9*math.cos(t),RC*.9-T-.1+RC*.9*math.sin(t)))
@@ -138,6 +139,15 @@ def flask():
     for i in range(17): t=-math.pi/2+math.pi*i/16; p.append((NECK+T+.03+.2*math.cos(t),H-.26+.2*math.sin(t)))
     return p+[(NECK+.05,H-.06),(NECK,H-.16)]+a[::-1]+[(0,0)]
 if KIND=='flask': prof=flask
+def globe():
+    f=math.sqrt(IN*IN-BALL*BALL); t0=math.atan2(-BALL,f); t1=math.acos(NECK/IN); k=[(0,0),(f,0)]+[(IN*math.cos(t0+(t1-t0)*i/80),BALL+IN*math.sin(t0+(t1-t0)*i/80)) for i in range(1,81)]+[(NECK,H+1)]
+    p=[]; step=.04
+    for (x0,y0),(x1,y1) in zip(k,k[1:]): m=max(1,round(math.hypot(x1-x0,y1-y0)/step)); p+=[(x0+(x1-x0)*i/m,y0+(y1-y0)*i/m) for i in range(m)]
+    q=np.array([(-x,y) for x,y in p[:0:-1]][-40:]+p); w=np.exp(-.5*(np.arange(-14,15)/5.5)**2); w/=w.sum(); s=np.stack([np.convolve(np.pad(q[:,i],14,'edge'),w,'valid') for i in (0,1)],1)[40:]  # corners a little rounded, as blown glass is
+    s=s[s[:,1]<H-.16]; d=np.gradient(s,axis=0); d/=np.hypot(*d.T)[:,None]; o=np.stack([s[:,0]+d[:,1]*T,s[:,1]-d[:,0]*T*1.6*np.where(s[:,1]<.3,1,1/1.6)],1); s=s[::3]; o=o[::3]
+    R=2.3; i=next(i for i in range(len(o)) if o[i,0]>R and o[i,1]>-.1); foot=[(0,-.24),(R-.5,-.24),(R-.42,-.33),(R-.1,-.33),(R,-.25),(R+.02,-.05)]  # a ring to stand on
+    a=[tuple(v) for v in s]; return foot+[tuple(v) for v in o[i+1:]]+[(NECK+T,H-.5)]+[(NECK+T+.03+.2*math.cos(-math.pi/2+math.pi*j/16),H-.26+.2*math.sin(-math.pi/2+math.pi*j/16)) for j in range(17)]+[(NECK+.05,H-.06),(NECK,H-.16)]+a[:0:-1]+[(0,0)]
+if KIND=='round': prof=globe
 glass=bpy.data.materials.new('glass'); glass.use_nodes=True; n=glass.node_tree; n.nodes.clear()
 g=n.nodes.new('ShaderNodeBsdfGlass'); g.inputs['Color'].default_value=(.93,.985,.965,1); g.inputs['Roughness'].default_value=0; g.inputs['IOR'].default_value=1.46
 tr=n.nodes.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value=(.9,.95,.93,1); lp=n.nodes.new('ShaderNodeLightPath'); mx=n.nodes.new('ShaderNodeMixShader'); o=n.nodes.new('ShaderNodeOutputMaterial')

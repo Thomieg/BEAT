@@ -4,7 +4,7 @@
 // p also has b: bouncy, pad + need: a button and who can press it, gate + side + shut: a gate and its button   o: holes in pairs [x, y, how big, which way out, the button it listens to, closes with it]
 // w: seconds after the last drop, ability or match until it ends (0: the game decides)   wa: ends even if an ability is still ready   q: starts over by itself   so: how hard a knock the egg takes
 import { KINDS, MODES, LADDER } from './monsters.js'; import { EGG } from './levels.js';
-export const JARS = ['classic', 'skinny', 'flask', 'lean', 'shelf', 'crates', 'xxl'], MIX = [[.6, .9], undefined, [.18, .55]], DROPPABLE = [0, 1, 2, 3, 4, 5, 9, 13, 14, 15, 16, 17];
+export const JARS = ['classic', 'skinny', 'flask', 'lean', 'shelf', 'crates', 'xxl', 'round'], MIX = [[.6, .9], undefined, [.18, .55]], DROPPABLE = [0, 1, 2, 3, 4, 5, 9, 13, 14, 15, 16, 17];
 const num = (v, lo, hi, or = lo) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : or, int = (v, lo, hi, or) => Math.round(num(v, lo, hi, or)), text = (v, n) => String(v ?? '').slice(0, n), list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
 export const FITS = [.48, .62, .75, .95, 1.15]; const PADS = ['a', 'b', 'c', 'd'], n3 = (v, lo, hi, or) => +num(v, lo, hi, or).toFixed(3);
 export const top = m => LADDER[m].at(-1); // the biggest who lives in this jar
