@@ -121,7 +121,7 @@ IN=3.0; T=.17; RC=1.0; H=8.15
 if XL: IN=4.5; T=.24; RC=1.4; H=12.8
 if KIND=='skinny': IN=2.05; RC=.9; H=9.3; T=.15
 if KIND=='flask': IN=3.45; RC=.9; H=8.9; T=.15; NECK=1.8; NY=5.9  # an Erlenmeyer flask: round corner, a slope that touches it, then a straight neck from NY up; must match MODES.flask
-if KIND=='round': IN=RC=3.45; H=8.0; T=.15; NECK=2.2; BALL=3.06  # a ball of glass cut flat by the floor, then a neck; must match MODES.round
+if KIND=='round': IN=RC=3.45; H=8.9; T=.15; NECK=2.2; BALL=3.06  # a ball of glass cut flat by the floor, then a neck; must match MODES.round
 def prof():
     a=[(0,-T-.1),(IN-RC*.6,-T-.1)]
     for i in range(1,9): t=-math.pi/2+math.pi/2*i/8; a.append((IN+T-RC*.9+RC*.9*math.cos(t),RC*.9-T-.1+RC*.9*math.sin(t)))

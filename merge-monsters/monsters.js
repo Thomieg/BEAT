@@ -75,7 +75,7 @@ export const MODES = {
   // The Erlenmeyer flask: neck is [half its width, where the slope ends]. The slope touches the round corner of the floor.
   flask: { id: 'flask', W: 3.45, RC: .9, LINE: 8.05, DROP: 9.75, K: 1.12, dir: 'art/flask/', cool: .42, neck: [1.8, 5.9] },
   // The round jar: a ball of glass as wide as W, its middle at height ball, cut flat by the floor; neck is where the ball ends.
-  round: { id: 'round', W: 3.45, RC: 3.45, LINE: 7.15, DROP: 8.85, K: 1.12, dir: 'art/round/', cool: .42, ball: 3.06, neck: [2.2, 5.717] },
+  round: { id: 'round', W: 3.45, RC: 3.45, LINE: 8.05, DROP: 9.75, K: 1.12, dir: 'art/round/', cool: .42, ball: 3.06, neck: [2.2, 5.717] },
   lean: { id: 'lean', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1.25, dir: 'art/lean/', cool: .42, lean: 9 * Math.PI / 180, dx: .6, dy: .302, menu: [1.2, 0, .035] },
   shelf: { id: 'shelf', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1, dir: 'art/shelf/', cool: .42, blocks: [[-3, .15, 3, 3.3]] },
   crates: { id: 'crates', W: 3, RC: 1, LINE: 7.35, DROP: 9, K: 1, dir: 'art/crates/', cool: .42, blocks: [[-3, -1.4, 0, 2.33], [1.4, 3, 0, 2.33]] },
