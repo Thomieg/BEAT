@@ -219,10 +219,8 @@ void piece(int ty){
     float q=clamp((d-r)/(R-r),0.,1.),h=sqrt(max(0.,1.-(q*2.-1.)*(q*2.-1.)));vec2 g=tn(vU/max(length(vU),1e-3)*(q*2.-1.),vT.y);vec3 n=normalize(vec3(g,h+.12));
     c=C*(.34+.75*max(dot(n,L),0.))+C*C*.35*(1.-h)+vec3(1.)*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),60.)*.9;
     float k=d/r,sw=.5+.5*sin(an*3.+log(max(k,.03))*5.-vT.w*2.2);vec3 deep=mix(vec3(.012,.006,.02),C*C*.55,pow(clamp(k,0.,1.),3.)*(.35+.65*sw));
-    // closed: the hole falls asleep. Two soft lids meet in a smile, with lashes, and the colour goes out of it
-    float shut=1.-vCo.a;if(shut>.001){vec2 w=tn(vU*1.45,vT.y)/r;float seam=(w.y+.2-.3*w.x*w.x),gap=vCo.a*1.5,lid=smoothstep(gap-.03,gap+.03,abs(seam)+.04);vec3 ln=normalize(vec3(w.x*.75,w.y*.75+(seam>0.?.12:-.2),.75));vec3 D=mix(vec3(dot(C,vec3(.3,.5,.2))),C,.3);
-      vec3 lc=D*(.34+.6*max(dot(ln,L),0.))+vec3(1.)*pow(max(dot(ln,normalize(L+vec3(0.,0.,1.))),0.),40.)*.3;float ink=smoothstep(.075,.035,abs(seam))*smoothstep(.86,.74,abs(w.x));for(int i=-1;i<2;i++){float x=float(i)*.42;vec2 p0=vec2(x,-.2+.3*x*x),dr=normalize(vec2(x*.9,-1.));vec2 q2=w-p0;float h2=clamp(dot(q2,dr),0.,.24);ink=max(ink,smoothstep(.06,.03,length(q2-dr*h2)));}
-      lc=mix(lc,D*.1,ink*smoothstep(.25,.0,vCo.a));deep=mix(deep,lc,lid);c=mix(c,mix(vec3(dot(c,vec3(.3,.5,.2))),c,.35)*.8,shut);}
+    // closed: it shrinks a little and a skin of plain purple jelly grows over it from the rim (Tyler: no eye)
+    float shut=1.-vCo.a;if(shut>.001){vec2 w=vU*1.45/r;float lid=smoothstep(vCo.a*1.1-.06,vCo.a*1.1+.02,k);vec3 P=mix(vec3(.40,.25,.66),C,.12),ln=normalize(vec3(w*.62,.8));vec3 lc=P*(.42+.58*max(dot(ln,L),0.))+P*P*.35*smoothstep(.55,1.,k)+vec3(1.)*pow(max(dot(ln,normalize(L+vec3(0.,0.,1.))),0.),38.)*.28;deep=mix(deep,lc,lid);c=mix(c,P*(.5+.6*max(dot(n,L),0.))+vec3(1.)*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),60.)*.5,shut);}
     c=mix(deep,c,smoothstep(r-px,r+px,d));
     vec2 m=vU*1.45-vec2(1.02,0.);float ar=max(abs(m.y)-(.13-m.x)*.62,-m.x-.1);c=mix(c,vec3(1.),smoothstep(px,-px,ar)*arrow*.85*(.25+.75*vCo.a));
   }else{

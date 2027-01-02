@@ -3,7 +3,7 @@
 // node art/puzzle.mjs scan ID [SECONDS] [GRID]  how often random drops win, and which drops do    node art/puzzle.mjs wide ID MOVES   how far each drop of a solution may be off
 import { Jar, makeBody } from '../jelly.js'; import { KINDS, MODES, topW, POWERS, SPECIAL } from '../monsters.js';
 import { PUZZLES } from '../puzzles.js';
-const DT = 1 / 120, EGG = 18;
+const DT = 1 / 120, EGG = 18, COZY = process.env.COZY ? +process.env.COZY : .35; // as in game.js
 export class Play {
   constructor(l) {
     this.l = l; this.M = MODES[l.mode || 'classic']; this.dead = ''; this.win = false; this.drops = 0; this.made = 0; this.cool = 0; this.clear = 0; this.played = 0; this.log = []; this.last = null; this.stage = 0; this.t = 0;
@@ -33,7 +33,7 @@ export class Play {
   quiet() { const j = this.j; return !j.merges.length && !j.pow && !j.b.some(b => b.tube || b.age < .6 || Math.hypot(b.vx, b.vy) > .9 || (b.special && !b.wild)); }
   run(s) { for (let t = 0; t < s && !this.win && !this.dead; t += DT) this.step(); }
   rest(max = 7) { let q = 0; for (let t = 0; t < max && !this.win && !this.dead; t += DT) { this.step(); q = this.quiet() ? q + DT : 0; if (q > .4 && t > .5) break; } }
-  drop(k, x) { while (this.cool > 0) this.step(); const M = this.M, b = this.mk(k, Math.max(-topW(M) + KINDS[k].R, Math.min(topW(M) - KINDS[k].R, x)), M.DROP); b.vy = -3; b.vx = -3 * Math.sin(M.lean || 0); b.charge = POWERS[k] && !this.l.calm ? 1 : 0; this.j.add(b); this.last = b; this.drops++; this.cool = M.cool; }
+  drop(k, x) { while (this.cool > 0) this.step(); const M = this.M, b = this.mk(k, Math.max(-topW(M) + KINDS[k].R, Math.min(topW(M) - KINDS[k].R, x)), M.DROP); b.vy = -3; b.vx = -3 * Math.sin(M.lean || 0); b.charge = POWERS[k] && !this.l.calm ? 1 : 0; this.j.add(b); this.last = b; this.drops++; if (this.l.win === 'one' && !this.l.hard) this.j.cozy = COZY; this.cool = M.cool; }
   tap(k) { const b = this.j.b.find(b => b.charge && b.kind === k); if (b && this.j.power(b)) { b.charge = 0; return true; } return false; }
   go(m) { if (m.w) this.run(m.w); else if (m.tap !== undefined) { this.tap(m.tap); this.rest(); } else { this.drop(m.k, m.x); if (m.q) this.run(m.q); else this.rest(); } return this; }
 }

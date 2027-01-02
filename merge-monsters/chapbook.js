@@ -9,7 +9,7 @@ const PAGE = [
   { at: [[72, 20], [28, 26], [70, 41], [29, 50], [70, 62]], jar: [75, 85], pen: [30, 71, 3], say: [27, 81.5], stains: [['bl', 64]] },
   { at: [[28, 21], [72, 26], [28, 42], [29, 64], [72, 68]], jar: [33, 86], pen: [71, 46, 3], say: [67, 57], stains: [['splat', 74, 90, 44, 20, 11]] },
   { at: [[72, 19.5], [27, 23], [54, 39], [68, 58.5], [27, 63]], jar: [28, 85], pen: [70, 82, -3], say: [56, 91], bow: 12, stains: [['splat', 49, 16.5, 9, 0, 5], ['splat', 19, 43, 13, 40, 2], ['splat', 82, 38, 10, 10, 7], ['dot', 74, 42, 2.8, 0, 2], ['splat', 74, 94.5, 11, 70, 4], ['dot', 88, 91.5, 3.4, 0, 3], ['dot', 13, 74, 3, 0, 5]] },
-  { at: [[73, 21], [28, 21], [29, 44], [30, 64], [28, 84]], jar: [72, 82], pen: [71, 51, 4], say: [57, 40], stains: [['dash', 75, 35, 27, -14, 6], ['dot', 52, 94, 3.6, 0, 1], ['dot', 56, 92.5, 1.8, 0, 2]] }];
+  { at: [[73, 21], [28, 21], [29, 40], [30, 58], [28, 76], [71, 63]], jar: [70, 84], pen: [72, 43, 4], say: [57, 34], stains: [['dash', 75, 35, 27, -14, 6], ['dot', 52, 94, 3.6, 0, 1], ['dot', 56, 92.5, 1.8, 0, 2]] }];
 // What is written next to each page's pen doodle (the drawings are made by art/doodles.cjs)
 const SAYS = ['do not tip!', 'boing!', '3 = 1', 'aim!', 'order up!', 'shhh', 'hmm...'];
 const route = ({ at, jar, bow = 22 }) => { // swings from one to the next; straight up or down it bows out to the middle of the page

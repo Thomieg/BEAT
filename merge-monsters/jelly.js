@@ -9,7 +9,7 @@ export function makeBody(kind, R, x, y) {
   return { id: uid++, kind, R0: R, R, x, y, px: x, py: y, vx: 0, vy: 0, a: 0, w: 0, im: 1 / (R ** 1.7), s: new Float32Array(N).fill(1), v: new Float32Array(N), gap: new Float32Array(N).fill(1), con: new Float32Array(N), near: [], press: 0, age: 0, grow: 1, gv: 0, merging: null, landed: false, over: 0, zs: 1, bub: 0 };
 }
 export class Jar {
-  constructor(on, M) { this.M = M; this.b = []; this.merges = []; this.on = on; this.t = 0; this.gx = 0; this.gy = 1; this.pow = null; this.calm = 0; this.need = 2; this.g0 = 1; this.sg = 1; this.planks = []; this.holes = []; this.crowd = 1; this.rnd = Math.random; this.ids = 0; } // crowd: how much room different monsters take from each other (less while the tide carries them past one another)
+  constructor(on, M) { this.M = M; this.b = []; this.merges = []; this.on = on; this.t = 0; this.gx = 0; this.gy = 1; this.pow = null; this.calm = 0; this.need = 2; this.g0 = 1; this.sg = 1; this.planks = []; this.holes = []; this.crowd = 1; this.rnd = Math.random; this.ids = 0; this.cozy = 0; } // crowd: how much room different monsters take from each other (less while the tide carries them past one another)
   add(b) { if (this.ids) b.id = ++this.ids; this.b.push(b); return b; } // ids: counted from 1 in a puzzle, where the same drop has to go the same way every time (rnd too)
   poke(b, dx, dy, j) { const a = Math.atan2(dy, dx); for (let i = 0; i < N; i++) b.v[i] -= j * Math.cos(2 * (i / N * TAU - a)); }
   step(dt) {
@@ -23,6 +23,7 @@ export class Jar {
     for (const m of this.merges) m.t += dt * MELT;
     for (const p of this.planks) { if (p.gate && !this.frozen) this.shutter(p, dt); this.swing(p, dt); } if (this.holes.length && !this.frozen) this.warp(dt); // frozen: the Level Builder's workbench, where the pieces do nothing
     if (this.need < 3) for (const b of B) if (b.wild && b.landed) this.drift(b, dt);
+    if (this.cozy) for (const [a, b] of pairs) if (!a.wild && !b.wild && a.landed && b.landed && this.pair(a, b)) { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, g = d - a.R - b.R; if (g < this.cozy && Math.abs((b.vx - a.vx) * dx + (b.vy - a.vy) * dy) / d < 2) { const f = 9 * dt / d; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f; } } // cozy: twins who come to rest this close to each other lean in, so a puzzle is not lost by a hair
     for (let s = 0; s < SUB; s++) {
       for (const b of B) { if (b.tube) continue; b.ux = b.vx; b.uy = b.vy; if (!b.bub) { const g = G * this.gy * this.g0 * this.sg * h; b.vy -= g * lc; b.vx += G * this.gx * h - g * ls; } b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; }
       for (const m of this.merges) { // drawn together, faster and faster

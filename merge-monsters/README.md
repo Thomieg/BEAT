@@ -52,3 +52,9 @@ Big merges (0.6.55): the goo between two monsters starts its ray on the balls an
 - The plain look (`gl.js` alone) shows only for an hour after the phone lost the picture three times in front of the player; a picture lost in the background, or just after coming back, never counts (`plainNow` in `game.js`).
 - The round jar (`MODES.round`): a ball of glass cut flat by the floor with a neck on top; `globe()` in `jelly.js`, `globe()` in `art/scene.py` and the soda's outline in `gl.js` must match. It took the Box jar's place in Quick Play; `crates` is still used by Wake up, Mumble.
 - Levels with a row to pick from show it under the title (`toTop` in `game.js`), on short screens below the jar. A finger on the row switches and never drops.
+
+## A try that went wrong (0.7.33)
+
+No window: `missed(say, sub)` in `game.js` shows a word over the jar and the restart button turns green. Every level waits the same way: nothing left to drop, everybody slower than .3 for 1.8 seconds. `firsts` remembers who went first in a level with a tray, so the next try starts with that monster in hand. In levels with `stages`, twins that come to rest within .35 of each other lean in (`cozy` in `jelly.js`).
+
+`art/find.mjs` finds jars for one or two drops that have a wide answer (and boards, a Whoops, a Fizzbang, or a tray where somebody stays out): see its first lines. Check what it finds in the real game.
