@@ -213,16 +213,22 @@ const PLANKF = LIB + `in vec2 vU; flat in vec4 vCo,vT; out vec4 o;
 // Puzzle pieces, vT.x: 1 a bouncy board of jelly, 2 a gate (candy stripes), 3 a button to stand on, 4 a hole. vCo.rgb: its colour. vT.w: how hard it was just hit, how open, how far down, the time
 vec2 tn(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(v.x*c-v.y*s,v.x*s+v.y*c);}
 void piece(int ty){
-  vec3 C=vCo.rgb,L=normalize(vec3(-.35,.8,.55)),c;float a,sh=0.;
+  vec3 C=vCo.rgb,L=normalize(vec3(-.35,.8,.55)),c,glow=vec3(0.);float a,sh=0.;
   if(ty==4){
-    float d=length(vU)*1.45,an=atan(vU.y,vU.x),arrow=step(vT.x,4.2),lip=pow(max(cos(an),0.),9.)*.34*arrow,w=.015*sin(an*5.+vT.w*1.3)+.012*sin(an*3.-vT.w*1.7),R=1.+lip+w,r=.74+w*.7,px=fwidth(d);a=smoothstep(R+px,R-px,d);sh=smoothstep(R+.22,R-.05,d)*.4;
-    float q=clamp((d-r)/(R-r),0.,1.),h=sqrt(max(0.,1.-(q*2.-1.)*(q*2.-1.)));vec2 g=tn(vU/max(length(vU),1e-3)*(q*2.-1.),vT.y);vec3 n=normalize(vec3(g,h+.12));
-    c=C*(.34+.75*max(dot(n,L),0.))+C*C*.35*(1.-h)+vec3(1.)*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),60.)*.9;
-    float k=d/r,sw=.5+.5*sin(an*3.+log(max(k,.03))*5.-vT.w*2.2);vec3 deep=mix(vec3(.012,.006,.02),C*C*.55,pow(clamp(k,0.,1.),3.)*(.35+.65*sw));
+    // open: a pool of glowing goo going round and down (Tyler: "portally"), brighter at the ragged rim, which licks outwards and lights up what is around it
+    float d=length(vU)*1.45,an=atan(vU.y,vU.x),tm=vT.w,arrow=step(vT.x,4.2),lip=pow(max(cos(an),0.),9.)*.3*arrow,px=fwidth(d);vec2 dir=vU/max(length(vU),1e-3);
+    float lick=ns(vec3(dir*2.1+tm*vec2(.35,-.2),tm*.9))-.5,fine=ns(vec3(dir*5.5,tm*1.7))-.5,R=1.+lip+vCo.a*(.13*lick+.07*fine),r=R-lip-.17-.05*lick,k=d/r;a=smoothstep(R+px,R-px,d);
+    vec3 S=max(C*1.25-dot(C,vec3(.333))*.25,0.),hot=mix(S,vec3(1.),.5);float q=clamp((d-r)/(R-r),0.,1.),qq=q*2.-1.;vec2 g=tn(dir*qq,vT.y);vec3 n=normalize(vec3(g,sqrt(max(0.,1.-qq*qq))+.12));
+    c=mix(S*1.1,hot,smoothstep(.4,0.,abs(q-.4)))+vec3(1.)*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),50.)*.5;
+    vec3 deep=S;if(d<r+px&&vCo.a>.001){float lk=log(max(k,.05)),ph=an+1.9*lk+tm*1.7;vec2 sp1=vec2(cos(ph),sin(ph)),sp2=vec2(cos(ph+.9*lk),sin(ph+.9*lk));
+    float n1=ns(vec3(sp1*1.7,lk*2.+tm*1.1)),n2=ns(vec3(sp2*4.5+7.,lk*4.5+tm*1.9)),v=.5+.5*sin(ph*2.+(n1-.5)*7.);v=v*.5+n1*.35+n2*.35;
+    deep=S*mix(.05,.20,smoothstep(.25,.5,v));deep=mix(deep,S*.8,smoothstep(.55,.72,v));deep=mix(deep,hot,smoothstep(.80,.88,v)*.9);
+    deep=mix(deep,hot,smoothstep(.70,.76,n2)*smoothstep(.2,.5,k)*.85);deep*=.45+.75*smoothstep(.0,.9,k);deep=mix(deep,hot,smoothstep(.22,.0,k)*.75);deep+=S*.5*smoothstep(.72,1.,k);}
+    float gw=smoothstep(1.43,R-.05,d);glow=S*gw*gw*.75*vCo.a;sh=mix(smoothstep(R+.22,R-.05,d)*.4,gw*gw*.7,vCo.a);
     // closed: it shrinks a little and a skin of plain purple jelly grows over it from the rim (Tyler: no eye)
     float shut=1.-vCo.a;if(shut>.001){vec2 w=vU*1.45/r;float lid=smoothstep(vCo.a*1.1-.06,vCo.a*1.1+.02,k);vec3 P=mix(vec3(.40,.25,.66),C,.12),ln=normalize(vec3(w*.62,.8));vec3 lc=P*(.42+.58*max(dot(ln,L),0.))+P*P*.35*smoothstep(.55,1.,k)+vec3(1.)*pow(max(dot(ln,normalize(L+vec3(0.,0.,1.))),0.),38.)*.28;deep=mix(deep,lc,lid);c=mix(c,P*(.5+.6*max(dot(n,L),0.))+vec3(1.)*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),60.)*.5,shut);}
     c=mix(deep,c,smoothstep(r-px,r+px,d));
-    vec2 m=vU*1.45-vec2(1.02,0.);float ar=max(abs(m.y)-(.13-m.x)*.62,-m.x-.1);c=mix(c,vec3(1.),smoothstep(px,-px,ar)*arrow*.85*(.25+.75*vCo.a));
+    vec2 m=vU*1.45-vec2(1.02,0.);float ar=max(abs(m.y)-(.2-m.x)*.42,min(-m.x-.14,9.)+.07-abs(m.y)*.5);c=mix(c,vec3(1.),smoothstep(px,-px,ar)*arrow*.85*(.25+.75*vCo.a));
   }else{
     vec2 p=vU*vec2(1.,vT.z);float T=vT.z*.62,E=1.-(vT.z-T),hit=ty==1?vT.w:0.;if(ty==1)p.y+=hit*.35*T*cos(p.x/E*1.5708);if(ty==3)p.y+=T*.42*vT.w*step(0.,p.y);
     vec2 q=abs(p)-vec2(E,T)+T;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-T,px=fwidth(d),e=clamp(-d/T,0.,1.);a=smoothstep(px,-px,d);sh=smoothstep(vT.z-T,-T*.4,d)*.35;
@@ -231,7 +237,7 @@ void piece(int ty){
     else if(ty==3){float top=smoothstep(-.1,.05,p.y/T);vec3 b=vec3(.16,.15,.17)*(.5+.9*li)+sp*.5;c=mix(b,C*(.38+.85*li+.6*vT.w)+C*C*.4*fr+vec3(1.)*sp*.8,top);}
     else{float in_=.5+.5*sin(p.x/T*1.1);c=C*(.42+.6*li)+C*C*(.45*fr+.25*e)+vec3(1.,.75,.85)*.10*in_*e+vec3(1.)*sp*1.+C*hit*.5;c+=vec3(1.,.8,.9)*smoothstep(.10,.0,abs(g.y-.55))*.16;}
   }
-  c*=mix(vec3(dot(uMood,vec3(.333))),uMood,.2); /* the colour says which belong together, so evening light only dims it */float al=a+(1.-a)*sh;o=vec4(outc(c)*a,al);}
+  c*=mix(vec3(dot(uMood,vec3(.333))),uMood,.2); /* the colour says which belong together, so evening light only dims it */float al=a+(1.-a)*sh;o=vec4(outc(c)*a+outc(glow)*(1.-a),al);}
 void main(){if(vT.x>.5){piece(int(vT.x+.5));return;}
   vec2 p=vU*vec2(1.,vT.z);float T=vT.z*.62,L=1.-(vT.z-T);vec2 q=abs(p)-vec2(L,T)+T*.42;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-T*.42,px=fwidth(d);float sh=smoothstep(vT.z-T,-T*.4,d)*.35;float a=smoothstep(px,-px,d);
   vec2 w=vec2(p.x*3.2/vT.z*.12+vCo.y,p.y/T);float n1=ns(vec3(w.x*1.4,w.y*2.2,vCo.y)),n2=ns(vec3(w.x*5.,w.y*17.,3.)),n3=ns(vec3(w.x*2.,w.y*7.+n1*5.,9.));

@@ -58,3 +58,4 @@ Big merges (0.6.55): the goo between two monsters starts its ray on the balls an
 No window: `missed(say, sub)` in `game.js` shows a word over the jar and the restart button turns green. Every level waits the same way: nothing left to drop, everybody slower than .3 for 1.8 seconds. `firsts` remembers who went first in a level with a tray, so the next try starts with that monster in hand. In levels with `stages`, twins that come to rest within .35 of each other lean in (`cozy` in `jelly.js`).
 
 `art/find.mjs` finds jars for one or two drops that have a wide answer (and boards, a Whoops, a Fizzbang, or a tray where somebody stays out): see its first lines. Check what it finds in the real game.
+- Portals (`piece` in `gl.js`, type 4) are glowing goo swirling inwards with a ragged bright rim, like the ones in games and cartoons. Closed ones are plain purple skin. The swirl is only worked out inside the hole, to keep phones quick.
